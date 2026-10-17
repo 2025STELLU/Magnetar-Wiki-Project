@@ -12,7 +12,7 @@ import useConstCallback from '~util/const-callback'
 import { t } from '~util/i18n'
 import * as Styled from './Console.styles'
 
-// 后端 catalog group key → 展示分组
+// 后端catalog分组键→展示分组名
 const GROUP_ORDER = ['site', 'users', 'content', 'forum', 'other'] as const
 const GROUP_OF: Record<string, (typeof GROUP_ORDER)[number]> = {
   admin: 'site',

@@ -275,11 +275,9 @@ func (h *ConsoleRoles) save(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 		if _, isLevel := levelOf(row.Slug); isLevel {
 			body.Slug = row.Slug
 		}
-		// Builtin roles keep their slug too.
 		if isBuiltinRole(row.Slug) {
 			body.Slug = row.Slug
 		}
-		// Cannot touch a role ranked above your own.
 		if out, err := h.outranked(ctx, row); err != nil {
 			h.deps.log().Error("outranked check", "id", row.ID, "err", err)
 			writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
@@ -329,7 +327,6 @@ func (h *ConsoleRoles) save(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 	}
 	allow = filtered
 
-	// row was already loaded above (or initialized for new roles).
 	row.Slug = body.Slug
 	row.Name = body.Name
 	row.ShortName = body.Description
@@ -396,7 +393,6 @@ func (h *ConsoleRoles) remove(w http.ResponseWriter, r *http.Request, loc *i18n.
 		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
 		return
 	}
-	// Cannot delete a role ranked above your own.
 	if out, err := h.outranked(ctx, row); err != nil {
 		h.deps.log().Error("outranked check", "id", row.ID, "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))

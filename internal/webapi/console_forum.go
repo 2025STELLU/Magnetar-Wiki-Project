@@ -111,7 +111,6 @@ func (h *ConsoleForum) list(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 		return
 	}
 
-	// Nest categories under their section, preserving DB order.
 	bySection := make(map[int64]wikijson.Array, len(sections))
 	for _, c := range categories {
 		bySection[c.SectionID] = append(bySection[c.SectionID], wikijson.Object{
@@ -260,7 +259,6 @@ func (h *ConsoleForum) saveCategory(w http.ResponseWriter, r *http.Request, loc 
 
 	ctx := r.Context()
 	site := siteID(ctx)
-	// The target section must exist on this site.
 	if _, err := h.deps.DB.AdminForumSection(ctx, site, body.SectionID); err != nil {
 		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
 		return

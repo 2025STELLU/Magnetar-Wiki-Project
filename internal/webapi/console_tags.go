@@ -196,7 +196,6 @@ func (h *ConsoleTags) saveTag(w http.ResponseWriter, r *http.Request, loc *i18n.
 	} else {
 		row.IsIndexed = true
 	}
-	// A category id of 0 or missing means "no category".
 	var categoryID *int64
 	if body.CategoryID != nil && *body.CategoryID != 0 {
 		if _, err := h.deps.DB.AdminTagCategory(ctx, site, *body.CategoryID); err != nil {

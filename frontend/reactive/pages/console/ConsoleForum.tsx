@@ -30,11 +30,9 @@ const ConsoleForum: React.FC = () => {
   const [loading, setLoading] = useState(true)
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
-  // 版块编辑器状态
   const [sectionSel, setSectionSel] = useState<SectionSel>(null)
   const [secName, setSecName] = useState('')
   const [secDesc, setSecDesc] = useState('')
-  // 分类编辑器状态
   const [catSel, setCatSel] = useState<CatSel>(null)
   const [catName, setCatName] = useState('')
   const [catDesc, setCatDesc] = useState('')

@@ -286,7 +286,6 @@ func (h *ConsoleForumPosts) lock(w http.ResponseWriter, r *http.Request, loc *i1
 	writeOK(w, loc)
 }
 
-// writeOK emits {"ok": true} with a real boolean.
 func writeOK(w http.ResponseWriter, loc *i18n.Localizer) {
 	resp, err := wikijson.Marshal(wikijson.Object{{Key: "ok", Value: true}})
 	if err != nil {

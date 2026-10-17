@@ -51,7 +51,7 @@ const ConsoleReports: React.FC = () => {
       .finally(() => setLoading(false))
   })
 
-  // 切换 tab 时回到第一页并清空详情
+  // 切换tab时回到第一页并清空详情
   useEffect(() => {
     setOffset(0)
     setSelectedId(null)
@@ -81,7 +81,6 @@ const ConsoleReports: React.FC = () => {
       await handleReport(selectedId, action, note)
       setNotice({ kind: 'ok', text: t('console.reports.handled_ok') })
       loadList(tab, offset)
-      // 刷新详情，显示最新状态
       const resp = await getReportDetail(selectedId)
       setDetail(resp.report)
     } catch {

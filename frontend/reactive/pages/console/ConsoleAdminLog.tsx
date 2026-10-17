@@ -42,7 +42,6 @@ const ConsoleAdminLog: React.FC = () => {
       .finally(() => setLoading(false))
   })
 
-  // 初次加载
   useEffect(() => {
     loadList('', '', 0)
   }, [loadList])

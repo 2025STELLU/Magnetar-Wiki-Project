@@ -32,12 +32,10 @@ const ConsoleTags: React.FC = () => {
   const [query, setQuery] = useState('')
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
-  // 标签编辑器状态
   const [tagSel, setTagSel] = useState<TagSel>(null)
   const [tagName, setTagName] = useState('')
   const [tagCategory, setTagCategory] = useState('')
   const [tagIndexed, setTagIndexed] = useState(true)
-  // 分类编辑器状态
   const [catSel, setCatSel] = useState<CatSel>(null)
   const [catName, setCatName] = useState('')
   const [catSlug, setCatSlug] = useState('')
@@ -188,7 +186,6 @@ const ConsoleTags: React.FC = () => {
     }
   })
 
-  // 标签按分类分组展示
   const q = query.trim().toLowerCase()
   const visibleTags = q ? tags.filter(x => x.name.toLowerCase().includes(q)) : tags
   const groups: { key: string; label: string; items: ConsoleTag[] }[] = []

@@ -36,7 +36,7 @@ const ConsoleUsers: React.FC = () => {
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // 搜索框 debounce 300ms，至少 2 个字符才搜
+  // 搜索框防抖300ms，输入满2个字符才触发搜索
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current)
     const q = query.trim()
