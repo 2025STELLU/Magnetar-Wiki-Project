@@ -1,9 +1,11 @@
+import en from '../locales/en.json'
 import zhHans from '../locales/zh-hans.json'
 
 type Catalog = Record<string, string>
 
 const catalogs: Record<string, Catalog> = {
   'zh-hans': zhHans,
+  en,
 }
 
 const FALLBACK = 'zh-hans'

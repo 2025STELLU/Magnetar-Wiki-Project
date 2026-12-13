@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
+	"github.com/2025STELLU/MagnetarWiki/internal/media"
 	"github.com/2025STELLU/MagnetarWiki/internal/version"
 )
 
@@ -123,18 +124,18 @@ func stage(ctx context.Context, conn *pgx.Conn, opts CreateOptions) (staging, Ma
 	if m.PGVersion, err = db.ServerVersion(ctx, conn); err != nil {
 		return staged, m, err
 	}
-	if m.Migrations, err = db.AppliedMigrations(ctx, conn); err != nil {
-		return staged, m, err
-	}
 
-	// Every table is read inside one snapshot, so the rows of one cannot be
-	// newer than the rows of another.
+	// Read the schema ledger with the rows. A concurrent upgrade must not
+	// put a new table into a backup that declares an older schema.
 	tx, err := conn.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return staged, m, fmt.Errorf("open the snapshot: %w", err)
 	}
 	defer tx.Rollback(context.WithoutCancel(ctx))
 
+	if m.Migrations, err = db.AppliedMigrations(ctx, conn); err != nil {
+		return staged, m, err
+	}
 	tables, err := db.BackupTables(ctx, conn)
 	if err != nil {
 		return staged, m, err
@@ -167,6 +168,13 @@ func stage(ctx context.Context, conn *pgx.Conn, opts CreateOptions) (staging, Ma
 		staged.order = append(staged.order, name)
 		staged.paths[name] = at
 	}
+	var allowed map[string]bool
+	if opts.Site != "" && opts.Files != "" {
+		allowed, err = db.SiteExportFiles(ctx, conn, opts.Site, media.QuoteName)
+		if err != nil {
+			return staged, m, err
+		}
+	}
 	if err := tx.Rollback(ctx); err != nil && !strings.Contains(err.Error(), "closed") {
 		return staged, m, err
 	}
@@ -175,7 +183,7 @@ func stage(ctx context.Context, conn *pgx.Conn, opts CreateOptions) (staging, Ma
 	// in the archive rather than missing from it.
 	if opts.Files != "" {
 		report(opts.Report, "reading files")
-		if err := hashFiles(opts.Files, &m); err != nil {
+		if err := hashFiles(opts.Files, &m, allowed); err != nil {
 			return staged, m, err
 		}
 	}
@@ -209,18 +217,32 @@ func copyTable(ctx context.Context, tx pgx.Tx, name, query string) (Table, strin
 	}, scratch.Name(), nil
 }
 
-func hashFiles(root string, m *Manifest) error {
+func hashFiles(root string, m *Manifest, allowed map[string]bool) error {
+	// A nil filter means a full backup. An empty filter belongs to a site
+	// with no uploads. Don't descend into unrelated media or theme folders.
+	for name := range allowed {
+		for dir := path.Dir(name); dir != "." && !allowed[dir+"/"]; dir = path.Dir(dir) {
+			allowed[dir+"/"] = true
+		}
+	}
 	m.Files.Included = true
 	return filepath.WalkDir(root, func(name string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if entry.IsDir() || !entry.Type().IsRegular() {
-			return nil
-		}
 		rel, err := filepath.Rel(root, name)
 		if err != nil {
 			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if entry.IsDir() {
+			if allowed != nil && rel != "." && !allowed[rel+"/"] {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !entry.Type().IsRegular() || (allowed != nil && !allowed[rel]) {
+			return nil
 		}
 		info, err := entry.Info()
 		if err != nil {
@@ -236,7 +258,7 @@ func hashFiles(root string, m *Manifest) error {
 		if _, err := io.Copy(sum, file); err != nil {
 			return err
 		}
-		m.Files.Entries[filepath.ToSlash(rel)] = hex.EncodeToString(sum.Sum(nil))
+		m.Files.Entries[rel] = hex.EncodeToString(sum.Sum(nil))
 		m.Files.Count++
 		m.Files.Bytes += info.Size()
 		return nil

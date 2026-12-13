@@ -105,6 +105,7 @@ func (h *Notifications) list(w http.ResponseWriter, r *http.Request, loc *i18n.L
 	ids := make([]int64, 0, len(found))
 	for _, one := range found {
 		ids = append(ids, one.ID)
+		one.SiteDomain = site.LinkHost(ctx, one.SiteDomain)
 		body, err := notificationJSON(one, current, scheme)
 		if err != nil {
 			h.deps.log().Error("render notification", "id", one.ID, "err", err)

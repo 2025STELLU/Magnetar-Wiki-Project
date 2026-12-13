@@ -225,17 +225,19 @@
   --s-radius-sm: 8px;
   font-family: var(--mw-font, system-ui, sans-serif);
   color: var(--s-ink);
-  margin: 1em 0;
+  margin: 10px 0;
   overflow-wrap: anywhere;
 }
-.w-search-box { display: flex; gap: .5rem; }
+.w-search-box { display: flex; gap: 8px; }
 .w-search-box .w-search-input { flex: 1; min-width: 0; }
 .w-search-reset, .w-search-retry {
   border-radius: var(--s-radius-sm);
   font: inherit;
   background: var(--s-sunken);
   color: var(--s-accent);
-  padding: .45rem .85rem;
+  padding: 4px 13px;
+  font-size: 14px;
+  font-weight: 600;
   border: 1px solid transparent;
   cursor: pointer;
 }
@@ -251,17 +253,20 @@
 .w-search-input {
   width: 100%;
   box-sizing: border-box;
-  padding: 12px 16px;
+  padding: 6px 12px;
+  min-height: 40px;
+  line-height: 1.35;
   font-size: 16px;
   color: var(--s-ink);
   background: var(--s-bg);
-  border: 1.5px solid var(--s-border-strong);
-  border-radius: var(--s-radius);
+  border: 1px solid var(--s-border-strong);
+  border-radius: var(--s-radius-sm);
   outline: none;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-.w-search-input::placeholder {
+.w-search-input::placeholder, .w-search-filter::placeholder {
+  opacity: 1;
   color: var(--s-muted);
 }
 
@@ -274,13 +279,15 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 7px;
 }
 
 .w-search-filter {
   flex: 1 1 140px;
   min-width: 0;
-  padding: 8px 10px;
+  padding: 4px 8px;
+  min-height: 34px;
+  line-height: 1.4;
   font-size: 13px;
   color: var(--s-ink);
   background: var(--s-alt);
@@ -291,10 +298,12 @@
 
 .w-search-field {
   position: relative;
-  flex: 1 1 140px;
+  flex: 1 1 92px;
   min-width: 0;
   display: flex;
 }
+
+.w-search-field:nth-child(2) { flex-basis: 166px; }
 
 .w-search-field .w-search-filter {
   width: 100%;
@@ -354,7 +363,8 @@
 }
 
 .w-search-status:not(:empty) {
-  margin: 14px 2px 6px;
+  margin: 9px 2px 5px;
+  line-height: 1.4;
   font-size: 12px;
   color: var(--s-muted);
 }
@@ -370,7 +380,7 @@
 }
 
 .w-search-empty {
-  margin-top: 18px;
+  margin-top: 12px;
   text-align: center;
   color: var(--s-muted);
   font-size: 14px;
@@ -379,20 +389,22 @@
 .w-search-results {
   display: flex;
   flex-direction: column;
-  gap: .65rem;
+  gap: 7px;
+  container: search-results / inline-size;
 }
 
 .w-search-result {
-  padding: 14px 16px;
+  padding: 8px 12px;
+  line-height: 1.4;
   border: 1px solid var(--s-border);
   background: var(--s-bg);
   border-radius: var(--s-radius-sm);
   transition: background 0.12s, border-color 0.12s;
 }
 
-.w-search-result:hover {
+.w-search-result:hover, .w-search-result:focus-within {
   background: var(--s-alt);
-  border-color: var(--s-border);
+  border-color: color-mix(in srgb, var(--s-accent) 40%, var(--s-border));
 }
 
 .w-search-result-title {
@@ -408,19 +420,35 @@
 }
 
 .w-search-result-excerpt {
-  margin-top: 4px;
-  font-size: 13px;
-  line-height: 1.6;
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 1.5;
   color: var(--s-soft);
 }
 
 .w-search-result-meta {
-  margin-top: 6px;
+  margin-top: 4px;
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 2px 10px;
   font-size: 12px;
   color: var(--s-muted);
+}
+
+@container search-results (min-width: 580px) {
+  .w-search-result {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) fit-content(66%);
+    align-items: baseline;
+    column-gap: 12px;
+  }
+  .w-search-result-title { justify-self: start; }
+  .w-search-result-meta {
+    grid-area: 1 / 2;
+    justify-content: flex-end;
+    margin-top: 0;
+  }
+  .w-search-result-excerpt { grid-column: 1 / -1; }
 }
 
 .w-search-result-author {
@@ -467,8 +495,13 @@
   margin: 18px 0;
   color: var(--s-accent);
 }
+@media (max-width: 500px), (any-pointer: coarse) {
+  .w-search :is(input,button) { min-height: 44px; }
+  .w-search .w-search-filter { font-size: 16px; }
+  .w-search .w-search-date { flex-basis: 154px; }
+  .w-search .w-search-dates { flex-basis: 338px; }
+}
 @media (max-width: 500px) {
-  .w-search .w-search-filter { min-height: 44px; font-size: 16px; }
   .w-search .w-search-field { flex-basis: 100%; }
   .w-search-date-sep { display: none; }
 }

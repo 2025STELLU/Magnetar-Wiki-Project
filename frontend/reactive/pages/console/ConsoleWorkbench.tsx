@@ -19,6 +19,7 @@ const groups = [
       ['top', 'window-maximize'],
       ['side', 'columns'],
       ['adminlog', 'history', 'admin-log'],
+      ['subsites', 'sitemap'],
     ],
   },
   {
@@ -46,7 +47,8 @@ const groups = [
 ]
 
 const Workbench = styled.section`
-  margin-top: 30px;
+  margin-top: 24px;
+  container-type: inline-size;
   header,
   form {
     display: flex;
@@ -62,11 +64,33 @@ const Workbench = styled.section`
     margin: 0;
     font-size: 18px;
   }
-  header input {
-    width: min(100%, 200px);
+  header label {
+    position: relative;
+    width: min(100%, 16rem);
+  }
+  header label i {
+    position: absolute;
+    inset: 50% auto auto 13px;
+    transform: translateY(-50%);
+    color: var(--muted);
+    pointer-events: none;
+  }
+  && header label input[type='search'] {
+    width: 100%;
+    padding-inline-start: 36px;
+  }
+  > p[role='status'] {
+    color: var(--muted);
+    text-align: center;
+    padding: 18px;
+    background: var(--wash);
+    border-radius: 9px;
   }
   form {
     margin-top: 12px;
+    padding: 12px;
+    background: var(--wash);
+    border-radius: 10px;
   }
   form input {
     flex: 1 1 14em;
@@ -75,8 +99,11 @@ const Workbench = styled.section`
   section {
     --tone: var(--accent);
     --tint: #edf2ff;
-    padding: 14px 0;
+    padding: 16px 0;
     border-top: 1px solid var(--line);
+  }
+  section:last-child {
+    padding-bottom: 0;
   }
   section[data-group='community'] {
     --tone: #087667;
@@ -87,14 +114,32 @@ const Workbench = styled.section`
     --tint: #f3edff;
   }
   h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     margin: 0 0 10px;
+    &::before {
+      content: '';
+      width: 3px;
+      height: 1em;
+      border-radius: 2px;
+      background: currentColor;
+    }
     color: var(--tone);
     font-size: 14px;
   }
   nav {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
-    gap: 7px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  section[data-group='wiki'] nav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  @container (min-width: 940px) {
+    section[data-group='wiki'] nav {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
   }
   nav a {
     display: flex;
@@ -106,7 +151,7 @@ const Workbench = styled.section`
     background: #fff;
     text-decoration: none;
     border: 1px solid var(--line);
-    border-radius: 12px;
+    border-radius: 9px;
     transition:
       background 160ms,
       border-color 160ms;
@@ -137,16 +182,42 @@ const Workbench = styled.section`
       transform: none;
     }
   }
-  @media (max-width: 540px) {
-    nav {
+  @container (max-width: 600px) {
+    section[data-group] nav {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     nav a {
       font-size: 13px;
       gap: 5px;
     }
-    header input {
+    header label {
       width: 100%;
+    }
+    form label {
+      flex-basis: 100%;
+    }
+    form input {
+      flex-basis: 8em;
+    }
+    form button {
+      flex-grow: 1;
+    }
+  }
+  @container (max-width: 300px) {
+    form input {
+      flex-basis: 100%;
+    }
+    nav i {
+      flex-basis: 22px;
+      line-height: 26px;
+    }
+    nav a {
+      padding: 5px;
+    }
+  }
+  @container (max-width: 230px) {
+    section[data-group] nav {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 `
@@ -247,13 +318,16 @@ export default function ConsoleWorkbench({ stats }: { stats: ConsoleOverview }) 
     <Workbench aria-labelledby="workbench-title">
       <header>
         <h2 id="workbench-title">{label('title')}</h2>
-        <Styled.Input
-          type="search"
-          aria-label={label('filter')}
-          placeholder={label('filter')}
-          value={query}
-          onChange={event => setQuery(event.target.value)}
-        />
+        <label>
+          <i aria-hidden="true" className="fas fa-search" />
+          <Styled.Input
+            type="search"
+            aria-label={label('filter')}
+            placeholder={label('filter')}
+            value={query}
+            onChange={event => setQuery(event.target.value)}
+          />
+        </label>
       </header>
       {sections}
       {!sections.some(Boolean) && <p role="status">{label('none')}</p>}

@@ -1,17 +1,17 @@
 /* Magnetar reader • shared geometry, preset colours and local type */
 :root {
-  --mw-bg: #f4f6fa;
+  --mw-bg: #f6f7f9;
   --mw-surface: #fff;
-  --mw-text: #192740;
-  --mw-muted: #52617b;
-  --mw-border: #d5dde9;
-  --mw-accent: #3758c6;
+  --mw-text: #182336;
+  --mw-muted: #536176;
+  --mw-border: #dce1e9;
+  --mw-accent: #284fc0;
   --mw-accent-text: #fff;
-  --mw-soft: #e8eeff;
-  --mw-radius: 14px;
+  --mw-soft: #e9efff;
+  --mw-radius: 11px;
   --mw-font: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --mw-gap: clamp(14px, 2vw, 28px);
-  --mw-shadow: 0 10px 30px #08193812, 0 1px 4px #0819380b;
+  --mw-gap: clamp(14px, 1.7vw, 24px);
+  --mw-shadow: 0 12px 28px #08193814, 0 2px 5px #08193808;
 }
 .mw-reader {
   font: 16px/1.75 var(--mw-font);
@@ -35,18 +35,19 @@
 #header {
   height: auto;
   display: grid;
-  grid-template-columns: minmax(12rem,1fr) minmax(15rem,22rem) minmax(min-content,1fr);
+  grid-template-columns: minmax(12rem,1fr) minmax(15rem,22rem) minmax(22rem,1fr);
   grid-template-areas: "brand search account" "tagline search account" "menu menu menu";
   align-items: center;
   column-gap: var(--mw-gap);
-  padding-top: 1.3rem;
+  padding-top: 1rem;
   border-bottom: 1px solid var(--mw-border);
 }
-#header h1 { grid-area: brand; font-size: clamp(1.25rem,1.9vw,1.55rem); letter-spacing: -.03em; line-height: 1.15; font-weight: 720; font-family: inherit }
-#header h1 a { display: inline-flex; align-items: center; gap: 12px; color: inherit; background: none; max-width: 100%; text-decoration: none }
+#header h1 { grid-area: brand; min-width: 0; font-size: clamp(1.25rem,1.9vw,1.55rem); letter-spacing: -.03em; line-height: 1.15; font-weight: 720; font-family: inherit }
+#header h1 a { display: flex; width: fit-content; align-items: center; gap: 11px; color: inherit; background: none; max-width: 100%; text-decoration: none }
 #header h1 span { min-width: 0 }
 .mw-mark { width: 40px; height: 40px; flex: none; color: var(--mw-accent) }
-#header h2 { grid-area: tagline; margin: -5px 0 0 52px; color: var(--mw-muted); font: 400 .8rem/1.45 var(--mw-font) }
+#header:has(h2 span:not(:empty)) .mw-mark { margin-bottom: -1.15rem }
+#header h2 { grid-area: tagline; margin: 2px 0 0 51px; color: var(--mw-muted); font: 400 .8rem/1.45 var(--mw-font) }
 #header h2:has(span:empty), #header [id^="header-extra-"] { display: none }
 #search-top-box, #top-bar, #login-status { position: relative; inset: auto; min-width: 0 }
 #search-top-box { grid-area: search }
@@ -82,7 +83,7 @@
   max-height: min(60vh, 30rem); overflow: auto; overscroll-behavior: contain;
 }
 #account-options { top: calc(100% + 6px); max-width: min(90vw, 16rem) }
-#top-bar { grid-area: menu; margin: .85rem 0 .55rem; font-size: .92rem }
+#top-bar { grid-area: menu; margin: .6rem 0 .5rem; font-size: .9rem }
 #top-bar:not(:has(*)) { margin-top: .3rem }
 #top-bar .mobile-top-bar, #top-bar .open-menu { display: none }
 #top-bar > ul, #top-bar > div > ul { display: flex; flex-wrap: wrap; align-items: center; gap: .22rem }
@@ -100,11 +101,11 @@
 #top-bar li.mw-menu-open > ul, .mw-reader:not(.mw-ready) #top-bar li:hover > ul { display: block; visibility: visible }
 
 /* Reading and author shortcuts */
-#mw-reader-tools { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: .9rem 0; font-size: .86rem; color: var(--mw-muted); z-index: 10 }
+#mw-reader-tools { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: .65rem 0; font-size: .86rem; color: var(--mw-muted); z-index: 10 }
 #mw-reader-tools :is(button,summary), #mw-nav-close {
   cursor: pointer; border: 1px solid transparent; font: inherit; background: transparent; color: inherit;
   display: inline-flex; justify-content: center; align-items: center; gap: .5rem;
-  padding: .35rem .75rem; border-radius: calc(var(--mw-radius) * .7); min-height: 36px; box-sizing: border-box;
+  padding: .25rem .65rem; border-radius: calc(var(--mw-radius) * .7); min-height: 36px; box-sizing: border-box;
 }
 #mw-reader-tools[hidden], #mw-reader-tools [hidden], #mw-nav-close[hidden], #side-bar[hidden] { display: none }
 #mw-reader-tools summary::-webkit-details-marker { display: none }
@@ -114,7 +115,7 @@
 #mw-reader-tools #mw-create summary:hover, #mw-create input[type=submit]:hover, #login-status .btn-primary:hover { filter: brightness(1.1); box-shadow: 0 3px 8px #08193824 }
 #mw-reader-tools .fas { font-size: .87em }
 #mw-focus-toggle { margin-left: auto }
-#mw-outline nav, #mw-create .w-newpage-module { top: calc(100% - .6rem); inline-size: min(100%, 20rem) }
+#mw-outline nav, #mw-create .w-newpage-module { top: calc(100% - .35rem); inline-size: min(100%, 20rem) }
 #mw-outline nav { left: 0 }
 #mw-outline a[data-level=H2] { padding-left: 1.6rem }
 #mw-outline a:is([data-level=H3],[data-level=H4],[data-level=H5],[data-level=H6]) { padding-left: 2.4rem; font-size: .94em }
@@ -125,7 +126,7 @@
 /* Reader canvas and independent sidebar scrolling */
 /* Keep both tracks so the article can reclaim the gutter as the rail closes */
 #content-wrap {
-  --mw-rail: clamp(14rem, 21vw, 17rem);
+  --mw-rail: clamp(13rem, 19vw, 16rem);
   --mw-slide: .28s cubic-bezier(.22,.8,.22,1);
   display: grid; grid-template-columns: calc(var(--mw-rail) + var(--mw-gap)) minmax(0,1fr); align-items: start;
 }
@@ -133,23 +134,26 @@
 #main-content { grid-column: 2 }
 #content-wrap > #side-bar { width: var(--mw-rail) }
 #side-bar, #main-content { float: none; width: auto; margin: 0; background: var(--mw-surface); border: 1px solid var(--mw-border); border-radius: var(--mw-radius) }
-#side-bar { font-size: .875rem; padding: 1.15rem; position: sticky; top: 1rem; max-height: calc(100dvh - 2rem); overflow: auto; scrollbar-width: thin }
-#side-bar h2 { font-family: inherit; font-size: 1rem; font-weight: 650; margin: .6rem 0 .9rem }
+#side-bar { font-size: .9rem; padding: .9rem; position: sticky; top: 1rem; max-height: calc(100dvh - 2rem); overflow: auto; scrollbar-width: thin }
+#side-bar h2 { font-family: inherit; font-size: .94rem; font-weight: 680; margin: .35rem .6rem .8rem }
+#side-bar > h2 { padding-bottom: .7rem; border-bottom: 1px solid var(--mw-border) }
 #side-bar :where(ul,ol) { margin-block: .4rem; padding-inline-start: 1.1rem }
 #side-bar a { text-decoration: none; line-height: 1.8 }
 #side-bar > ul { list-style: none; padding: 0; margin-block: .5rem 0 }
-#side-bar > ul > li > a:only-child { display: block; padding: .4rem .7rem; border-radius: calc(var(--mw-radius)*.6); color: var(--mw-text) }
+#side-bar > ul > li > a:only-child { display: block; padding: .4rem .8rem; border-radius: calc(var(--mw-radius)*.6); color: var(--mw-text) }
 #side-bar > ul > li > a:only-child:is(:hover,[aria-current]), #top-bar li > a[aria-current] { background: var(--mw-soft); color: var(--mw-accent) }
 #side-bar .wiki-content-table { width: 100%; table-layout: fixed; margin-inline: 0; font-size: .82rem }
 #side-bar .wiki-content-table :is(td,th) { border: 0; border-bottom: 1px solid var(--mw-border); padding: .4rem .25rem; color: inherit; background: transparent }
 #side-bar .wiki-content-table tr:last-child td { border-bottom: 0 }
 #side-bar .wiki-content-table tr:hover { background: var(--mw-soft) }
-#main-content { padding: clamp(20px,3.3vw,46px); min-height: 22rem; box-shadow: 0 2px 6px #08193805 }
+#side-bar > ul > li > a:only-child[aria-current] { box-shadow: inset 3px 0 var(--mw-accent); font-weight: 650 }
+#top-bar li > a[aria-current] { font-weight: 650 }
+#main-content { padding: clamp(20px,2.65vw,38px); min-height: 22rem; box-shadow: 0 2px 5px #08193804 }
 #main-content:focus { outline: none }
 .mw-reading #main-content { width: min(100%, 53rem); margin-inline: auto; font-size: 1.06rem; line-height: 1.95 }
 .mw-reading #top-bar, .mw-reading #header h2 { display: none }
 .mw-reading #header { padding-bottom: 1rem }
-#page-title { font: 720 clamp(1.65rem,3vw,2.25rem)/1.3 var(--mw-font); letter-spacing: -.025em; padding: 0 0 1rem; border-color: var(--mw-border); margin-bottom: 1.5rem }
+#page-title { font: 720 clamp(1.55rem,2.6vw,2.1rem)/1.3 var(--mw-font); letter-spacing: -.022em; padding: 0 0 .8rem; border-color: var(--mw-border); margin-bottom: 1.25rem }
 #breadcrumbs { color: var(--mw-muted); font-size: .875rem; margin: -.65rem 0 1.4rem }
 #page-content { min-width: 0 }
 #page-content > :where(h1,h2,h3,h4,h5,h6):first-child { margin-top: 0 }
@@ -180,17 +184,19 @@
   #header:not(:has(#top-bar li:nth-child(5))) {
     grid-template-columns: minmax(13rem,.9fr) minmax(14rem,1fr) minmax(14rem,1.25fr) minmax(22rem,1.3fr);
     grid-template-areas: "brand menu search account" "tagline menu search account";
-    padding-block: 1.2rem;
+    padding-block: 1rem;
   }
   #top-bar { margin: 0 }
 }
-@media (max-width: 1100px) {
-  #header { grid-template-columns: minmax(0, 1fr) minmax(0,1.2fr); grid-template-areas: "brand account" "tagline account" "search search" "menu menu" }
-  #search-top-box { margin-top: .9rem }
+@media (min-width: 801px) and (max-width: 1100px) {
+  #header { grid-template-columns: minmax(0, 1fr) minmax(0,1.1fr); grid-template-areas: "brand account" "tagline account" "menu search"; padding-bottom: .75rem }
+  #search-top-box, #top-bar { margin: .8rem 0 0 }
 }
 @media (max-width: 800px) {
+  #header { grid-template-columns: minmax(0, 1fr) minmax(22rem,1.2fr); grid-template-areas: "brand account" "tagline account" "search search" "menu menu" }
+  #search-top-box { margin-top: .6rem }
   #container { width: calc(100% - 1.5rem) }
-  #header { padding-top: 1rem }
+  #header { padding-top: .8rem }
   #content-wrap { display: block }
   #search-top-box-input { font-size: 1rem }
   #content-wrap > #side-bar { width: auto; position: static; margin-bottom: 1rem }
@@ -198,7 +204,7 @@
   .mw-ready #content-wrap > #side-bar { position: fixed; inset: 0 auto 0 0; width: min(85vw, 21rem); max-height: none; z-index: 80; border-radius: 0 var(--mw-radius) var(--mw-radius) 0; margin: 0; overscroll-behavior: contain; padding-top: max(1rem, env(safe-area-inset-top)) }
   #mw-shade { position: fixed; inset: 0; z-index: 75; background: rgba(7,16,40,.48) }
   #mw-nav-close { position: sticky; top: 0; z-index: 1; background: var(--mw-surface); float: right; min-width: 40px; min-height: 40px; margin: -.5rem -.5rem 0 .2rem; border-color: var(--mw-border) }
-  #mw-reader-tools { padding-block: .7rem }
+  #mw-reader-tools { padding-block: .45rem }
   #mw-reader-tools :is(button,summary) { min-height: 40px; gap: .35rem; padding-inline: .56rem }
   #top-bar li a { padding: .55rem .7rem }
   #main-content { padding: 1.15rem }
@@ -209,11 +215,13 @@
 }
 @media (max-width: 570px) {
   #header { grid-template-columns: minmax(0,1fr); grid-template-areas: "brand" "tagline" "account" "search" "menu" }
-  #login-status { justify-self: stretch; justify-content: start; margin-top: .65rem; gap: .25rem; font-size: .82rem }
+  #login-status { justify-self: stretch; justify-content: start; margin-top: .45rem; gap: .25rem; font-size: .82rem }
   #login-status:not(:has(.printuser)) { justify-self: end; grid-area: brand; margin: 0 }
   #header:not(:has(.printuser)) h1 { margin-right: 9.2rem }
   #header:not(:has(.printuser)) h2 { margin-right: 9.2rem }
   #login-status .btn { padding-inline: .42rem }
+  #login-status .printuser { gap: .25rem }
+  #account-topbutton { margin-left: auto }
   #header h1 { font-size: 1.08rem }
   #header h1 a { gap: 7px }
   #header h2 { margin: 1px 0 0 39px; font-size: .73rem }
@@ -224,9 +232,15 @@
   #mw-reader-tools :is(button,summary) { padding-inline: .35rem }
   #main-content { padding: 1rem }
 }
+@media (max-width: 340px) {
+  /* The avatar already links to the same profile and carries the name as alt text */
+  #login-status .printuser > span:not(.checkin-widget) { display: none }
+}
 @media (max-width: 370px) {
-  #login-status .printuser > span:not(.checkin-widget) { max-width: 4.6rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  #login-status .printuser > span:not(.checkin-widget) { max-width: 3.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
   #login-status .checkin-widget .btn { padding-inline: 5px }
+  #login-status { gap: 2px }
+  #account-topbutton { padding-inline: 8px }
   #header:not(:has(.printuser)) :is(h1,h2) { margin-right: 0 }
   #login-status:not(:has(.printuser)) { grid-area: account; justify-self: start; margin-top: .5rem }
   #mw-reader-tools :is(button,summary) { padding-inline: .3rem }

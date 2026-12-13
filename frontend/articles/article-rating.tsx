@@ -19,7 +19,49 @@ interface Props {
   onClose: () => void
 }
 
+const ratingPaths = {
+  plus: 'M4 10h12M10 4v12',
+  minus: 'M4 10h12',
+  cross: 'M5 5l10 10M15 5L5 15',
+}
+
+function RatingIcon({ mark, size = 16, label }: { mark: keyof typeof ratingPaths; size?: number; label?: string }) {
+  return (
+    <svg
+      className="mw-rating-icon"
+      viewBox="0 0 20 20"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.25"
+      strokeLinecap="round"
+      focusable="false"
+      role={label ? 'img' : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+    >
+      <path d={ratingPaths[mark]} />
+    </svg>
+  )
+}
+
+function VoteMark({ positive }: { positive: boolean }) {
+  return (
+    <RatingIcon
+      mark={positive ? 'plus' : 'minus'}
+      size={12}
+      label={positive ? t('articles.rating.like') : t('articles.rating.dislike')}
+    />
+  )
+}
+
 const Styles = styled.div<{ loading?: boolean }>`
+  .mw-rating-icon {
+    flex: none;
+    vertical-align: middle;
+    pointer-events: none;
+  }
   #who-rated-page-area.loading {
     position: relative;
     min-height: calc(32px + 16px + 16px);
@@ -168,7 +210,7 @@ const ArticleRating: React.FC<Props> = ({ pageId, rating: originalRating, canEdi
 
   const renderUserVote = useConstCallback(vote => {
     if (mode === 'updown') {
-      return vote > 0 ? '+' : '-'
+      return <VoteMark positive={vote > 0} />
     } else if (mode === 'stars') {
       return sprintf('%.1f', vote)
     } else {
@@ -184,17 +226,17 @@ const ArticleRating: React.FC<Props> = ({ pageId, rating: originalRating, canEdi
         </span>
         <span className="rateup btn btn-default">
           <a aria-label={t('articles.rating.like')} title={t('articles.rating.like')} href="#">
-            +
+            <RatingIcon mark="plus" />
           </a>
         </span>
         <span className="ratedown btn btn-default">
           <a aria-label={t('articles.rating.dislike')} title={t('articles.rating.dislike')} href="#">
-            -
+            <RatingIcon mark="minus" />
           </a>
         </span>
         <span className="cancel btn btn-default">
           <a aria-label={t('articles.rating.cancel-vote')} title={t('articles.rating.cancel-vote')} href="#">
-            X
+            <RatingIcon mark="cross" />
           </a>
         </span>
       </div>
@@ -243,7 +285,7 @@ const ArticleRating: React.FC<Props> = ({ pageId, rating: originalRating, canEdi
         {!!(votesCount && votesCount.length)}
         {votesCount.map((stat, i) => (
           <div className="w-rate-row" key={i}>
-            <div className="w-rate-num">{i ? '-' : '+'}</div>
+            <div className="w-rate-num"><VoteMark positive={i === 0} /></div>
             <div className="w-rate-bar">
               <div className="w-bar-fill" style={{ width: `${maxCount > 0 ? (votesCount[1 - i] * 100) / votes.length : 0}%` }}></div>
             </div>
@@ -309,12 +351,9 @@ const ArticleRating: React.FC<Props> = ({ pageId, rating: originalRating, canEdi
       <div>
         {ratingElement}
         {canResetVotes && (
-          <>
-            <br />
-            <button className="w-rating-clear-rating-button" onClick={onAskClearRating}>
-              {t('articles.rating.reset')}
-            </button>
-          </>
+          <button className="w-rating-clear-rating-button" onClick={onAskClearRating}>
+            {t('articles.rating.reset')}
+          </button>
         )}
       </div>
     )
@@ -420,18 +459,14 @@ const ArticleRating: React.FC<Props> = ({ pageId, rating: originalRating, canEdi
         </WikidotModal>
       )}
       <a className="action-area-close btn btn-danger" href="#" onClick={onClose}>
+        <RatingIcon mark="cross" size={14} />
         {t('articles.rating.close')}
       </a>
       <h1>{t('articles.rating.title')}</h1>
-      <span>
-        {t('articles.rating.rate-label')}
-        <br />
-        <br />
-        <div className="article-rating-widgets-area">
-          {renderRating()}
-          {renderRatingDistribution()}
-        </div>
-      </span>
+      <div className="article-rating-widgets-area" role="group" aria-label={t('articles.rating.rate-label')}>
+        {renderRating()}
+        {renderRatingDistribution()}
+      </div>
       <div id="who-rated-page-area" className={`${loading ? 'loading' : ''}`}>
         {loading && <Loader className="loader" />}
         {sortVotes(votes).map((group: VotesGroup, i: number) => (

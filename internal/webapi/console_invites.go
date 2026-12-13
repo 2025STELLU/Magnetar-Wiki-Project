@@ -86,7 +86,7 @@ func (h *ConsoleInvites) list(w http.ResponseWriter, r *http.Request, loc *i18n.
 	current := site.FromContext(ctx)
 	base := ""
 	if current != nil {
-		base = h.deps.Trust.Scheme(r) + "://" + current.Domain
+		base = h.deps.Trust.Scheme(r) + "://" + site.LinkHost(r.Context(), current.Domain)
 	}
 	items := make(wikijson.Array, 0, len(rows))
 	for _, row := range rows {
@@ -174,7 +174,7 @@ func (h *ConsoleInvites) create(w http.ResponseWriter, r *http.Request, loc *i18
 		return
 	}
 	logAdminAction(ctx, h.deps, db.AdminCreated, "invite-links", linkID, email)
-	url := h.deps.Trust.Scheme(r) + "://" + current.Domain + acceptPrefix + uid + "/" + minted
+	url := h.deps.Trust.Scheme(r) + "://" + site.LinkHost(r.Context(), current.Domain) + acceptPrefix + uid + "/" + minted
 	out, err := wikijson.Marshal(wikijson.Object{
 		{Key: "ok", Value: true},
 		{Key: "url", Value: url},

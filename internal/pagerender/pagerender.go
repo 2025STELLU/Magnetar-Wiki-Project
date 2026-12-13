@@ -18,6 +18,7 @@ import (
 	"github.com/2025STELLU/MagnetarWiki/internal/renderer"
 	"github.com/2025STELLU/MagnetarWiki/internal/repo"
 	"github.com/2025STELLU/MagnetarWiki/internal/roles"
+	"github.com/2025STELLU/MagnetarWiki/internal/site"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikidot"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikijson"
 )
@@ -38,8 +39,18 @@ type Env struct {
 	ip   *netip.Addr
 }
 
-func (d Deps) Env(ctx context.Context, loc *i18n.Localizer, site *db.Site, user *db.User) *Env {
-	return &Env{deps: d, ctx: ctx, loc: loc, site: site, user: user}
+func (d Deps) Env(ctx context.Context, loc *i18n.Localizer, current *db.Site, user *db.User) *Env {
+	// ftml and modules generate absolute media links. Keep the listener port
+	// in those links, not in the settings an administrator might save.
+	if current != nil {
+		domain, media := site.LinkHost(ctx, current.Domain), site.LinkHost(ctx, current.MediaDomain)
+		if domain != current.Domain || media != current.MediaDomain {
+			local := *current
+			local.Domain, local.MediaDomain = domain, media
+			current = &local
+		}
+	}
+	return &Env{deps: d, ctx: ctx, loc: loc, site: current, user: user}
 }
 
 // Only the layer holding the proxy trust can say which forwarded address to

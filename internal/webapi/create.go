@@ -120,8 +120,7 @@ func (h *Articles) mayCreate(r *http.Request, name string, user *db.User) *refus
 	if err != nil {
 		return ptr(refuse("api-internal-error", http.StatusInternalServerError))
 	}
-	category, _ := wikidot.Split(name)
-	object, err := perm.Category(category)
+	object, err := perm.Page(name)
 	if err != nil {
 		return ptr(refuse("api-internal-error", http.StatusInternalServerError))
 	}

@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
 	"github.com/2025STELLU/MagnetarWiki/internal/site"
+	"github.com/2025STELLU/MagnetarWiki/internal/wikidot"
 )
 
 const (
@@ -74,6 +76,7 @@ func (p *Perms) Subject(u *db.User, now time.Time) (perms.Subject, error) {
 
 	subject := perms.Subject{Anonymous: u == nil, Roles: roles}
 	if u != nil {
+		subject.UserID = u.ID
 		subject.Active = u.ActiveAt(now)
 		subject.ForumActive = u.ForumActiveAt(now)
 		subject.Superuser = u.IsSuperuser
@@ -153,26 +156,60 @@ func unverified(current *db.Site, u *db.User) bool {
 	return current.EmailPolicy == db.EmailRequired || current.EmailPolicy == db.EmailAtSignup
 }
 
-// Article is the object side for a page that exists. Its category is the only
-// step taken before the page's own overrides.
-func (p *Perms) Article(a *db.Article, u *db.User) (*perms.Object, error) {
-	overrides, err := p.db.CategoryOverrides(p.ctx, p.siteID(), a.Category)
+// Page resolves a destination by name, including when no article has been
+// written yet. Moves and creation must protect the same names as edits.
+func (p *Perms) Page(name string) (*perms.Object, error) {
+	name = strings.ToLower(strings.TrimSpace(name))
+	category, _ := wikidot.Split(name)
+	return p.pageRules(category, name)
+}
+
+func (p *Perms) pageRules(category, ref string) (*perms.Object, error) {
+	fixed := protectedPage(p.site, ref)
+	if fixed {
+		ref = "" // No need to search custom navigation for a known target.
+	}
+	rules, navigation, err := p.db.PageOverrides(p.ctx, p.siteID(), category, ref)
 	if err != nil {
 		return nil, err
 	}
-	object := &perms.Object{Overrides: overrides, Locked: a.Locked}
+	return &perms.Object{Overrides: rules, Protected: fixed || navigation}, nil
+}
+
+func protectedPage(current *db.Site, ref string) bool {
+	name := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(ref)), wikidot.DefaultCategory+":")
+	switch name {
+	case "nav:top", "nav:top-impl", "nav:side", "search:site":
+		// The top bar includes top-impl on both desktop and mobile.
+		return true
+	}
+	home := "main"
+	if current != nil && strings.TrimSpace(current.HomePage) != "" {
+		home = wikidot.Normalize(strings.TrimSpace(current.HomePage))
+	}
+	return name == home
+}
+
+// Article loads the stored lock, authorship and ACL by article identity, not slug.
+func (p *Perms) Article(a *db.Article, u *db.User) (*perms.Object, error) {
+	object, err := p.pageRules(a.Category, a.FullName())
+	if err != nil {
+		return nil, err
+	}
+	object.Existing = true
+	object.Locked = a.Locked
+	var userID int64
 	if u != nil {
-		author, err := p.db.ArticleHasAuthor(p.ctx, a.ID, u.ID)
-		if err != nil {
-			return nil, err
-		}
-		object.Author = author
+		userID = u.ID
+	}
+	object.ArticleACL, object.Author, err = p.db.ArticleACLFor(p.ctx, p.siteID(), a.ID, userID)
+	if err != nil {
+		return nil, err
 	}
 	return object, nil
 }
 
-// Category is the object side for a page that does not exist. A category with
-// no row of its own answers the same as no object at all.
+// Category answers a category-wide question. Use Page for a named destination.
 func (p *Perms) Category(name string) (*perms.Object, error) {
 	overrides, err := p.db.CategoryOverrides(p.ctx, p.siteID(), name)
 	if err != nil {

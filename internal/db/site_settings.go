@@ -42,19 +42,35 @@ var qUpdateSiteSettings = register("UpdateSiteSettings", `
 UPDATE web_settings SET rating_mode = $2, can_user_create_tags = $3
 WHERE site_id = $1 AND category_id IS NULL`)
 
+var qSiteIdentityMatches = register("SiteIdentityMatches", `
+SELECT EXISTS(SELECT 1 FROM web_site
+              WHERE id = $1 AND slug = $2 AND domain = $3 AND media_domain = $4)`)
+
+// Keep historical references when an unrelated field is edited. New theme
+// and role choices must belong to this site, even in the legacy console.
 var qUpdateSite = register("UpdateSite", `
 UPDATE web_site SET
 	slug = $2, title = $3, headline = $4, domain = $5, media_domain = $6, home_page = $7,
 	active_theme_id = $8, system_theme_id = $9, icon = $10, auth_icon = $11,
 	footer_license = $12, signup_notice = $13, password_help = $14, email_policy = $15,
 	language = $16, time_zone = $17
-WHERE id = $1`)
+WHERE id = $1
+  AND ($8::bigint IS NULL OR active_theme_id = $8
+       OR EXISTS (SELECT 1 FROM web_theme WHERE site_id = $1 AND id = $8))
+  AND ($9::bigint IS NULL OR system_theme_id = $9
+       OR EXISTS (SELECT 1 FROM web_theme WHERE site_id = $1 AND id = $9))`)
 
 var qUpdateSiteRoles = register("UpdateSiteRoles", `
 UPDATE web_site SET
 	default_role_id = $2, verified_role_id = $3,
 	membership_password_enabled = $4, membership_password = $5, membership_password_role_id = $6
-WHERE id = $1`)
+WHERE id = $1
+  AND ($2::bigint IS NULL OR default_role_id = $2
+       OR EXISTS (SELECT 1 FROM web_role WHERE site_id = $1 AND id = $2))
+  AND ($3::bigint IS NULL OR verified_role_id = $3
+       OR EXISTS (SELECT 1 FROM web_role WHERE site_id = $1 AND id = $3))
+  AND ($6::bigint IS NULL OR membership_password_role_id = $6
+       OR EXISTS (SELECT 1 FROM web_role WHERE site_id = $1 AND id = $6))`)
 
 // ConsoleSiteEdit keeps omitted role settings intact, including on older clients.
 type ConsoleSiteEdit struct {
@@ -99,23 +115,43 @@ func (d *DB) SaveConsoleSite(ctx context.Context, s *Site, settings SiteSettings
 }
 
 func (d *DB) saveSite(ctx context.Context, s *Site, settings SiteSettings, withRoles bool, edit *ConsoleSiteEdit) error {
-	tx, err := d.pool.Begin(ctx)
+	tx, err := d.beginSiteWrite(ctx)
 	if err != nil {
 		return fmt.Errorf("begin saving site %d: %w", s.ID, err)
 	}
 	defer tx.Rollback(context.WithoutCancel(ctx))
+	// A rebind between host routing and this save must not let an otherwise
+	// read-only identity from the request overwrite the newer addresses.
+	if before := SiteFromContext(ctx); before != nil {
+		var matches bool
+		if err := tx.QueryRow(ctx, qSiteIdentityMatches, s.ID, before.Slug, before.Domain, before.MediaDomain).Scan(&matches); err != nil {
+			return fmt.Errorf("check site identity: %w", err)
+		}
+		if before.ID != s.ID || !matches {
+			return ErrSiteConflict
+		}
+	}
+	if err := checkSiteAddresses(ctx, tx, &s.ID, s.Slug, s.Domain, s.MediaDomain); err != nil {
+		return err
+	}
 
-	_, err = tx.Exec(ctx, qUpdateSite, s.ID, s.Slug, s.Title, s.Headline, s.Domain, s.MediaDomain,
+	tag, err := tx.Exec(ctx, qUpdateSite, s.ID, s.Slug, s.Title, s.Headline, s.Domain, s.MediaDomain,
 		s.HomePage, s.ThemeID, s.SystemThemeID, nullable(s.Icon), nullable(s.AuthIcon),
 		s.FooterLicense, s.SignupNotice, s.PasswordHelp, s.EmailPolicy, s.Language, s.TimeZone)
 	if err != nil {
 		return fmt.Errorf("save site %d: %w", s.ID, err)
 	}
+	if tag.RowsAffected() != 1 {
+		return ErrNotFound
+	}
 	if withRoles {
-		_, err = tx.Exec(ctx, qUpdateSiteRoles, s.ID, s.DefaultRoleID, s.VerifiedRoleID,
+		tag, err := tx.Exec(ctx, qUpdateSiteRoles, s.ID, s.DefaultRoleID, s.VerifiedRoleID,
 			s.MembershipPasswordEnabled, s.MembershipPassword, s.MembershipPasswordRoleID)
 		if err != nil {
 			return fmt.Errorf("save the roles of site %d: %w", s.ID, err)
+		}
+		if tag.RowsAffected() != 1 {
+			return ErrNotFound
 		}
 	}
 	if edit != nil && (edit.Default || edit.Verified) {
@@ -171,12 +207,24 @@ var qSetSiteHosts = register("SetSiteHosts", `
 UPDATE web_site SET domain = $2, media_domain = $3 WHERE slug = $1`)
 
 func (d *DB) SetSiteHosts(ctx context.Context, slug, domain, mediaDomain string) error {
-	tag, err := d.pool.Exec(ctx, qSetSiteHosts, slug, domain, mediaDomain)
+	tx, err := d.beginSiteWrite(ctx)
 	if err != nil {
-		return fmt.Errorf("rebind site %q: %w", slug, err)
+		return fmt.Errorf("begin rebinding site %q: %w", slug, err)
 	}
-	if tag.RowsAffected() == 0 {
+	defer tx.Rollback(context.WithoutCancel(ctx))
+	var current Site
+	err = scanSite(tx.QueryRow(ctx, qSiteBySlug, slug), &current)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
 	}
-	return nil
+	if err != nil {
+		return fmt.Errorf("look up site %q: %w", slug, err)
+	}
+	if err := checkSiteAddresses(ctx, tx, &current.ID, slug, domain, mediaDomain); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, qSetSiteHosts, slug, domain, mediaDomain); err != nil {
+		return fmt.Errorf("rebind site %q: %w", slug, err)
+	}
+	return tx.Commit(ctx)
 }

@@ -40,6 +40,27 @@ func (d *DB) ArticleFile(ctx context.Context, siteID int64, articleRef, fileName
 	return &f, nil
 }
 
+var qArticleStorageFile = register("ArticleStorageFile", `
+SELECT 1
+FROM web_file f JOIN web_article a ON a.id = f.article_id
+WHERE a.site_id = $1 AND a.media_name = $2 AND f.media_name = $3
+    AND f.deleted_at IS NULL
+LIMIT 1`)
+
+// ArticleStorageFile verifies that the canonical on-disk attachment name is
+// live on this site. Public attachment routes must not rely on disk paths alone.
+func (d *DB) ArticleStorageFile(ctx context.Context, siteID int64, articleKey, fileKey string) (bool, error) {
+	var exists int
+	err := d.pool.QueryRow(ctx, qArticleStorageFile, siteID, articleKey, fileKey).Scan(&exists)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("resolve stored attachment: %w", err)
+	}
+	return exists != 0, nil
+}
+
 type ArticleFileEntry struct {
 	ID       int64
 	Name     string

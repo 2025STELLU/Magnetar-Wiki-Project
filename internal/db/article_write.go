@@ -58,6 +58,21 @@ func (d *DB) CreateArticleVersion(ctx context.Context, w VersionWrite) (Revision
 	}
 	defer tx.Rollback(ctx)
 
+	rev, err := writeArticleVersion(ctx, tx, w)
+	if err != nil {
+		return Revision{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Revision{}, fmt.Errorf("commit version of %d: %w", w.ArticleID, err)
+	}
+	if w.Kind != LogNew && w.UserID != nil {
+		d.awardXPQuiet(ctx, d.siteOfArticle(ctx, w.ArticleID), *w.UserID,
+			XPArticleEdit, XPSourceArticleEdit, fmt.Sprintf("version:%d", rev.VersionID))
+	}
+	return rev, nil
+}
+
+func writeArticleVersion(ctx context.Context, tx pgx.Tx, w VersionWrite) (Revision, error) {
 	var rev Revision
 	if err := tx.QueryRow(ctx, qInsertArticleVersion, w.ArticleID, w.Source, w.At).Scan(&rev.VersionID); err != nil {
 		return Revision{}, fmt.Errorf("write version of %d: %w", w.ArticleID, err)
@@ -76,13 +91,6 @@ func (d *DB) CreateArticleVersion(ctx context.Context, w VersionWrite) (Revision
 	}
 	if _, err := tx.Exec(ctx, qTouchArticle, w.ArticleID, w.At); err != nil {
 		return Revision{}, fmt.Errorf("touch article %d: %w", w.ArticleID, err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return Revision{}, fmt.Errorf("commit version of %d: %w", w.ArticleID, err)
-	}
-	if w.Kind != LogNew && w.UserID != nil {
-		d.awardXPQuiet(ctx, d.siteOfArticle(ctx, w.ArticleID), *w.UserID,
-			XPArticleEdit, XPSourceArticleEdit, fmt.Sprintf("version:%d", rev.VersionID))
 	}
 	return rev, nil
 }
@@ -162,21 +170,28 @@ VALUES ($1, $2)
 ON CONFLICT DO NOTHING`)
 )
 
-func (d *DB) CreateArticle(ctx context.Context, siteID int64, category, name, title string, authorID *int64, at time.Time) (int64, error) {
+func insertArticle(ctx context.Context, tx pgx.Tx, siteID int64, category, name, title string, at time.Time) (int64, error) {
 	media, err := mediaName()
 	if err != nil {
 		return 0, err
 	}
+	var id int64
+	if err := tx.QueryRow(ctx, qInsertArticle, siteID, category, name, title, at, media).Scan(&id); err != nil {
+		return 0, fmt.Errorf("write article %q: %w", name, err)
+	}
+	return id, nil
+}
 
+func (d *DB) CreateArticle(ctx context.Context, siteID int64, category, name, title string, authorID *int64, at time.Time) (int64, error) {
 	tx, err := d.pool.Begin(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("begin article %q: %w", name, err)
 	}
 	defer tx.Rollback(ctx)
 
-	var id int64
-	if err := tx.QueryRow(ctx, qInsertArticle, siteID, category, name, title, at, media).Scan(&id); err != nil {
-		return 0, fmt.Errorf("write article %q: %w", name, err)
+	id, err := insertArticle(ctx, tx, siteID, category, name, title, at)
+	if err != nil {
+		return 0, err
 	}
 	if authorID != nil {
 		if _, err := tx.Exec(ctx, qInsertArticleAuthor, id, *authorID); err != nil {

@@ -41,14 +41,34 @@
   box-sizing: border-box;
 }
 #page-content .forum-group > .head {
-  padding: 16px;
+  padding: 12px 16px;
   border: none;
   border-radius: var(--mf-radius) var(--mf-radius) 0 0;
-  background: var(--mf-accent);
-  color: var(--mw-accent-text, #fff);
+  background: var(--mw-soft, var(--mf-fill));
+  color: var(--mf-ink);
 }
 #page-content .forum-group > .head a { color: inherit !important; }
-#page-content .forum-group > .head .title { font-size: 1.12em; }
+#page-content .forum-group > .head .title { font-size: 1.06em; font-weight: 650; }
+#page-content .forum-group > .head .description { color: var(--mf-note); }
+#page-content .new-post a[href="/forum:recent-posts"] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--mw-border, #d5dde9);
+  border-radius: 9px;
+  background: var(--mw-surface, #fff);
+  color: var(--mw-accent, #3758c6);
+  font: 600 14px/1.45 var(--mw-font, system-ui, sans-serif);
+}
+#page-content :is(.forum-group > .head,.forum-group .title,.new-post) a:not(:hover) { text-decoration: none; }
+#page-content :is(.forum-group,.forum-category-box,.forum-thread-box,.new-post) a:focus-visible {
+  outline: 2px solid var(--mw-accent, #3758c6);
+  outline-offset: 2px;
+}
+#page-content .new-post a:focus-visible { outline-color: currentColor; outline-offset: -4px; }
+#page-content .forum-group td.last .odate { font-variant-numeric: tabular-nums; }
+#page-content .forum-group td.last { color: var(--mf-note); }
 #page-content :is(.forum-group,.forum-category-box) table {
   width: 100% !important;
   border-collapse: separate;
@@ -180,6 +200,12 @@
   }
   #page-content :is(.forum-group,.forum-category-box) table tr.head td:first-child { width: 34%; }
   #page-content :is(.forum-group,.forum-category-box) table tr.head td:last-child { width: 28%; }
+  #page-content .forum-group table tr.head td:first-child { width: 31%; }
+  #page-content .forum-group table tr.head td:nth-child(2),
+  #page-content .forum-group table tr.head td:nth-child(3) { width: 15%; }
+  #page-content .forum-group table tr.head td:last-child { width: 39%; }
+  #page-content .forum-group table tr td.last { font-size: 12px; }
+  #page-content .forum-group td.last .printuser { display: inline-block; max-width: 100%; }
   #page-content .thread-container .post-container .post-container { margin-inline-start: 8px; }
   #page-content .thread-container .post-container .post-container .post-container .post-container { margin-inline-start: 0; }
 }

@@ -100,6 +100,19 @@ const ConsoleSite: React.FC = () => {
 
   if (loading) return <Styled.Loading>{t('console.site.loading')}</Styled.Loading>
 
+  const address = (key: 'slug' | 'domain' | 'media_domain') => (
+    <Styled.Field>
+      <Styled.Label htmlFor={'site-' + key}>{t('console.site.' + key + '_label')}</Styled.Label>
+      <Styled.Input
+        id={'site-' + key}
+        value={form[key]}
+        readOnly={!meta?.can_change_addresses}
+        aria-describedby={!meta?.can_change_addresses ? 'site-address-note' : undefined}
+        onChange={e => set(key, e.target.value)}
+      />
+    </Styled.Field>
+  )
+
   const optionalId = (v: string) => (v === '' ? null : Number(v))
 
   const roleSelect = (key: 'default_role_id' | 'verified_role_id', label: string) => {
@@ -134,12 +147,14 @@ const ConsoleSite: React.FC = () => {
       {meta && (
         <>
           <Styled.SettingsFields disabled={saving}>
+            {!meta.can_change_addresses && (
+              <Styled.Desc id="site-address-note">
+                <i aria-hidden="true" className="fas fa-lock" /> {t('console.site.address_note')}
+              </Styled.Desc>
+            )}
             <Styled.SettingsSection>
               <legend>{t('console.site.group_basic')}</legend>
-              <Styled.Field>
-                <Styled.Label htmlFor="site-slug">{t('console.site.slug_label')}</Styled.Label>
-                <Styled.Input id="site-slug" value={form.slug} onChange={e => set('slug', e.target.value)} />
-              </Styled.Field>
+              {address('slug')}
               <Styled.Field>
                 <Styled.Label htmlFor="site-title">{t('console.site.title_label')}</Styled.Label>
                 <Styled.Input id="site-title" value={form.title} onChange={e => set('title', e.target.value)} />
@@ -148,14 +163,8 @@ const ConsoleSite: React.FC = () => {
                 <Styled.Label htmlFor="site-headline">{t('console.site.headline_label')}</Styled.Label>
                 <Styled.Input id="site-headline" value={form.headline} onChange={e => set('headline', e.target.value)} />
               </Styled.Field>
-              <Styled.Field>
-                <Styled.Label htmlFor="site-domain">{t('console.site.domain_label')}</Styled.Label>
-                <Styled.Input id="site-domain" value={form.domain} onChange={e => set('domain', e.target.value)} />
-              </Styled.Field>
-              <Styled.Field>
-                <Styled.Label htmlFor="site-media_domain">{t('console.site.media_domain_label')}</Styled.Label>
-                <Styled.Input id="site-media_domain" value={form.media_domain} onChange={e => set('media_domain', e.target.value)} />
-              </Styled.Field>
+              {address('domain')}
+              {address('media_domain')}
               <Styled.Field>
                 <Styled.Label htmlFor="site-home_page">{t('console.site.home_page_label')}</Styled.Label>
                 <Styled.Input id="site-home_page" value={form.home_page} onChange={e => set('home_page', e.target.value)} />

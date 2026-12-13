@@ -161,6 +161,7 @@ func (h *ConsoleSite) getSettings(w http.ResponseWriter, r *http.Request, loc *i
 	}
 
 	body, err := wikijson.Marshal(wikijson.Object{
+		{Key: "can_change_addresses", Value: h.deps.SubsiteBase == "" || site.CanManageSubsites(h.deps.SubsiteBase, auth.FromContext(ctx))},
 		{Key: "site", Value: wikijson.Object{
 			{Key: "slug", Value: current.Slug},
 			{Key: "title", Value: current.Title},
@@ -224,6 +225,21 @@ func (h *ConsoleSite) saveSettings(w http.ResponseWriter, r *http.Request, loc *
 		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
 		return
 	}
+	if h.deps.SubsiteBase != "" && !site.CanManageSubsites(h.deps.SubsiteBase, changes.Actor) {
+		// Read-only fields may be omitted; an older form can send unchanged values.
+		for _, pair := range []struct {
+			field  *string
+			stored string
+		}{
+			{&body.Slug, current.Slug}, {&body.Domain, current.Domain}, {&body.MediaDomain, current.MediaDomain},
+		} {
+			if value := strings.TrimSpace(*pair.field); value != "" && value != pair.stored {
+				writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
+				return
+			}
+			*pair.field = pair.stored
+		}
+	}
 	if problem := checkConsoleSite(h.deps.Bundle, body); problem != "" {
 		writeJSON(w, http.StatusBadRequest, field("error", loc.T(problem)))
 		return
@@ -257,8 +273,12 @@ func (h *ConsoleSite) saveSettings(w http.ResponseWriter, r *http.Request, loc *
 		return
 	}
 	if err := h.deps.DB.SaveConsoleSite(ctx, &next, settings, changes); err != nil {
+		if errors.Is(err, db.ErrSiteConflict) {
+			writeJSON(w, http.StatusConflict, field("error", loc.T("admin.site-address-conflict")))
+			return
+		}
 		if errors.Is(err, db.ErrNotFound) {
-			writeJSON(w, http.StatusBadRequest, field("error", loc.T("console.site-bad-role")))
+			writeJSON(w, http.StatusBadRequest, field("error", loc.T("console.site-bad-choice")))
 			return
 		}
 		h.deps.log().Error("save site settings", "err", err)

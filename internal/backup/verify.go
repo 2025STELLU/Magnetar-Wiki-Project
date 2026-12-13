@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 
@@ -144,6 +145,12 @@ func checkFile(r *Report, body io.Reader, rel, want string) {
 }
 
 func checkMigrations(r *Report, m Manifest) {
+	// Never restore a post-ACL archive as if every page had inherited its
+	// defaults just because both the copy and its manifest entry are absent.
+	_, hasRules := m.Tables["magnetar_article_acl"]
+	if slices.Contains(m.Migrations, "0030_article_acl.sql") != hasRules {
+		r.problem("magnetar_article_acl does not match the migration history")
+	}
 	carried := map[string]bool{}
 	for _, name := range migrate.Names() {
 		carried[name] = true

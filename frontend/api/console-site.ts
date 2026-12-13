@@ -33,6 +33,7 @@ export interface LanguageOption {
 }
 
 export interface SiteSettingsResponse {
+  can_change_addresses: boolean
   site: Omit<SiteSettingsData, 'rating_mode' | 'create_tags' | 'default_role_id' | 'verified_role_id'>
   settings: Pick<SiteSettingsData, 'rating_mode' | 'create_tags'>
   roles: {

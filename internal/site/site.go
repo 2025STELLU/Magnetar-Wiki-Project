@@ -46,10 +46,11 @@ var (
 func Decide(s Site, rawHost string, u *url.URL) Decision {
 	// A host arrives however the visitor typed it, while the two columns hold
 	// one spelling each.
-	onMediaHost := strings.EqualFold(StripPort(rawHost), s.MediaDomain)
+	onMediaHost := strings.EqualFold(rawHost, s.MediaDomain) || strings.EqualFold(StripPort(rawHost), s.MediaDomain)
 	wantsMedia := IsMediaPath(u.Path)
+	merged := strings.EqualFold(s.Domain, s.MediaDomain)
 
-	if s.MediaDomain != "" && s.MediaDomain != s.Domain {
+	if s.MediaDomain != "" && !merged {
 		switch {
 		case onMediaHost && !wantsMedia:
 			return Decision{Action: Redirect, Location: "//" + s.Domain + u.RequestURI()}
@@ -58,7 +59,7 @@ func Decide(s Site, rawHost string, u *url.URL) Decision {
 		}
 	}
 
-	if onMediaHost || (s.Domain == s.MediaDomain && wantsMedia) {
+	if onMediaHost || (merged && wantsMedia) {
 		return Decision{Action: Serve, Headers: crossOriginHeaders}
 	}
 	return Decision{Action: Serve, Headers: sameOriginHeaders}

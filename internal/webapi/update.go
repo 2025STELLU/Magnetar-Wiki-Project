@@ -180,12 +180,11 @@ func (e *editor) rename() (*refusal, error) {
 		return nil, nil
 	}
 
-	category, _ := wikidot.Split(wanted)
-	target, err := e.perm.Category(category)
+	target, err := e.perm.Page(wanted)
 	if err != nil {
 		return nil, err
 	}
-	if !e.may(perms.MoveArticles) || !perms.Resolve(e.subject, target).Has(perms.MoveArticles) {
+	if !e.may(perms.MoveArticles) || !e.mayMoveInto(wanted, target) {
 		return ptr(refuse("api-forbidden", http.StatusForbidden)), nil
 	}
 
@@ -201,6 +200,16 @@ func (e *editor) rename() (*refusal, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A generated suffix may name a site's configured but not yet created page.
+	if free != wanted {
+		destination, err := e.perm.Page(free)
+		if err != nil {
+			return nil, err
+		}
+		if !e.mayMoveInto(free, destination) {
+			return ptr(refuse("api-forbidden", http.StatusForbidden)), nil
+		}
+	}
 
 	newCategory, newName := wikidot.Split(free)
 	rev, err := e.handler.deps.DB.RenameArticle(e.req.Context(), siteID(e.req.Context()), e.article.ID,
@@ -210,6 +219,16 @@ func (e *editor) rename() (*refusal, error) {
 	}
 	e.article.Category, e.article.Name = newCategory, newName
 	return nil, e.announce(rev)
+}
+
+// A same-category rename keeps this article's rules. Moving to another
+// category or to a site entry point also requires destination permission.
+func (e *editor) mayMoveInto(ref string, target *perms.Object) bool {
+	category, _ := wikidot.Split(ref)
+	if !target.Protected && category == e.article.Category {
+		return true
+	}
+	return perms.Resolve(e.subject, target).Has(perms.MoveArticles)
 }
 
 // Without a free name the move would fail on the unique constraint.

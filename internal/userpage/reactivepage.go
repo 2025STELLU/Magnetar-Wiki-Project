@@ -1,7 +1,6 @@
 package userpage
 
 import (
-	"context"
 	"net/http"
 	"net/url"
 	"slices"
@@ -73,32 +72,8 @@ func answers(path string) bool {
 	return err == nil
 }
 
-// consolePerms gates the /-/console shell itself. The JSON endpoints behind
-// it still enforce their own fine-grained checks.
-var consolePerms = []string{
-	perms.ManageSite,
-	perms.ManageRoles,
-	perms.ManageUsers,
-	perms.BanMembers,
-	perms.ViewActionsLog,
-}
-
 func isConsolePath(path string) bool {
 	return path == ConsolePrefix || strings.HasPrefix(path, ConsolePrefix+"/")
-}
-
-func canConsole(ctx context.Context, d *db.DB, viewer *db.User) bool {
-	subject, err := repo.NewPerms(ctx, d).Subject(viewer, time.Now())
-	if err != nil {
-		return false
-	}
-	held := perms.Resolve(subject, nil)
-	for _, name := range consolePerms {
-		if held.Has(name) {
-			return true
-		}
-	}
-	return false
 }
 
 type ReactiveHandler struct {
@@ -127,12 +102,30 @@ func (h *ReactiveHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		redirect(w, loginPath+"?to="+url.QueryEscape(r.URL.Path), http.StatusFound)
 		return
 	}
-	if isConsolePath(r.URL.Path) && !canConsole(ctx, h.deps.DB, viewer) {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+	// Resolve once so the route gate and the rendered menu use the same grants.
+	permission := repo.NewPerms(ctx, h.deps.DB)
+	subject, err := permission.Subject(viewer, time.Now())
+	if err != nil {
+		h.deps.logger().Error("reactive page permissions", "err", err)
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
+	held := perms.Resolve(subject, nil)
+	if isConsolePath(r.URL.Path) {
+		w.Header().Set("Cache-Control", "private, no-store")
+		allowed, err := permission.CanConsole(viewer.ID, held)
+		if err != nil {
+			h.deps.logger().Error("console access", "err", err)
+			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			return
+		}
+		if !allowed {
+			http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+			return
+		}
+	}
 
-	body, err := h.page(r, current, viewer)
+	body, err := h.page(r, current, viewer, held)
 	if err != nil {
 		h.deps.logger().Error("render reactive page", "path", r.URL.Path, "user", viewer.ID, "err", err)
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
@@ -145,7 +138,7 @@ func (h *ReactiveHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *ReactiveHandler) page(r *http.Request, current *db.Site, viewer *db.User) (string, error) {
+func (h *ReactiveHandler) page(r *http.Request, current *db.Site, viewer *db.User, held perms.Set) (string, error) {
 	ctx := r.Context()
 	loc := h.deps.Bundle.For(ctx)
 
@@ -153,7 +146,7 @@ func (h *ReactiveHandler) page(r *http.Request, current *db.Site, viewer *db.Use
 	if err != nil {
 		return "", err
 	}
-	config, err := h.config(r, viewer)
+	config, err := h.config(r, viewer, held)
 	if err != nil {
 		return "", err
 	}
@@ -163,17 +156,13 @@ func (h *ReactiveHandler) page(r *http.Request, current *db.Site, viewer *db.Use
 	return out.String(), err
 }
 
-func (h *ReactiveHandler) config(r *http.Request, viewer *db.User) (string, error) {
+func (h *ReactiveHandler) config(r *http.Request, viewer *db.User, held perms.Set) (string, error) {
 	ctx := r.Context()
 	userRoles, err := h.deps.DB.RolesByUser(ctx, siteID(ctx), viewer.ID)
 	if err != nil {
 		return "", err
 	}
-	subject, err := repo.NewPerms(ctx, h.deps.DB).Subject(viewer, time.Now())
-	if err != nil {
-		return "", err
-	}
-	editor := perms.Resolve(subject, nil).Has(perms.EditArticles)
+	editor := held.Has(perms.EditArticles)
 	user := pageconfig.SignedInUserJSON(viewer, userRoles, true, editor)
 	reviews, err := repo.ReviewsTickets(ctx, h.deps.DB, viewer, time.Now())
 	if err != nil {
@@ -187,6 +176,22 @@ func (h *ReactiveHandler) config(r *http.Request, viewer *db.User) (string, erro
 		reviews = submitted > 0
 	}
 	out := wikijson.Object{{Key: "user", Value: user.Object()}, {Key: "reviewsTickets", Value: reviews}}
+	if isConsolePath(r.URL.Path) {
+		tools := append([]string{"overview"}, repo.ConsoleTools(held)...)
+		if site.CanManageSubsites(h.deps.SubsiteBase, viewer) {
+			tools = append(tools, "subsites")
+			out = append(out, wikijson.Field{Key: "canManageSubsites", Value: true})
+		}
+		out = append(out, wikijson.Field{Key: "consoleTools", Value: tools})
+		kinds := []string{}
+		if held.Has(perms.ViewUserTickets) {
+			kinds = append(kinds, "ticket")
+		}
+		if held.Has(perms.ReviewMembershipApplications) {
+			kinds = append(kinds, "application")
+		}
+		out = append(out, wikijson.Field{Key: "consoleTicketKinds", Value: kinds})
+	}
 	if current := site.FromContext(ctx); current != nil {
 		out = append(out, wikijson.Field{Key: "site", Value: wikijson.Object{
 			{Key: "title", Value: current.Title},

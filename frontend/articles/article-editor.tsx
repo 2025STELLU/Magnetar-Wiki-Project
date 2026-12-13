@@ -70,14 +70,17 @@ const Styles = styled.section`
   --muted: var(--mw-muted, #52617b);
   --accent: var(--mw-accent, #3758c6);
   --soft: var(--mw-soft, #e8eeff);
+  --editor-chrome: color-mix(in srgb, var(--accent) 4%, var(--paper));
+  --editor-radius: clamp(3px, var(--mw-radius, 12px), 10px);
+  --editor-inset: clamp(10px, 2vw, 22px);
   background: var(--paper);
   color: var(--ink);
   font: 15px/1.6 var(--mw-font, system-ui, sans-serif);
   text-align: start;
   border: 1px solid var(--line);
   border-radius: var(--mw-radius, 14px);
+  box-shadow: 0 6px 20px rgb(12 26 53 / 4%);
   margin: 1.25rem 0;
-  padding: clamp(0.75rem, 3vw, 1.5rem);
   scroll-margin-top: 5rem;
   min-width: 0;
 
@@ -87,47 +90,60 @@ const Styles = styled.section`
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
-  }
-
-  .editor-heading,
-  .editor-stats {
-    justify-content: space-between;
+    gap: 6px 10px;
   }
   .editor-heading {
-    margin-bottom: 1rem;
-  }
-  .editor-toggle {
-    color: var(--accent);
-    background: transparent;
-    border: 1px solid var(--line);
-    border-radius: 7px;
-    padding: 0.4rem 0.65rem;
-    font: inherit;
-    font-size: 14px;
-    cursor: pointer;
+    padding: 12px var(--editor-inset);
+    background: var(--editor-chrome);
+    border-radius: var(--mw-radius, 14px) var(--mw-radius, 14px) 0 0;
+    border-bottom: 1px solid var(--line);
   }
   .editor-heading h2 {
+    display: flex;
+    gap: 9px;
+    align-items: center;
     color: var(--ink);
     font: inherit;
     font-weight: 700;
-    font-size: 1.25rem;
+    font-size: 1.15rem;
     margin: 0;
     padding: 0;
     border: 0;
   }
+  .editor-heading h2::before {
+    content: '';
+    width: 17px;
+    height: 17px;
+    background: var(--accent);
+    clip-path: polygon(50% 0, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0 50%, 37% 37%);
+  }
   .editor-path {
     color: var(--muted);
-    font:
-      13px ui-monospace,
-      monospace;
+    font: 13px/1.55 ui-monospace, monospace;
+    margin-inline-end: auto;
     overflow-wrap: anywhere;
   }
+  #edit-page-form {
+    margin: 0;
+    padding: 14px var(--editor-inset) var(--editor-inset);
+  }
   .editor-stats {
-    margin: 0.3rem 0 1rem;
+    justify-content: space-between;
+    margin: 0;
+    padding: 7px 12px;
     font-size: 13px;
+    line-height: 1.5;
     color: var(--muted);
+    background: var(--editor-chrome);
+    border: 1px solid var(--line);
+    border-top: none;
+    border-radius: 0 0 var(--editor-radius) var(--editor-radius);
     font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .editor-stats span:first-child {
+    color: var(--ink);
+    font-weight: 600;
   }
   .editor-area {
     position: relative;
@@ -137,35 +153,38 @@ const Styles = styled.section`
     inset: 0 0 auto;
     color: var(--accent);
   }
+  .editor-actions {
+    margin-top: 16px;
+    justify-content: flex-end;
+  }
+  .editor-toggle,
   .editor-actions input {
     appearance: none;
     cursor: pointer;
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: 7px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--editor-radius);
     color: var(--ink);
-    font: inherit;
-    font-size: 14px;
-    padding: 0.35rem 0.55rem;
+    font: 600 14px/1.5 var(--mw-font, system-ui, sans-serif);
+    padding: 7px 18px;
     margin: 0;
-    min-height: 36px;
-    min-width: 36px;
+    min-height: 38px;
+    min-width: 44px;
+    box-sizing: border-box;
     box-shadow: none;
   }
-  .editor-actions input:hover:enabled {
-    background: var(--soft);
-    color: var(--accent);
-  }
-  .editor-actions {
-    margin-top: 1rem;
-    justify-content: end;
-  }
-  .editor-actions input {
-    padding: 0.5rem 1rem;
-    border-color: var(--line);
+  .editor-toggle {
+    padding-inline: 10px;
   }
   #edit-cancel-button {
     margin-inline-end: auto;
+    border-color: transparent;
+    color: var(--muted);
+  }
+  #edit-preview-button {
+    background: var(--soft);
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--accent) 25%, var(--paper));
   }
   #edit-save-button {
     font-weight: 700;
@@ -173,19 +192,30 @@ const Styles = styled.section`
     background: var(--accent);
     border-color: var(--accent);
   }
-  #edit-save-button:hover:enabled {
-    filter: brightness(0.93);
+  .editor-toggle:hover:enabled,
+  #edit-cancel-button:hover:enabled,
+  #edit-preview-button:hover:enabled {
+    background: var(--editor-chrome);
+    color: var(--ink);
+    border-color: var(--accent);
   }
-  #edit-page-form :disabled {
+  #edit-save-button:hover:enabled {
+    box-shadow: 0 3px 9px color-mix(in srgb, var(--accent) 24%, transparent);
+  }
+  #edit-page-form :disabled,
+  .editor-toggle:disabled {
     opacity: 0.6;
     cursor: not-allowed;
   }
   #edit-page-form label {
     display: block;
-    margin: 0.65rem 0 0.3rem;
-    color: var(--muted);
+    margin: 14px 0 5px;
+    color: var(--ink);
     font-size: 14px;
     font-weight: 600;
+  }
+  #edit-page-form > label:first-child {
+    margin-top: 0;
   }
   #edit-page-title,
   #edit-page-comments,
@@ -195,21 +225,35 @@ const Styles = styled.section`
     min-width: 0;
     box-sizing: border-box;
     margin: 0;
-    padding: 0.65rem 0.85rem;
+    padding: 9px 12px;
     border: 1px solid var(--line);
-    border-radius: 9px;
+    border-radius: var(--editor-radius);
     color: var(--ink);
     background: var(--paper);
     font: inherit;
     font-size: 16px;
     resize: vertical;
   }
+  #edit-page-title {
+    font-size: clamp(17px, 2vw, 20px);
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  #edit-page-comments {
+    line-height: 1.5;
+  }
+  #edit-page-textarea {
+    padding: clamp(12px, 2vw, 20px);
+    border-radius: 0;
+  }
   #edit-page-textarea,
   .advanced-editor > textarea {
     min-height: 13rem;
     height: clamp(16rem, 44vh, 38rem);
+    height: clamp(16rem, 44svh, 38rem);
+    scroll-padding-block: 1.8em;
     font:
-      400 16px/1.75 'Segoe UI',
+      400 16px/1.8 'Segoe UI',
       -apple-system,
       BlinkMacSystemFont,
       'PingFang SC',
@@ -221,14 +265,17 @@ const Styles = styled.section`
     letter-spacing: normal;
     font-variant-ligatures: none;
     caret-color: var(--accent);
-    scrollbar-color: var(--line) transparent;
+    scrollbar-color: var(--muted) transparent;
     scrollbar-width: thin;
     tab-size: 2;
-    border-radius: 0 0 10px 10px;
   }
-  #edit-page-form :is(input, textarea, button):focus-visible {
+  .editor-toggle:focus-visible,
+  #edit-page-form :is(#edit-page-title, #edit-page-comments, #edit-page-textarea, .editor-actions input, .editor-tools button):focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+  #edit-page-form #edit-page-textarea:focus-visible {
+    outline-offset: -2px;
   }
   .advanced-editor.fullscreen {
     position: fixed;
@@ -248,8 +295,11 @@ const Styles = styled.section`
       }
     }
     animation: editor-enter 0.18s ease-out;
+    .editor-toggle,
     .editor-actions input {
       transition:
+        border-color 0.15s,
+        box-shadow 0.15s,
         background-color 0.15s,
         color 0.15s,
         transform 0.15s;
@@ -265,13 +315,24 @@ const Styles = styled.section`
       right: 0;
     }
   }
-  @media (pointer: coarse) {
+  @media (any-pointer: coarse), (max-width: 520px) {
+    .editor-toggle,
     .editor-actions input {
       min-height: 44px;
       min-width: 44px;
     }
   }
   @media (max-width: 440px) {
+    --editor-inset: 8px;
+    .editor-actions {
+      gap: 5px;
+    }
+    .editor-stats {
+      padding: 6px 9px;
+      gap: 3px;
+      font-size: 12px;
+      text-wrap: balance;
+    }
     .editor-actions input {
       flex: 1;
       padding: 0.45rem 0.35rem;

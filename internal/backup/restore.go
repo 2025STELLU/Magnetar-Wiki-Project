@@ -49,12 +49,18 @@ var seeded = map[string]bool{
 }
 
 func Ready(ctx context.Context, dsn string, force bool) (holdsData bool, err error) {
-	conn, err := pgx.Connect(ctx, dsn)
+	return ReadyForManifest(ctx, Manifest{}, RestoreOptions{DSN: dsn, Force: force})
+}
+
+// ReadyForManifest lets the CLI reject an unsafe target before it tries to
+// make a safety backup. Restore repeats the checks with the verified manifest.
+func ReadyForManifest(ctx context.Context, m Manifest, opts RestoreOptions) (bool, error) {
+	conn, err := pgx.Connect(ctx, opts.DSN)
 	if err != nil {
 		return false, fmt.Errorf("connect to restore: %w", err)
 	}
 	defer conn.Close(ctx)
-	return readyToRestore(ctx, conn, force)
+	return readyToRestore(ctx, conn, m, opts)
 }
 
 func Restore(ctx context.Context, name string, opts RestoreOptions) (RestoreResult, error) {
@@ -78,8 +84,20 @@ func Restore(ctx context.Context, name string, opts RestoreOptions) (RestoreResu
 	}
 	defer conn.Close(ctx)
 
-	if _, err := readyToRestore(ctx, conn, opts.Force); err != nil {
+	if _, err := readyToRestore(ctx, conn, m, opts); err != nil {
 		return out, err
+	}
+
+	if m.Site != "" && m.Files.Included && opts.Files != "" {
+		// A fresh data directory may not exist yet. Make sure both the
+		// destination and staging area are usable before touching the schema.
+		if err := os.MkdirAll(opts.Files, 0o755); err != nil {
+			return out, err
+		}
+		side := filepath.Dir(opts.Files)
+		if !canCreateIn(opts.Files) || (!canCreateIn(side) && !canCreateIn(filepath.Join(side, "backups"))) {
+			return out, fmt.Errorf("cannot write the restored site files in %s", opts.Files)
+		}
 	}
 
 	report(opts.Report, "rebuilding the schema")
@@ -154,7 +172,7 @@ func named(m Manifest) map[string]bool {
 	return out
 }
 
-func readyToRestore(ctx context.Context, conn *pgx.Conn, force bool) (bool, error) {
+func readyToRestore(ctx context.Context, conn *pgx.Conn, m Manifest, opts RestoreOptions) (bool, error) {
 	others, err := db.OtherConnections(ctx, conn)
 	if err != nil {
 		return false, err
@@ -176,11 +194,44 @@ func readyToRestore(ctx context.Context, conn *pgx.Conn, force bool) (bool, erro
 	if err != nil {
 		return false, err
 	}
-	if len(full) > 0 && !force {
+	// A site archive is not a merge: rebuilding the schema would remove
+	// every other wiki. Force is only valid for whole-instance backups.
+	if m.Site != "" {
+		if len(full) > 0 {
+			return true, fmt.Errorf("%w; restore a single site into a separate empty database, even with -force", ErrNotEmpty)
+		}
+		if m.Files.Included && opts.Files != "" {
+			if err := emptySiteTarget(opts.Files); err != nil {
+				return false, err
+			}
+		}
+	}
+	if len(full) > 0 && !opts.Force {
 		return true, fmt.Errorf("%w (%s and %d more tables); run again with -force to replace it",
 			ErrNotEmpty, full[0], len(full)-1)
 	}
 	return len(full) > 0, nil
+}
+
+// The files tree can be shared by an installation even when the caller
+// selected a different database. Check before changing either destination.
+func emptySiteTarget(root string) error {
+	dir, err := os.Open(root)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	_, err = dir.Readdirnames(1)
+	if err == io.EOF {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return errors.New("restore a single site into a separate empty files directory, even with -force")
 }
 
 func loadTables(ctx context.Context, tx pgx.Tx, name string, m Manifest, out func(string)) (int64, error) {
@@ -250,7 +301,15 @@ func restoreFiles(archive, root string, m Manifest, out *RestoreResult) error {
 		}
 	}
 	staging := filepath.Join(side, filepath.Base(root)+".restoring")
-	if err := os.RemoveAll(staging); err != nil {
+	if m.Site != "" {
+		// Never clear old staging or retirement directories on a site import.
+		tmp, err := os.MkdirTemp(side, filepath.Base(root)+".restoring-*")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(tmp)
+		staging = tmp
+	} else if err := os.RemoveAll(staging); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(staging, 0o755); err != nil {
@@ -305,6 +364,16 @@ func restoreFiles(archive, root string, m Manifest, out *RestoreResult) error {
 		out.FilesPut++
 	}
 
+	if m.Site != "" {
+		if err := emptySiteTarget(root); err != nil {
+			return err
+		}
+		if err := moveEntries(staging, root); err != nil {
+			return err
+		}
+		out.FilesMoved = true
+		return nil
+	}
 	retired := filepath.Join(side, filepath.Base(root)+".replaced")
 	if err := os.RemoveAll(retired); err != nil {
 		return err

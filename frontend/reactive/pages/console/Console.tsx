@@ -15,6 +15,7 @@ import ConsolePages from './ConsolePages'
 import ConsoleReports from './ConsoleReports'
 import ConsoleRoles from './ConsoleRoles'
 import ConsoleSite from './ConsoleSite'
+import ConsoleSubsites from './ConsoleSubsites'
 import ConsoleTags from './ConsoleTags'
 import ConsoleThemes from './ConsoleThemes'
 import ConsoleTickets from './ConsoleTickets'
@@ -54,19 +55,26 @@ const groups = [
     entries: [
       ['site', 'site', 'sliders-h', ConsoleSite],
       ['themes', 'themes', 'palette', ConsoleThemes],
+      ['subsites', 'subsites', 'sitemap', ConsoleSubsites],
     ],
   },
 ] as const
 
 type Entry = (typeof groups)[number]['entries'][number]
-const entries: Entry[] = groups.flatMap(({ entries }) => entries as readonly Entry[])
+const allEntries: Entry[] = groups.flatMap(({ entries }) => entries as readonly Entry[])
 const destination = (path: string) => (path ? '/console/' + path : '/console')
 const label = (key: string) => t('console.nav.' + key)
 
 const Console: React.FC = () => {
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const { site } = useConfigContext()
+  const { site, canManageSubsites, consoleTools, consoleTicketKinds } = useConfigContext()
+  const entries = allEntries.filter(([key]) => {
+    if (!consoleTools?.includes(key)) return false
+    if (key === 'subsites') return canManageSubsites
+    if (key === 'tickets') return !!consoleTicketKinds?.length
+    return true
+  })
   const [query, setQuery] = React.useState('')
   const [expanded, setExpanded] = React.useState(false)
   const main = React.useRef<HTMLElement>(null)

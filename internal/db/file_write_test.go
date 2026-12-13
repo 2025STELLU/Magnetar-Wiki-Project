@@ -213,3 +213,27 @@ func TestFileSpaceUsageCountsADeletedFileOnlyInTheTotal(t *testing.T) {
 		t.Errorf("FileSpaceUsage() total grew by %d, want 800", total-beforeTotal)
 	}
 }
+
+func TestSiteFileSpaceUsage(t *testing.T) {
+	d := writeTestDB(t)
+	ctx := t.Context()
+	here, there := seedSiteID(t, d), scratchSite(t, d)
+	article := scratchArticle(t, d)
+	startLive, startTotal, err := d.SiteFileSpaceUsage(ctx, here)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scratchFile(t, d, article, "live.txt", 100)
+	old := scratchFile(t, d, article, "old.txt", 700)
+	if _, _, err := d.SoftDeleteFile(ctx, old, time.Now().UTC(), nil); err != nil {
+		t.Fatal(err)
+	}
+	live, total, err := d.SiteFileSpaceUsage(ctx, here)
+	if err != nil || live-startLive != 100 || total-startTotal != 800 {
+		t.Fatalf("site file usage grew by %d/%d, want 100/800, err=%v", live-startLive, total-startTotal, err)
+	}
+	live, total, err = d.SiteFileSpaceUsage(ctx, there)
+	if err != nil || live != 0 || total != 0 {
+		t.Fatalf("empty site file usage=%d/%d, want 0/0, err=%v", live, total, err)
+	}
+}

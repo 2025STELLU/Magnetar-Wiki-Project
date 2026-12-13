@@ -49,7 +49,7 @@ WITH s AS (SELECT id FROM web_site WHERE slug = $1),
 
 // Styles can be inherited from the old global table. They must not bring
 // accounts into an export that the site's own references do not include.
-const scopeWithPeople = scopeCTE + `,
+const sitePeople = scopeCTE + `,
      who AS (
        SELECT user_id AS id FROM web_article_authors WHERE article_id IN (SELECT id FROM art)
        UNION SELECT user_id FROM web_articlefavourite WHERE article_id IN (SELECT id FROM art)
@@ -57,8 +57,6 @@ const scopeWithPeople = scopeCTE + `,
        UNION SELECT user_id FROM web_vote WHERE article_id IN (SELECT id FROM art)
        UNION SELECT author_id FROM web_file WHERE article_id IN (SELECT id FROM art)
        UNION SELECT deleted_by_id FROM web_file WHERE article_id IN (SELECT id FROM art)
-       UNION SELECT owner_id FROM magnetar_wall_message WHERE site_id = (SELECT id FROM s) AND body IS NOT NULL
-       UNION SELECT author_id FROM magnetar_wall_message WHERE site_id = (SELECT id FROM s) AND body IS NOT NULL
        UNION SELECT author_id FROM web_forumthread WHERE site_id = (SELECT id FROM s)
        UNION SELECT author_id FROM web_forumpost WHERE thread_id IN (SELECT id FROM thr)
        UNION SELECT author_id FROM web_forumpostversion WHERE post_id IN (SELECT id FROM pst)
@@ -74,10 +72,30 @@ const scopeWithPeople = scopeCTE + `,
        UNION SELECT author_id FROM web_userticket WHERE site_id = (SELECT id FROM s)
        UNION SELECT reviewed_by_id FROM web_userticket WHERE site_id = (SELECT id FROM s)
        UNION SELECT user_id FROM magnetar_admin_log WHERE site_id = (SELECT id FROM s)
-     )
 `
 
-const peopleQuery = scopeWithPeople + `SELECT id FROM who WHERE id IS NOT NULL`
+// A pre-upgrade export may run against a schema without the newer tables.
+// A former member may still be the target of a page rule; losing the account
+// would make that rule impossible to restore.
+func scopeWithPeople(ctx context.Context, conn *pgx.Conn) (string, error) {
+	var wall, acl bool
+	err := conn.QueryRow(ctx, `SELECT to_regclass('public.magnetar_wall_message') IS NOT NULL,
+		to_regclass('public.magnetar_article_acl') IS NOT NULL`).Scan(&wall, &acl)
+	if err != nil {
+		return "", fmt.Errorf("check the site's account references: %w", err)
+	}
+	scope := sitePeople
+	if wall {
+		scope += `
+       UNION SELECT owner_id FROM magnetar_wall_message WHERE site_id = (SELECT id FROM s) AND body IS NOT NULL
+       UNION SELECT author_id FROM magnetar_wall_message WHERE site_id = (SELECT id FROM s) AND body IS NOT NULL`
+	}
+	if acl {
+		scope += `
+       UNION SELECT user_id FROM magnetar_article_acl WHERE article_id IN (SELECT id FROM art) AND user_id IS NOT NULL`
+	}
+	return scope + "\n     )\n", nil
+}
 
 // A column that names something staying behind cannot travel as it is.
 var swaps = map[string]map[string]string{
@@ -104,6 +122,8 @@ var rules = map[string]rule{
 	"web_site":                  {owned, `id = (SELECT id FROM s)`, ""},
 	"web_settings":              {owned, `site_id = (SELECT id FROM s)`, ""},
 
+	"magnetar_article_acl": {owned,
+		`article_id IN (SELECT id FROM art) AND (role_id IS NULL OR role_id IN (SELECT id FROM rol))`, ""},
 	"web_article":            {owned, `site_id = (SELECT id FROM s)`, ""},
 	"web_article_authors":    {owned, `article_id IN (SELECT id FROM art)`, ""},
 	"web_article_tags":       {owned, `article_id IN (SELECT id FROM art)`, ""},
@@ -211,19 +231,26 @@ func SiteExportQuery(ctx context.Context, conn *pgx.Conn, table string, keepPass
 		}
 		scope := scopeCTE
 		if table == "magnetar_user_name_styles" || table == "magnetar_member_sanction" {
-			scope = scopeWithPeople
+			scope, err = scopeWithPeople(ctx, conn)
+			if err != nil {
+				return "", err
+			}
 		}
 		return scope + `SELECT ` + columns + ` FROM ` + QuoteName(table) + ` t WHERE ` + r.where, nil
 	}
 }
 
 func peopleFor(ctx context.Context, conn *pgx.Conn, table string, keepPasswords bool) (string, error) {
+	scope, err := scopeWithPeople(ctx, conn)
+	if err != nil {
+		return "", err
+	}
 	if table != "web_user" {
 		columns, err := columnList(ctx, conn, table, nil)
 		if err != nil {
 			return "", err
 		}
-		return `WITH who AS (` + peopleQuery + `) SELECT ` + columns + ` FROM ` + QuoteName(table) +
+		return scope + `SELECT ` + columns + ` FROM ` + QuoteName(table) +
 			` t WHERE t.instance_id IN (SELECT id FROM who)`, nil
 	}
 	// Whoever runs the site now decides who administers it, and a key issued on
@@ -238,7 +265,7 @@ func peopleFor(ctx context.Context, conn *pgx.Conn, table string, keepPasswords 
 	if err != nil {
 		return "", err
 	}
-	return `WITH who AS (` + peopleQuery + `) SELECT ` + columns +
+	return scope + `SELECT ` + columns +
 		` FROM web_user t WHERE t.id IN (SELECT id FROM who)`, nil
 }
 

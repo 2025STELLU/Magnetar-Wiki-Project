@@ -41,6 +41,12 @@ func (h *Handler) users(w http.ResponseWriter, r *http.Request, loc *i18n.Locali
 			}
 			return h.resetVotes(w, r, loc, id)
 		case actionActivate:
+			if h.deps.SubsiteBase != "" {
+				user := auth.FromContext(r.Context())
+				if user == nil || !user.IsSuperuser || !user.ActiveAt(time.Now()) {
+					return h.forbidden(w, r, loc)
+				}
+			}
 			return h.activate(w, r, loc, id)
 		case actionActivity:
 			return h.userActivity(w, r, loc, id)
@@ -78,6 +84,10 @@ func (h *Handler) users(w http.ResponseWriter, r *http.Request, loc *i18n.Locali
 		return h.userList(w, r, loc)
 	}
 	return h.userForm(w, r, loc, rest, "")
+}
+
+func (h *Handler) canSeeAccountEmail(granted perms.Set) bool {
+	return granted.Has(perms.ViewSensitiveInfo) && (h.deps.SubsiteBase == "" || granted.All())
 }
 
 func (h *Handler) userList(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) error {
@@ -132,7 +142,7 @@ func (h *Handler) userList(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 		"Page":     page,
 		"Pages":    (total + perPage - 1) / perPage,
 		"Total":    total,
-		"SeeEmail": granted.Has(perms.ViewSensitiveInfo),
+		"SeeEmail": h.canSeeAccountEmail(granted),
 		"Base":     Prefix + userSlug + "/",
 		"Action":   Prefix + userSlug + "/",
 	})
@@ -207,8 +217,9 @@ func (h *Handler) userForm(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 		"MayReset":    granted.Has(perms.ResetMemberVotes),
 		"Activity":    Prefix + userSlug + "/" + rest + "/" + actionActivity,
 		"Activate":    Prefix + userSlug + "/" + rest + "/" + actionActivate,
+		"MayActivate": h.deps.SubsiteBase == "" || granted.All(),
 		"MaySuper":    mine != nil && mine.IsSuperuser,
-		"SeeEmail":    granted.Has(perms.ViewSensitiveInfo),
+		"SeeEmail":    h.canSeeAccountEmail(granted),
 		"LastLogin":   lastLogin,
 		"LastAddress": lastAddress,
 		"CSRF":        csrf.Issue(w, r),

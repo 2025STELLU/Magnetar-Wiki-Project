@@ -8,9 +8,9 @@
     <div class="widget-content">
       {{template "row_text" dict "n" "title" "k" "admin.f-site-title" "v" .Site.Title "w" "narrow-5"}}
       {{template "row_text" dict "n" "headline" "k" "admin.f-headline" "v" .Site.Headline "w" "narrow-5"}}
-      {{template "row_text" dict "n" "slug" "k" "admin.f-site-slug" "v" .Site.Slug "w" "narrow-3"}}
-      {{template "row_text" dict "n" "domain" "k" "admin.f-domain" "v" .Site.Domain "w" "narrow-4"}}
-      {{template "row_text" dict "n" "media_domain" "k" "admin.f-media-domain" "v" .Site.MediaDomain "w" "narrow-4" "h" "admin.h-media-domain"}}
+      {{template "row_text" dict "n" "slug" "k" "admin.f-site-slug" "v" .Site.Slug "w" "narrow-3" "readOnly" .IdentityReadOnly}}
+      {{template "row_text" dict "n" "domain" "k" "admin.f-domain" "v" .Site.Domain "w" "narrow-4" "readOnly" .IdentityReadOnly}}
+      {{template "row_text" dict "n" "media_domain" "k" "admin.f-media-domain" "v" .Site.MediaDomain "w" "narrow-4" "readOnly" .IdentityReadOnly "h" "admin.h-media-domain"}}
       {{template "row_text" dict "n" "home_page" "k" "admin.f-home-page" "v" .Site.HomePage "w" "narrow-3"}}
       <div class="control-group">
         <label class="control-label" for="id_language">{{t "admin.f-language"}}</label>

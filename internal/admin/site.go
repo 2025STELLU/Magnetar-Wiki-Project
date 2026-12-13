@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -56,19 +57,20 @@ func (h *Handler) siteForm(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 	}
 
 	return h.page(w, r, loc, loc.T("admin.site"), "site_form.html", map[string]any{
-		"Site":        current,
-		"Settings":    settings,
-		"Themes":      themes,
-		"Roles":       roleList,
-		"RatingModes": ratingModes,
-		"TagModes":    tagModes,
-		"Policies":    emailPolicy,
-		"Languages":   h.deps.Bundle.Choices(),
-		"MayGrant":    granted.Has(perms.ManagePermissions),
-		"CSRF":        csrf.Issue(w, r),
-		"Error":       problem,
-		"Done":        done,
-		"Action":      Prefix + siteSlug + "/",
+		"Site":             current,
+		"Settings":         settings,
+		"Themes":           themes,
+		"Roles":            roleList,
+		"RatingModes":      ratingModes,
+		"TagModes":         tagModes,
+		"Policies":         emailPolicy,
+		"Languages":        h.deps.Bundle.Choices(),
+		"MayGrant":         h.maySetSiteAutoRoles(granted),
+		"IdentityReadOnly": h.deps.SubsiteBase != "" && !granted.All(),
+		"CSRF":             csrf.Issue(w, r),
+		"Error":            problem,
+		"Done":             done,
+		"Action":           Prefix + siteSlug + "/",
 	})
 }
 
@@ -89,12 +91,16 @@ func (h *Handler) saveSite(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 	}
 
 	next := *current
-
-	next.Slug = strings.TrimSpace(r.PostFormValue("slug"))
 	next.Title = strings.TrimSpace(r.PostFormValue("title"))
 	next.Headline = strings.TrimSpace(r.PostFormValue("headline"))
-	next.Domain = strings.TrimSpace(r.PostFormValue("domain"))
-	next.MediaDomain = strings.TrimSpace(r.PostFormValue("media_domain"))
+	slug, domain, media := strings.TrimSpace(r.PostFormValue("slug")), strings.TrimSpace(r.PostFormValue("domain")), strings.TrimSpace(r.PostFormValue("media_domain"))
+	if h.deps.SubsiteBase != "" && !granted.All() {
+		if changedIdentity(current, slug, domain, media) {
+			return h.forbidden(w, r, loc)
+		}
+	} else {
+		next.Slug, next.Domain, next.MediaDomain = slug, domain, media
+	}
 	next.HomePage = strings.TrimSpace(r.PostFormValue("home_page"))
 	next.Icon, err = h.pickIcon(r, "icon", current.Icon, siteIcons)
 	if err != nil {
@@ -113,7 +119,7 @@ func (h *Handler) saveSite(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 	next.ThemeID = optionalID(r.PostFormValue("active_theme"))
 	next.SystemThemeID = optionalID(r.PostFormValue("system_theme"))
 
-	if granted.Has(perms.ManagePermissions) {
+	if h.maySetSiteAutoRoles(granted) {
 		next.DefaultRoleID = optionalID(r.PostFormValue("default_role"))
 		next.VerifiedRoleID = optionalID(r.PostFormValue("verified_role"))
 		next.MembershipPasswordEnabled = r.PostFormValue("membership_password_enabled") != ""
@@ -128,12 +134,32 @@ func (h *Handler) saveSite(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 	if problem := checkSite(loc, h.deps.Bundle, next, settings); problem != "" {
 		return h.siteForm(w, r, loc, problem, "")
 	}
-	if err := h.deps.DB.SaveSite(ctx, &next, settings, granted.Has(perms.ManagePermissions)); err != nil {
+	if err := h.deps.DB.SaveSite(ctx, &next, settings, h.maySetSiteAutoRoles(granted)); err != nil {
+		if errors.Is(err, db.ErrSiteConflict) {
+			return h.siteForm(w, r, loc, loc.T("admin.site-address-conflict"), "")
+		}
+		if errors.Is(err, db.ErrNotFound) {
+			return h.siteForm(w, r, loc, loc.T("console.site-bad-choice"), "")
+		}
 		return err
 	}
 	h.note(r, db.AdminChanged, siteSlug, "", next.Title)
 	redirect(w, Prefix+siteSlug+"/")
 	return nil
+}
+
+// In farm mode the legacy form cannot assign automatic account roles. The
+// modern console validates that delegated choices are safe for automatic use.
+func (h *Handler) maySetSiteAutoRoles(granted perms.Set) bool {
+	return granted.Has(perms.ManagePermissions) && (h.deps.SubsiteBase == "" || granted.All())
+}
+
+// Older clients can still send the current values. Read-only inputs may be
+// omitted without clearing any identity fields.
+func changedIdentity(current *db.Site, slug, domain, media string) bool {
+	return slug != "" && slug != current.Slug ||
+		domain != "" && domain != current.Domain ||
+		media != "" && media != current.MediaDomain
 }
 
 func checkSite(loc *i18n.Localizer, bundle *i18n.Bundle, s db.Site, settings db.SiteSettings) string {

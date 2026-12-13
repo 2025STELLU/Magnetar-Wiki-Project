@@ -5,7 +5,7 @@ import { FavouriteAction, FavouriteEntry, FavouriteFolder, FavouriteListing, get
 import { ProfilePage } from '~reactive/containers/page'
 import Pager from '~reactive/pages/own-lists/Pager'
 import { t } from '~util/i18n'
-import { Shelf } from './Favourites.styles'
+import { LibrarySurface, Shelf } from './Favourites.styles'
 
 const paths = {
   bookmark: 'M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4z',
@@ -225,6 +225,7 @@ const Favourites: React.FC = () => {
 
   return (
     <ProfilePage crumb={label('crumb')}>
+      <LibrarySurface />
       <Shelf>
         <header>
           <div>

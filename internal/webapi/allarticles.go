@@ -111,6 +111,7 @@ func (h *AllArticles) listing(ctx context.Context, current *db.Site, viewer *db.
 		return one, nil
 	}
 
+	base := "//" + site.LinkHost(ctx, current.Domain) + "/"
 	out := make(wikijson.Array, 0, len(kept))
 	for i := range kept {
 		article := &kept[i]
@@ -151,7 +152,7 @@ func (h *AllArticles) listing(ctx context.Context, current *db.Site, viewer *db.
 			{Key: "uid", Value: article.ID},
 			{Key: "pageId", Value: article.FullName()},
 			{Key: "title", Value: article.Title},
-			{Key: "canonicalUrl", Value: "//" + current.Domain + "/" + article.FullName()},
+			{Key: "canonicalUrl", Value: base + article.FullName()},
 			{Key: "createdAt", Value: isoTime(article.CreatedAt)},
 			{Key: "updatedAt", Value: isoTime(article.UpdatedAt)},
 			{Key: "createdBy", Value: written[0]},

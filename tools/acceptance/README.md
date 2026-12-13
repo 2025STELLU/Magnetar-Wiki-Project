@@ -25,12 +25,23 @@ Additional end-to-end suites:
 node tools/acceptance/editor-markup.cjs
 python tools/acceptance/editor_library.py ./dist/magnetar --previous ./old/magnetar
 python tools/acceptance/community.py ./dist/magnetar --screenshots /tmp/magnetar-community
+python tools/acceptance/subsite_ui.py ./dist/magnetar --screenshots /tmp/magnetar-subsites
+python tools/acceptance/subsite_isolation.py ./dist/magnetar
 ```
 
 `editor_library.py` can seed a bookmark on the previous build and check the folder
 migration. `community.py` checks the workbench, revision thanks, wall, comments,
 blog and anonymous access. Omit `--previous` for a fresh database; optionally
 pass it to the community suite to cover upgrading an existing wiki.
+
+The two subsite suites use a fresh instance and Chromium's loopback
+`*.localhost` hosts. They require no public domain or DNS configuration.
+`subsite_ui.py` checks creation, assignment and revocation of roles, the
+delegated site console, an applications-only reviewer and responsive light
+and dark layouts with reduced motion. The screenshots directory is optional.
+`subsite_isolation.py` gives a contributor different rights on two hosts and
+checks identical article and file names, public search, scoped file usage,
+unknown hosts and a single-site restore into a new database and data directory.
 
 The test uses disposable local data, generated credentials and an isolated
 loopback PostgreSQL cluster, not an existing installation. It blocks external

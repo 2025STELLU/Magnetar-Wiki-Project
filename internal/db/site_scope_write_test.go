@@ -19,9 +19,18 @@ func scratchSite(t *testing.T, d *DB) int64 {
 	if err != nil {
 		t.Fatalf("CreateSite() err = %v, want nil", err)
 	}
+	cleanupScratchSite(t, d, id)
+	return id
+}
+
+func cleanupScratchSite(t *testing.T, d *DB, id int64) {
+	t.Helper()
 	t.Cleanup(func() {
 		ctx := context.Background()
 		for _, sql := range []string{
+			`DELETE FROM web_articlelogentry WHERE article_id IN (SELECT id FROM web_article WHERE site_id = $1)`,
+			`DELETE FROM web_articleversion WHERE article_id IN (SELECT id FROM web_article WHERE site_id = $1)`,
+			`DELETE FROM web_article WHERE site_id = $1`,
 			`DELETE FROM web_user_roles WHERE role_id IN (SELECT id FROM web_role WHERE site_id = $1)`,
 			`DELETE FROM web_role_permissions WHERE role_id IN (SELECT id FROM web_role WHERE site_id = $1)`,
 			`DELETE FROM web_role WHERE site_id = $1`,
@@ -35,7 +44,6 @@ func scratchSite(t *testing.T, d *DB) int64 {
 			}
 		}
 	})
-	return id
 }
 
 func scratchRole(t *testing.T, d *DB, siteID int64) int64 {

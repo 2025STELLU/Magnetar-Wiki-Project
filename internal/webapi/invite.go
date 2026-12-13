@@ -107,7 +107,7 @@ func (h *Users) mintInvite(r *http.Request, current *db.Site, by *db.User, email
 	}
 	minted := h.deps.Tokens.Make(token.InviteValue(id, false), now)
 	uid := base64.RawURLEncoding.EncodeToString([]byte(strconv.FormatInt(id, 10)))
-	link := h.deps.Trust.Scheme(r) + "://" + current.Domain + acceptPrefix + uid + "/" + minted
+	link := h.deps.Trust.Scheme(r) + "://" + site.LinkHost(r.Context(), current.Domain) + acceptPrefix + uid + "/" + minted
 
 	owner := by.ID
 	if _, err := h.deps.DB.CreateInviteLink(ctx, siteID(ctx), inviteKindRegister, inviteByLink,

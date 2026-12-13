@@ -193,16 +193,7 @@ func (h *Handler) missingBody(req *request) (body, error) {
 	if err != nil {
 		return body{}, err
 	}
-	category, _ := wikidot.Split(req.name)
-	object, err := repo.NewPerms(req.ctx, h.deps.DB).Category(category)
-	if err != nil {
-		return body{}, err
-	}
-	subject, err := h.subject(req)
-	if err != nil {
-		return body{}, err
-	}
-	allow := wikidot.NameAllowed(req.name) && perms.Resolve(subject, object).Has(perms.CreateArticles)
+	allow := wikidot.NameAllowed(req.name) && req.perms.Has(perms.CreateArticles)
 
 	written, err := h.notFoundPage(req)
 	if err != nil {

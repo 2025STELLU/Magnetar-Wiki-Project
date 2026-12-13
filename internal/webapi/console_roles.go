@@ -146,6 +146,16 @@ func (h *ConsoleRoles) list(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 	for i := range grants {
 		byID[grants[i].ID] = &grants[i]
 	}
+	edit := db.ConsoleRoleEdit{Actor: auth.FromContext(ctx), Granted: granted}
+	var rank int
+	if granted.Has(perms.ManagePermissions) && !edit.Actor.IsSuperuser {
+		rank, err = h.deps.DB.OperationIndex(ctx, siteID(ctx), edit.Actor.ID)
+		if err != nil {
+			h.deps.log().Error("read role editor rank", "err", err)
+			writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
+			return
+		}
+	}
 	items := make(wikijson.Array, 0, len(rows))
 	for _, row := range rows {
 		allow := []string{}
@@ -166,6 +176,8 @@ func (h *ConsoleRoles) list(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 			{Key: "description", Value: row.ShortName},
 			{Key: "category_id", Value: int64OrNull(row.CategoryID)},
 			{Key: "is_builtin", Value: isBuiltinRole(row.Slug)},
+			{Key: "is_staff", Value: row.IsStaff},
+			{Key: "may_set_staff", Value: edit.CanSetStaff(row, rank)},
 			{Key: "is_level_role", Value: isLevel},
 			{Key: "level", Value: level},
 			{Key: "permissions", Value: allow},
@@ -225,6 +237,7 @@ type roleSaveBody struct {
 	Name        string          `json:"name"`
 	Description string          `json:"description"`
 	CategoryID  json.RawMessage `json:"category_id"`
+	IsStaff     json.RawMessage `json:"is_staff"`
 	Permissions []string        `json:"permissions"`
 	Deny        []string        `json:"deny"`
 }
@@ -237,7 +250,7 @@ func (h *ConsoleRoles) save(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 	if !ok {
 		return
 	}
-	raw, err := io.ReadAll(io.LimitReader(r.Body, maxParsed))
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxParsed))
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
 		return
@@ -336,7 +349,18 @@ func (h *ConsoleRoles) save(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 		row.Allow = allow
 		row.Deny = deny
 	}
-	savedID, err := h.deps.DB.SaveRole(ctx, site, row, mayGrant)
+	edit := db.ConsoleRoleEdit{Actor: auth.FromContext(ctx), Granted: granted}
+	if body.IsStaff != nil {
+		if err := json.Unmarshal(body.IsStaff, &edit.Staff); err != nil || edit.Staff == nil {
+			writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
+			return
+		}
+	}
+	savedID, err := h.deps.DB.SaveConsoleRole(ctx, site, row, mayGrant, edit)
+	if errors.Is(err, db.ErrConsoleRoleDenied) {
+		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
+		return
+	}
 	if err != nil {
 		h.deps.log().Error("save role", "slug", body.Slug, "err", err)
 		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))

@@ -120,11 +120,9 @@ func (h *Handler) permsObject(req *request, perm *repo.Perms) (*perms.Object, bo
 	if err != nil {
 		return nil, false, err
 	}
-	if !exists {
-		return nil, false, nil
-	}
-	object, err := perm.Category(category)
-	return object, true, err
+	// A site page may already be reserved before its category exists.
+	object, err := perm.Page(req.name)
+	return object, exists, err
 }
 
 // Asking for the discussion is what opens the thread, so the link always lands
@@ -144,5 +142,5 @@ func (h *Handler) canonicalURL(req *request) string {
 	if req.article != nil {
 		name = req.article.FullName()
 	}
-	return "https://" + req.site.Domain + "/" + name + req.encoded
+	return site.CanonicalOrigin(req.ctx, req.site.Domain) + "/" + name + req.encoded
 }

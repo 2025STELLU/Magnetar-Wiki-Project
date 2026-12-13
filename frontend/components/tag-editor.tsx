@@ -1,7 +1,7 @@
-import { t } from '~util/i18n'
 import * as React from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import styled from 'styled-components'
+import { t } from '~util/i18n'
 import { FetchAllTagsResponse } from '../api/tags'
 
 interface Props {
@@ -76,8 +76,6 @@ const TagDelete = styled.div`
 `
 
 const TagInputArea = styled.div`
-  height: 300px;
-  max-height: 300px;
   margin-top: 8px;
   display: flex;
   flex-direction: column;
@@ -98,7 +96,10 @@ const TagSuggestionList = styled.div`
   color: black;
   border-top: 0;
   width: 100%;
+  max-height: min(220px, 35vh);
   overflow-y: auto;
+  overscroll-behavior-y: contain;
+  overflow-wrap: anywhere;
 `
 
 const TagSuggestionCategory = styled.div`
@@ -174,23 +175,26 @@ const TagEditorComponent: React.FC<Props> = ({ tags, allTags, onChange, canCreat
     }
   })
 
-  const filteredCategories = allTags.categories
-    .map(category => ({
-      ...category,
-      tags: allTags.tags.filter(x => x.categoryId === category.id),
-    }))
-    .map(category => ({
-      ...category,
-      tags:
-        category.slug.toLowerCase().indexOf(inputValue.toLowerCase()) !== -1 || `${category.slug.toLowerCase()}:` === inputValue
-          ? category.tags
-          : category.tags.filter(
-              x =>
-                !tags.find(y => y.toLowerCase() === `${category.slug}:${x.name}`.toLowerCase()) &&
-                x.name.toLowerCase().indexOf(inputValue.toLowerCase()) !== -1,
-            ),
-    }))
-    .filter(x => !!x.tags.length)
+  const query = inputValue.trim().toLowerCase()
+  const filteredCategories =
+    !query || !suggestionsOpen
+      ? []
+      : allTags.categories
+          .map(category => ({
+            ...category,
+            tags: allTags.tags.filter(x => x.categoryId === category.id),
+          }))
+          .map(category => ({
+            ...category,
+            tags:
+              category.slug.toLowerCase().indexOf(query) !== -1 || `${category.slug.toLowerCase()}:` === query
+                ? category.tags
+                : category.tags.filter(
+                    x =>
+                      !tags.find(y => y.toLowerCase() === `${category.slug}:${x.name}`.toLowerCase()) && x.name.toLowerCase().indexOf(query) !== -1,
+                  ),
+          }))
+          .filter(x => !!x.tags.length)
 
   const onDeleteTag = (e: React.MouseEvent, tag: string) => {
     e.preventDefault()
@@ -205,15 +209,8 @@ const TagEditorComponent: React.FC<Props> = ({ tags, allTags, onChange, canCreat
 
   const onInputChange = (e: React.ChangeEvent) => {
     const value = (e.target as HTMLInputElement).value
-    if (value.length <= 1) {
-      setSelectedToAdd(undefined)
-      if (!value.length) {
-        setSuggestionsOpen(false)
-      }
-    }
-    if (value.length) {
-      setSuggestionsOpen(true)
-    }
+    setSelectedToAdd(undefined)
+    setSuggestionsOpen(!!value.trim())
     setInputValue(value)
   }
 
@@ -300,6 +297,11 @@ const TagEditorComponent: React.FC<Props> = ({ tags, allTags, onChange, canCreat
   }
 
   const onInputKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return
+    if (!query) {
+      if (e.key === 'Enter') e.preventDefault()
+      return
+    }
     let { currentCategoryIndex, currentTagIndex } = findSelectedCategoryAndTagIndex()
     if (e.key === 'Enter' && selectedToAdd && currentCategoryIndex !== undefined) {
       if (selectedToAdd.endsWith(':')) {
@@ -385,7 +387,7 @@ const TagEditorComponent: React.FC<Props> = ({ tags, allTags, onChange, canCreat
           {t('components.tag-editor.search-hint')}
         </TagInputTitle>
         <TagInput onChange={onInputChange} type="text" value={inputValue} onFocus={onInputFocus} ref={inputRef} onKeyDown={onInputKeyDown} />
-        {!!inputValue.trim().length && !!filteredCategories.length && suggestionsOpen && (
+        {!!filteredCategories.length && (
           <TagSuggestionList ref={suggestionsRef}>
             {filteredCategories.map(category => (
               <React.Fragment key={category.slug}>

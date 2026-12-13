@@ -27,9 +27,10 @@ type RoleRow struct {
 	BadgeTextColor    string
 	BadgeShowBorder   bool
 
-	Allow []string
-	Deny  []string
-	Users int
+	Allow     []string
+	Deny      []string
+	Users     int
+	Automatic bool // selected by the site as a signup, verification or membership role
 }
 
 const roleColumns = `id, slug, name, coalesce(short_name, ''), category_id, index, is_staff,
@@ -44,7 +45,9 @@ func scanRole(row pgx.Row, r *RoleRow) error {
 }
 
 var qAdminRoles = register("AdminRoles", `
-SELECT `+roleColumns+`, (SELECT count(*) FROM web_user_roles ur WHERE ur.role_id = web_role.id)
+SELECT `+roleColumns+`, (SELECT count(*) FROM web_user_roles ur WHERE ur.role_id = web_role.id),
+       EXISTS(SELECT 1 FROM web_site s WHERE s.id=web_role.site_id
+              AND web_role.id IN (s.default_role_id, s.verified_role_id, s.membership_password_role_id))
 FROM web_role WHERE site_id = $1 ORDER BY index, id`)
 
 func (d *DB) AdminRoles(ctx context.Context, siteID int64) ([]RoleRow, error) {
@@ -59,7 +62,7 @@ func (d *DB) AdminRoles(ctx context.Context, siteID int64) ([]RoleRow, error) {
 		var r RoleRow
 		err := rows.Scan(&r.ID, &r.Slug, &r.Name, &r.ShortName, &r.CategoryID, &r.Index, &r.IsStaff,
 			&r.GroupVotes, &r.VotesTitle, &r.InlineVisualMode, &r.ProfileVisualMode,
-			&r.Color, &r.Icon, &r.BadgeText, &r.BadgeBg, &r.BadgeTextColor, &r.BadgeShowBorder, &r.Users)
+			&r.Color, &r.Icon, &r.BadgeText, &r.BadgeBg, &r.BadgeTextColor, &r.BadgeShowBorder, &r.Users, &r.Automatic)
 		if err != nil {
 			return nil, err
 		}
@@ -163,12 +166,21 @@ WHERE c.app_label = 'web' AND c.model = 'roles' AND p.codename = ANY($2)`)
 )
 
 func (d *DB) SaveRole(ctx context.Context, siteID int64, r RoleRow, withGrants bool) (int64, error) {
+	return d.saveRole(ctx, siteID, r, withGrants, nil)
+}
+
+func (d *DB) saveRole(ctx context.Context, siteID int64, r RoleRow, withGrants bool, edit *ConsoleRoleEdit) (int64, error) {
 	tx, err := d.pool.Begin(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("begin saving role %q: %w", r.Slug, err)
 	}
 	defer tx.Rollback(context.WithoutCancel(ctx))
 
+	if edit != nil {
+		if err := edit.prepare(ctx, tx, siteID, &r); err != nil {
+			return 0, err
+		}
+	}
 	if r.CategoryID != nil {
 		var id int64
 		err := tx.QueryRow(ctx, qRoleCategoryForAssignment, *r.CategoryID, siteID).Scan(&id)

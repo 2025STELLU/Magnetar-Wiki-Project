@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { useEffect, useState } from 'react'
+import styled from 'styled-components'
 import {
   ConsoleRole,
   ConsoleRoleCategory,
@@ -28,6 +29,25 @@ const GROUP_OF: Record<string, (typeof GROUP_ORDER)[number]> = {
 
 const groupLabel = (g: string) => t(`console.roles.group_${g}`)
 
+const StaffOption = styled.label`
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 3px 10px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--wash);
+  cursor: pointer;
+  transition: background-color 150ms, border-color 150ms;
+  &:has(:checked) { background: #eef3ff; border-color: #97b0ed; }
+  &:has(:disabled) { cursor: default; }
+  input { margin: 0; width: 17px; height: 17px; cursor: inherit; }
+  small { grid-column: 2; color: var(--muted); font-size: 13px; }
+`
+
 const ConsoleRoles: React.FC = () => {
   const [roles, setRoles] = useState<ConsoleRole[]>([])
   const [categories, setCategories] = useState<ConsoleRoleCategory[]>([])
@@ -35,6 +55,7 @@ const ConsoleRoles: React.FC = () => {
   const [editingCategory, setEditingCategory] = useState<number | null>(null)
   const [categoryName, setCategoryName] = useState('')
   const [mayGrant, setMayGrant] = useState(false)
+  const [staffDraft, setStaffDraft] = useState<boolean>()
   const [permissions, setPermissions] = useState<PermissionInfo[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedId, setSelectedId] = useState<number | 'new' | null>(null)
@@ -69,6 +90,8 @@ const ConsoleRoles: React.FC = () => {
   const selected: ConsoleRole | null =
     selectedId === 'new' ? null : roles.find(r => r.id === selectedId) || null
 
+  const maySetStaff = mayGrant && (selectedId === 'new' || selected?.may_set_staff)
+
   const pick = useConstCallback((r: ConsoleRole) => {
     if (saving) return
     setSelectedId(r.id)
@@ -76,6 +99,7 @@ const ConsoleRoles: React.FC = () => {
     setSlug(r.slug)
     setName(r.name)
     setDescription(r.description)
+    setStaffDraft(undefined)
     setPermissionsEdited(false)
     setChecked(new Set(r.permissions))
     setDenied(new Set(r.deny || []))
@@ -89,6 +113,7 @@ const ConsoleRoles: React.FC = () => {
     setSlug('')
     setName('')
     setDescription('')
+    setStaffDraft(undefined)
     setPermissionsEdited(false)
     setChecked(new Set())
     setDenied(new Set())
@@ -135,6 +160,7 @@ const ConsoleRoles: React.FC = () => {
         slug: slug.trim(),
         name: name.trim(),
         description: description.trim(),
+        ...(maySetStaff && staffDraft !== undefined ? { is_staff: staffDraft } : {}),
         ...(mayGrant && permissionsEdited ? { permissions: [...checked], deny: [...denied] } : {}),
       })
       setNotice({ kind: 'ok', text: t('console.roles.saved') })
@@ -307,8 +333,9 @@ const ConsoleRoles: React.FC = () => {
                 </Styled.H1>
 
                 <Styled.Field>
-                  <Styled.Label>{t('console.roles.slug_label')}</Styled.Label>
+                  <Styled.Label htmlFor="role-slug">{t('console.roles.slug_label')}</Styled.Label>
                   <Styled.Input
+                    id="role-slug"
                     value={slug}
                     disabled={saving || locked}
                     placeholder={t('console.roles.slug_example')}
@@ -318,13 +345,13 @@ const ConsoleRoles: React.FC = () => {
                 </Styled.Field>
 
                 <Styled.Field>
-                  <Styled.Label>{t('console.roles.name_label')}</Styled.Label>
-                  <Styled.Input value={name} onChange={e => setName(e.target.value)} />
+                  <Styled.Label htmlFor="role-name">{t('console.roles.name_label')}</Styled.Label>
+                  <Styled.Input id="role-name" value={name} onChange={e => setName(e.target.value)} />
                 </Styled.Field>
 
                 <Styled.Field>
-                  <Styled.Label>{t('console.roles.desc_label')}</Styled.Label>
-                  <Styled.Input value={description} onChange={e => setDescription(e.target.value)} />
+                  <Styled.Label htmlFor="role-description">{t('console.roles.desc_label')}</Styled.Label>
+                  <Styled.Input id="role-description" value={description} onChange={e => setDescription(e.target.value)} />
                 </Styled.Field>
 
                 <Styled.Field>
@@ -340,6 +367,28 @@ const ConsoleRoles: React.FC = () => {
                     {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </Styled.Input>
                 </Styled.Field>
+
+                {(maySetStaff || selected?.is_staff) && (
+                  <Styled.Field>
+                    <StaffOption>
+                      <input
+                        id="role-staff"
+                        type="checkbox"
+                        checked={staffDraft ?? selected?.is_staff ?? false}
+                        disabled={saving || !maySetStaff}
+                        aria-labelledby="role-staff-label"
+                        aria-describedby="role-staff-hint"
+                        onChange={event => {
+                          const next = event.target.checked
+                          setStaffDraft(next === !!selected?.is_staff ? undefined : next)
+                          setNotice(null)
+                        }}
+                      />
+                      <strong id="role-staff-label">{t('console.roles.staff')}</strong>
+                      <small id="role-staff-hint">{t('console.roles.staff_hint')}</small>
+                    </StaffOption>
+                  </Styled.Field>
+                )}
 
                 <Styled.Desc style={{ marginBottom: 8 }}>
                   {t(mayGrant ? 'console.roles.tristate_hint' : 'console.roles.permissions_read_only')}

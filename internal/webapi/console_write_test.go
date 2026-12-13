@@ -119,34 +119,7 @@ func consoleWriteFixture(t *testing.T) (*db.DB, *db.Site, *db.User) {
 	}
 	var userID int64
 	t.Cleanup(func() {
-		ctx := context.Background()
-		conn, err := pgx.Connect(ctx, dsn)
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		defer conn.Close(ctx)
-		for _, q := range []string{
-			"DELETE FROM magnetar_admin_log WHERE site_id=$1",
-			"DELETE FROM magnetar_user_name_styles WHERE site_id=$1",
-			"DELETE FROM web_user_roles WHERE role_id IN (SELECT id FROM web_role WHERE site_id=$1)",
-			"DELETE FROM web_role_permissions WHERE role_id IN (SELECT id FROM web_role WHERE site_id=$1)",
-			"DELETE FROM web_role_restrictions WHERE role_id IN (SELECT id FROM web_role WHERE site_id=$1)",
-			"DELETE FROM web_role WHERE site_id=$1",
-			"DELETE FROM web_rolecategory WHERE site_id=$1",
-			"DELETE FROM magnetar_level_config WHERE site_id=$1",
-			"DELETE FROM web_settings WHERE site_id=$1",
-			"DELETE FROM web_site WHERE id=$1",
-		} {
-			if _, err := conn.Exec(ctx, q, siteID); err != nil {
-				t.Errorf("cleanup: %v", err)
-			}
-		}
-		if userID != 0 {
-			if _, err := conn.Exec(ctx, "DELETE FROM web_user WHERE id=$1", userID); err != nil {
-				t.Errorf("cleanup: %v", err)
-			}
-		}
+		cleanupConsoleFixture(t, dsn, siteID, userID)
 	})
 	userID, err = d.CreateUser(ctx, stamp, "Console", "!", true, time.Now())
 	if err != nil {
@@ -157,6 +130,42 @@ func consoleWriteFixture(t *testing.T) (*db.DB, *db.Site, *db.User) {
 		t.Fatal(err)
 	}
 	return d, &db.Site{ID: siteID, Slug: stamp, Domain: domain, MediaDomain: domain}, user
+}
+
+func cleanupConsoleFixture(t *testing.T, dsn string, siteID, userID int64) {
+	t.Helper()
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	defer conn.Close(ctx)
+	for _, q := range []string{
+		"DELETE FROM web_articlelogentry WHERE article_id IN (SELECT id FROM web_article WHERE site_id=$1)",
+		"DELETE FROM web_articleversion WHERE article_id IN (SELECT id FROM web_article WHERE site_id=$1)",
+		"DELETE FROM web_article WHERE site_id=$1",
+		"DELETE FROM web_userticket WHERE site_id=$1",
+		"DELETE FROM magnetar_admin_log WHERE site_id=$1",
+		"DELETE FROM magnetar_user_name_styles WHERE site_id=$1",
+		"DELETE FROM web_user_roles WHERE role_id IN (SELECT id FROM web_role WHERE site_id=$1)",
+		"DELETE FROM web_role_permissions WHERE role_id IN (SELECT id FROM web_role WHERE site_id=$1)",
+		"DELETE FROM web_role_restrictions WHERE role_id IN (SELECT id FROM web_role WHERE site_id=$1)",
+		"DELETE FROM web_role WHERE site_id=$1",
+		"DELETE FROM web_rolecategory WHERE site_id=$1",
+		"DELETE FROM magnetar_level_config WHERE site_id=$1",
+		"DELETE FROM web_settings WHERE site_id=$1",
+		"DELETE FROM web_site WHERE id=$1",
+	} {
+		if _, err := conn.Exec(ctx, q, siteID); err != nil {
+			t.Errorf("cleanup: %v", err)
+		}
+	}
+	if userID != 0 {
+		if _, err := conn.Exec(ctx, "DELETE FROM web_user WHERE id=$1", userID); err != nil {
+			t.Errorf("cleanup: %v", err)
+		}
+	}
 }
 
 func grantConsoleAdmin(t *testing.T, d *db.DB, siteID, userID int64) {

@@ -55,6 +55,16 @@ var qMergeUserRows = register("MergeUserRows", `
 SELECT wikidot_username, wikidot_user_id, display_name, avatar, bio
 FROM web_user WHERE id = $1`)
 
+// The generic remapper keeps the destination row on a duplicate key. Where
+// the two accounts disagree on the same page action, preserve the denial.
+var qMergeACLDenials = register("MergeACLDenials", `
+UPDATE magnetar_article_acl dst
+SET allowed = false
+FROM magnetar_article_acl src
+WHERE src.user_id = $1 AND dst.user_id = $2
+  AND src.article_id = dst.article_id AND src.permission = dst.permission
+  AND NOT src.allowed AND dst.allowed`)
+
 var qDeleteMergedUser = register("DeleteMergedUser", `DELETE FROM web_user WHERE id = $1`)
 
 var qDropSelfBlocks = register("DropSelfBlocks", `
@@ -129,6 +139,10 @@ func (d *DB) MergeUsers(ctx context.Context, from, into int64) ([]MergeMove, err
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("list references to accounts: %w", err)
+	}
+
+	if _, err := tx.Exec(ctx, qMergeACLDenials, from, into); err != nil {
+		return nil, fmt.Errorf("merge page permission denials: %w", err)
 	}
 
 	var moves []MergeMove

@@ -39,11 +39,12 @@ const (
 var files embed.FS
 
 type Deps struct {
-	DB     *db.DB
-	Bundle *i18n.Bundle
-	Assets *static.Assets
-	Files  string
-	Tokens token.Generator
+	SubsiteBase string
+	DB          *db.DB
+	Bundle      *i18n.Bundle
+	Assets      *static.Assets
+	Files       string
+	Tokens      token.Generator
 
 	Articles http.Handler
 	Mail     mail.Sender

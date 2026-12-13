@@ -113,7 +113,7 @@ func (h *Preview) render(r *http.Request, loc *i18n.Localizer, current *db.Site,
 	fill.SetContent(parsed.Source)
 
 	source = page.PageVars(source, fill, 1, 1)
-	source = page.ApplyTemplate(source, article.ThisPage(params, canonical(current, found, parsed, params)))
+	source = page.ApplyTemplate(source, article.ThisPage(params, canonical(ctx, current, found, parsed, params)))
 	source = form.Strip(source)
 	source = page.PreRender(source, vars)
 
@@ -154,10 +154,10 @@ func (h *Preview) template(ctx context.Context, found *db.Article) (string, erro
 	return source, nil
 }
 
-func canonical(current *db.Site, found *db.Article, parsed previewCall, params page.PathParams) string {
+func canonical(ctx context.Context, current *db.Site, found *db.Article, parsed previewCall, params page.PathParams) string {
 	name := parsed.PageID
 	if found != nil {
 		name = found.FullName()
 	}
-	return "//" + current.Domain + "/" + name + article.Encode(params)
+	return "//" + site.LinkHost(ctx, current.Domain) + "/" + name + article.Encode(params)
 }

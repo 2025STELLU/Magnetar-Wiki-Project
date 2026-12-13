@@ -156,6 +156,7 @@ type Override struct {
 // Subject is the user asking. Roles arrive already assembled: the default role
 // first, then the registered one and the user's own.
 type Subject struct {
+	UserID      int64
 	Anonymous   bool
 	Active      bool
 	ForumActive bool
@@ -178,11 +179,16 @@ const (
 // Object is the thing being asked about. A category fills in Overrides alone,
 // which is why the article kind is the zero value.
 type Object struct {
-	Overrides []Override
-	Kind      Kind
+	ArticleACL []ArticleACLRule
+	Overrides  []Override
+	Kind       Kind
 
 	Locked bool
 	Author bool
+
+	// Protected marks a site entry point, independent of a user-controlled lock.
+	Protected bool
+	Existing  bool // On an existing article, CreateArticles refers to other new pages.
 
 	HiddenForUsers bool
 
@@ -204,6 +210,8 @@ func Resolve(s Subject, o *Object) Set {
 	// A role that refuses a permission refuses it for everyone holding that
 	// role, so the refusals are collected across roles and applied last.
 	refused := make(map[string]bool)
+	rules := o.articleRules()
+	denyAuthor := false
 	for _, role := range s.Roles {
 		allow := make(map[string]bool, len(role.Permissions))
 		for _, name := range role.Permissions {
@@ -216,6 +224,9 @@ func Resolve(s Subject, o *Object) Set {
 		}
 		if o != nil {
 			applyOverride(allow, deny, o.Overrides, role.ID)
+			if applyArticleRole(allow, deny, rules, role.ID, s.Anonymous) {
+				denyAuthor = true
+			}
 		}
 		for name := range allow {
 			granted[name] = true
@@ -228,7 +239,17 @@ func Resolve(s Subject, o *Object) Set {
 		delete(granted, name)
 	}
 	if o != nil {
+		if o.Kind == KindArticle && o.Author && !o.Locked && !denyAuthor {
+			granted[ManageArticleAuthors] = true
+		}
+		applyArticleUser(granted, rules, s)
 		applyObject(granted, o, s)
+		// Page-local edits cannot confer access to a hidden category.
+		if !granted[ViewArticles] && HasArticleACL(s, o) {
+			for _, name := range ArticleACLNames {
+				delete(granted, name)
+			}
+		}
 	}
 	if s.Unverified {
 		for _, name := range unverified {
@@ -281,16 +302,20 @@ func applyObject(granted map[string]bool, o *Object, s Subject) {
 		}
 		return
 	}
-	if o.Locked {
-		if !granted[LockArticles] {
-			for _, name := range lockable {
-				delete(granted, name)
-			}
+	// Navigation and the landing/search pages require site administration in
+	// addition to the usual grants. A category override, authorship or the
+	// ability to unlock an article cannot stand in for site-wide authority.
+	protected := o.Protected && (s.Anonymous || !granted[ManageSite] || !Resolve(s, nil).Has(ManageSite))
+	if protected {
+		if !o.Existing {
+			delete(granted, CreateArticles)
 		}
-		return
+		delete(granted, LockArticles)
 	}
-	if o.Author {
-		granted[ManageArticleAuthors] = true
+	if (o.Locked || protected) && !granted[LockArticles] {
+		for _, name := range lockable {
+			delete(granted, name)
+		}
 	}
 }
 

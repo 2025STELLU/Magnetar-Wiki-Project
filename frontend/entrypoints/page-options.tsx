@@ -1,6 +1,7 @@
 import { t } from '~util/i18n'
 import { attachHovertip } from '~util/hovertip'
 import { installDockHints } from '~util/dock-hints'
+import { followPanelHeight } from '~util/tool-panel-motion'
 import React, { useEffect, useState } from 'react'
 import ReactDOM from 'react-dom'
 import { sprintf } from 'sprintf-js'
@@ -139,6 +140,14 @@ const PageOptions: React.FC<Props> = ({
 }: Props) => {
   const [subView, selectSubView] = useState<SubViewType>(null)
   const panelRef = React.useRef<HTMLDivElement>(null)
+  const previousHeight = React.useRef<number | null>(null)
+  React.useLayoutEffect(() => {
+    const panel = panelRef.current
+    const from = previousHeight.current
+    previousHeight.current = null
+    if (panel) return followPanelHeight(panel, from)
+  }, [subView])
+
   const closing = React.useRef<Animation | null>(null)
   const setSubView = useConstCallback((next: SubViewType) => {
     // Reopening the same tool during its exit keeps the same DOM node.
@@ -150,6 +159,8 @@ const PageOptions: React.FC<Props> = ({
       exit.cancel()
       if (panelRef.current) panelRef.current.inert = false
     }
+    // Sample the painted frame before React replaces the keyed panel.
+    if (next !== subView) previousHeight.current = panelRef.current?.getBoundingClientRect().height ?? null
     selectSubView(next)
   })
   const [extOptions, setExtOptions] = useState(false)
@@ -351,8 +362,9 @@ const PageOptions: React.FC<Props> = ({
     const row = moreRef.current
     if (!row) return
     row.inert = !extOptions
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
     if (!row.animate || !document.body.classList.contains('mw-reader') ||
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        reduced.matches) {
       if (!extOptions) setMoreMounted(false)
       return
     }
@@ -366,7 +378,15 @@ const PageOptions: React.FC<Props> = ({
       fill: 'backwards',
     })
     if (!extOptions) animation.onfinish = () => setMoreMounted(false)
+    const onPreferenceChange = () => {
+      if (!reduced.matches) return
+      animation.onfinish = null
+      animation.cancel()
+      if (!extOptions) setMoreMounted(false)
+    }
+    reduced.addEventListener?.('change', onPreferenceChange)
     return () => {
+      reduced.removeEventListener?.('change', onPreferenceChange)
       animation.onfinish = null
       animation.cancel()
     }
@@ -438,7 +458,7 @@ const PageOptions: React.FC<Props> = ({
         return <ArticleTags pageId={pageId} onClose={onCancelSubView} canCreateTags={canCreateTags} />
 
       case 'history':
-        return <ArticleHistory pageId={pageId} pathParams={pathParams} onClose={onCancelSubView} />
+        return <ArticleHistory pageId={pageId} canRevert={Boolean(editable)} pathParams={pathParams} onClose={onCancelSubView} />
 
       case 'source':
         return <ArticleSource pageId={pageId} onClose={onCancelSubView} />

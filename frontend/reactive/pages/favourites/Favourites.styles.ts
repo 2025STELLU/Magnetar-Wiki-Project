@@ -1,4 +1,24 @@
-import styled from 'styled-components'
+import styled, { createGlobalStyle } from 'styled-components'
+
+// The member shell is separate from reader presets; scope tokens to this route.
+export const LibrarySurface = createGlobalStyle`
+  @media (prefers-color-scheme: dark) {
+    #reactive-root {
+      color-scheme: dark;
+      --mw-bg: #0d1424;
+      --mw-surface: #151f34;
+      --mw-text: #eef4ff;
+      --mw-muted: #b4c3dd;
+      --mw-border: #384964;
+      --mw-accent: #99bcff;
+      --mw-accent-text: #0a1830;
+      --mw-soft: #243858;
+    }
+  }
+  #reactive-root > div > header a:focus-visible {
+    outline-color: currentColor;
+  }
+`
 
 export const Shelf = styled.section`
   --ink: ${({ theme }) => theme.foreground};
@@ -17,8 +37,8 @@ export const Shelf = styled.section`
 
   header {
     justify-content: space-between;
-    padding-bottom: 20px;
-    margin-bottom: 22px;
+    padding-bottom: 16px;
+    margin-bottom: 18px;
     border-bottom: 1px solid var(--line);
   }
   h1,
@@ -110,7 +130,7 @@ export const Shelf = styled.section`
   .shelf-grid {
     display: grid;
     grid-template-columns: minmax(146px, 24%) minmax(0, 1fr);
-    gap: 26px;
+    gap: 22px;
   }
   nav {
     max-height: 62vh;
@@ -216,9 +236,12 @@ export const Shelf = styled.section`
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
-    padding: 15px 2px;
+    gap: 12px;
+    padding: 13px 2px;
     border-top: 1px solid var(--line);
+  }
+  li > div {
+    min-width: 0;
   }
   li a {
     color: var(--ink);
@@ -262,6 +285,7 @@ export const Shelf = styled.section`
   }
   dialog {
     width: min(390px, calc(100% - 24px));
+    max-width: calc(100% - 24px);
     padding: 23px;
     color: var(--ink);
     background: var(--surface);
@@ -289,6 +313,16 @@ export const Shelf = styled.section`
   }
   footer {
     margin-top: 20px;
+  }
+  @media (pointer: coarse), (max-width: 760px) {
+    button,
+    .actions button,
+    .actions select,
+    .compact-folders,
+    .find input,
+    dialog input {
+      min-height: 44px;
+    }
   }
   @media (max-width: 760px) {
     .shelf-grid {
@@ -324,8 +358,8 @@ export const Shelf = styled.section`
     .actions select {
       flex: 1;
     }
-    .actions button {
-      min-height: 40px;
+    .actions {
+      flex-wrap: wrap;
     }
     header small {
       max-width: 17em;

@@ -153,7 +153,7 @@ func (h *Articles) files(r *http.Request, _ *i18n.Localizer, name string) (strin
 		rendered = append(rendered, one)
 	}
 
-	live, total, err := h.deps.DB.FileSpaceUsage(ctx)
+	live, total, err := h.deps.DB.SiteFileSpaceUsage(ctx, siteID(ctx))
 	if err != nil {
 		return "", 0, err
 	}

@@ -31,6 +31,12 @@ export const Shell = styled.div`
   text-align: left;
   color-scheme: light;
 
+  @media (prefers-color-scheme: dark) {
+    &:has(#subsite-console) {
+      background: #0d1424;
+    }
+  }
+
   &,
   & *,
   & *::before,
@@ -45,7 +51,7 @@ export const Shell = styled.div`
     touch-action: manipulation;
   }
   & :is(button, a, input, select, textarea, [tabindex]):focus-visible {
-    outline: 3px solid #7298ff;
+    outline: 3px solid #345acb;
     outline-offset: 2px;
   }
   @media (max-width: 820px) {
@@ -91,6 +97,9 @@ export const Sidebar = styled.nav`
   padding: 20px 14px;
   color: #e4edff;
   background: linear-gradient(155deg, #1f3156, #13213d 54%);
+  && :is(a, button):focus-visible {
+    outline-color: #b6ddff;
+  }
   a,
   a:visited {
     color: inherit;
@@ -329,20 +338,26 @@ export const Main = styled.main`
   min-width: 0;
   max-width: 1400px;
   margin: 0 auto;
-  padding: clamp(14px, 3vw, 46px);
+  padding: clamp(10px, 2.25vw, 36px);
   &&:focus {
     outline: none;
   }
 `
 
 export const Panel = styled.div`
-  padding: clamp(16px, 2.7vw, 40px);
+  padding: clamp(14px, 2.1vw, 32px);
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 18px;
-  box-shadow: 0 5px 20px #24365d08;
+  box-shadow: 0 2px 5px #24365d04, 0 12px 38px #24365d08;
   overflow-wrap: anywhere;
   animation: ${appear} 210ms ease-out;
+  @media (prefers-color-scheme: dark) {
+    &:has(#subsite-console) {
+      background: #151f34;
+      border-color: #384964;
+    }
+  }
   :is(select, textarea, input:not([type='checkbox'], [type='radio'], [type='color'])) {
     min-width: 0;
     min-height: 40px;
@@ -352,6 +367,9 @@ export const Panel = styled.div`
     border-radius: 8px;
     background: #fff;
     transition: border-color 160ms;
+  }
+  :is(select, textarea, input, button, a) {
+    scroll-margin-block: 12px 84px;
   }
   :is(select, textarea, input):focus {
     border-color: var(--accent);
@@ -407,7 +425,8 @@ export const CardGrid = styled.div`
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 164px), 1fr));
   gap: 14px;
   &:has([data-console-stat]) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(8px, 1vw, 14px);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 21%), 1fr));
     @media (max-width: 1050px) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -435,17 +454,39 @@ export const CardLabel = styled.div`
   margin-top: 4px;
 `
 export const Stat = styled(Link)<{ $pending?: boolean }>`
-  display: block;
-  padding: clamp(12px, 1.6vw, 24px);
-  border-radius: 14px;
+  --metric: ${p => (p.$pending ? '#89520e' : 'var(--accent)')};
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+  padding: clamp(12px, 1.1vw, 18px);
+  border-radius: 12px;
   border: 1px solid ${p => (p.$pending ? '#ead3a5' : '#d9e4fc')};
   background: ${p => (p.$pending ? '#fffaed' : '#f4f7ff')};
   i {
-    color: ${p => (p.$pending ? '#91601d' : 'var(--accent)')};
+    color: var(--metric);
   }
   i:last-of-type {
-    float: right;
-    margin-top: 4px;
+    grid-area: 1 / 3;
+    font-size: 12px;
+    transition: transform 160ms ease;
+  }
+  ${CardLabel} {
+    grid-area: 1 / 2;
+    color: ${p => (p.$pending ? 'var(--metric)' : 'var(--muted)')};
+    margin: 0;
+    font-weight: 550;
+  }
+  ${CardValue} {
+    grid-column: 1 / -1;
+    line-height: 1.2;
+    letter-spacing: -.02em;
+  }
+  @media (max-width: 520px) {
+    padding: 10px;
+    gap: 6px;
+    i:last-of-type { display: none; }
+    ${CardLabel} { grid-column: 2 / -1; font-size: 13px; }
   }
   &,
   &:hover,
@@ -453,11 +494,14 @@ export const Stat = styled(Link)<{ $pending?: boolean }>`
     text-decoration: none;
   }
   transition:
-    transform 160ms ease,
+    border-color 160ms ease,
     box-shadow 160ms ease;
-  &:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 6px 14px #142d5c12;
+  &:is(:hover, :focus-visible) {
+    border-color: var(--metric);
+    box-shadow: 0 4px 12px #142d5c0d;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &:is(:hover, :focus-visible) i:last-of-type { transform: translateX(3px); }
   }
 `
 export const Shortcut = styled(Link)`
@@ -525,6 +569,8 @@ export const Input = styled.input`
 `
 const Scroll = styled.div`
   overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-color: #889dbc var(--wash);
   max-width: 100%;
   margin: 0 0 18px;
   border: 1px solid var(--line);
@@ -532,6 +578,7 @@ const Scroll = styled.div`
 `
 const Data = styled.table`
   border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
   width: 100%;
   margin: 0;
   color: var(--ink);
@@ -539,7 +586,7 @@ const Data = styled.table`
   td {
     min-width: 68px;
     text-align: left;
-    padding: 11px 14px;
+    padding: 9px 12px;
     font-size: 14px;
     border: 0;
     border-bottom: 1px solid #e6ebf5;
@@ -547,11 +594,19 @@ const Data = styled.table`
     overflow-wrap: anywhere;
   }
   th {
-    background: var(--wash);
-    color: #465873;
+    background: #edf2fc;
+    color: #334968;
     font-weight: 600;
     white-space: nowrap;
     font-size: 13px;
+  }
+  @media (max-width: 640px) {
+    th, td {
+      padding: 8px;
+      min-width: 52px;
+    }
+    td:first-child:has(button) { min-width: 124px; }
+    td:last-child { min-width: 104px; }
   }
   tbody tr:last-child td {
     border-bottom: 0;
@@ -559,9 +614,10 @@ const Data = styled.table`
   tbody tr {
     transition: background 120ms;
   }
-  tbody tr:focus-within,
-  tbody tr:hover {
-    background: #f4f7ff;
+  tbody tr:nth-child(even) { background: #f9fbfe; }
+  tbody tr:is(:hover, :focus-within) {
+    background: #eef4ff;
+    box-shadow: inset 3px 0 var(--accent);
   }
   td input[type='number'] {
     width: 120px;
@@ -581,7 +637,7 @@ export const RowButton = styled.button`
   text-align: left;
   cursor: pointer;
   overflow-wrap: anywhere;
-  &:hover {
+  &:is(:hover, :focus-visible) {
     text-decoration: underline;
   }
 `
@@ -623,6 +679,7 @@ export const Notice = styled.div.attrs<NoticeProps>(p => ({ role: p.$kind === 'o
   color: ${p => (p.$kind === 'ok' ? '#116245' : '#94212e')};
   background: ${p => (p.$kind === 'ok' ? '#eaf9f1' : '#fff0f1')};
   border: 1px solid ${p => (p.$kind === 'ok' ? '#9fdbbf' : '#f1c0c4')};
+  border-inline-start: 4px solid currentColor;
   animation: ${appear} 160ms ease-out;
 `
 export const Loading = styled.div.attrs({ role: 'status' })`
@@ -649,11 +706,23 @@ export const Overview = styled.header`
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding: clamp(18px, 3vw, 36px);
+  padding: clamp(18px, 2.25vw, 30px);
   padding-right: min(39%, 400px);
   border-radius: 15px;
-  margin-bottom: 20px;
+  margin-bottom: 14px;
   background: radial-gradient(ellipse at 80% 12%, #385cb9, transparent 60%), linear-gradient(115deg, #102341, #203f87);
+  &::before {
+    content: '';
+    position: absolute;
+    z-index: -2;
+    inset: 0;
+    background:
+      linear-gradient(90deg, #a4dfff17 1px, transparent 1px),
+      linear-gradient(#a4dfff17 1px, transparent 1px);
+    background-size: 28px 28px;
+    mask-image: linear-gradient(90deg, transparent 30%, black);
+    pointer-events: none;
+  }
   ${H1} {
     color: #fff;
     letter-spacing: 0.035em;

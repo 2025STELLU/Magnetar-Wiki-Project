@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
+	"github.com/2025STELLU/MagnetarWiki/internal/site"
 )
 
 type fakeFiles map[string]*db.ArticleFile
@@ -21,6 +22,18 @@ func (f fakeFiles) ArticleFile(_ context.Context, _ int64, articleRef, fileName 
 	return nil, db.ErrNotFound
 }
 
+func (f fakeFiles) ArticleStorageFile(_ context.Context, siteID int64, articleKey, fileKey string) (bool, error) {
+	if siteID != 1 {
+		return false, nil
+	}
+	for _, rec := range f {
+		if rec.ArticleMediaName == articleKey && rec.MediaName == fileKey {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // probe is the same 300-byte body the Django oracle was recorded against.
 func probe() []byte {
 	b := make([]byte, 300)
@@ -30,7 +43,7 @@ func probe() []byte {
 	return b
 }
 
-func newTestHandler(t *testing.T, files Attachments) (*Handler, string) {
+func newTestHandler(t *testing.T, files StoredAttachments) (*Handler, string) {
 	t.Helper()
 	root := t.TempDir()
 	for _, dir := range []string{"-/probe", "media/article-uuid"} {
@@ -58,6 +71,7 @@ func newTestHandler(t *testing.T, files Attachments) (*Handler, string) {
 func get(t *testing.T, h *Handler, path string, headers map[string]string) *httptest.ResponseRecorder {
 	t.Helper()
 	r := httptest.NewRequest(http.MethodGet, path, nil)
+	r = r.WithContext(site.WithSite(r.Context(), &db.Site{ID: 1}))
 	for k, v := range headers {
 		r.Header.Set(k, v)
 	}
@@ -246,9 +260,10 @@ func TestServeHTTPAttachmentRemap(t *testing.T) {
 }
 
 func TestServeHTTPExistingPathSkipsRemap(t *testing.T) {
-	files := fakeFiles{"article-uuid/file-uuid": {
-		ArticleMediaName: "wrong", MediaName: "wrong", MimeType: "application/pdf", Size: 1,
-	}}
+	files := fakeFiles{
+		"article-uuid/file-uuid": {ArticleMediaName: "wrong", MediaName: "wrong", MimeType: "application/pdf", Size: 1},
+		"main/report.pdf":        {ArticleMediaName: "article-uuid", MediaName: "file-uuid", MimeType: "application/pdf", Size: 300},
+	}
 	h, _ := newTestHandler(t, files)
 	w := get(t, h, Prefix+"article-uuid/file-uuid", nil)
 
@@ -257,6 +272,17 @@ func TestServeHTTPExistingPathSkipsRemap(t *testing.T) {
 	}
 	if got, want := w.Header().Get("Content-Type"), defaultHTMLMime; got != want {
 		t.Errorf("Content-Type = %q, want %q", got, want)
+	}
+}
+
+func TestCanonicalAttachmentIsScopedToItsSite(t *testing.T) {
+	h, _ := newTestHandler(t, fakeFiles{"main/report.pdf": {ArticleMediaName: "article-uuid", MediaName: "file-uuid"}})
+	req := httptest.NewRequest(http.MethodGet, Prefix+"article-uuid/file-uuid", nil)
+	req = req.WithContext(site.WithSite(req.Context(), &db.Site{ID: 2}))
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	if w.Code != http.StatusNotFound {
+		t.Errorf("canonical attachment on unrelated site = %d, want 404", w.Code)
 	}
 }
 

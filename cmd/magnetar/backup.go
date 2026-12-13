@@ -36,8 +36,10 @@ Options:
   -site            back up one site on its own instead of the whole instance
   -keep-passwords  carry the sign-in passwords into a single site backup
   -dir             directory list reads; defaults to backups/
-  -force           let restore replace a database that already holds data
+  -force           replace existing data for a whole-instance backup only
   -no-safety-backup  let restore skip the backup it takes of the current state
+
+Single-site restores require a separate empty database and files directory.
 `)
 		return errors.New("unknown backup subcommand")
 	}
@@ -160,7 +162,12 @@ func printReport(name string, report backup.Report) {
 }
 
 func restoreBackup(name, dsn, files, backups string, force, noSafety bool) error {
-	holdsData, err := backup.Ready(context.Background(), dsn, force)
+	manifest, err := backup.ReadManifestOf(name)
+	if err != nil {
+		return err
+	}
+	opts := backup.RestoreOptions{DSN: dsn, Files: files, Force: force, Report: progress}
+	holdsData, err := backup.ReadyForManifest(context.Background(), manifest, opts)
 	if err != nil {
 		return err
 	}
@@ -179,9 +186,7 @@ func restoreBackup(name, dsn, files, backups string, force, noSafety bool) error
 		fmt.Printf("the state before this restore is in %s\n", result.Path)
 	}
 
-	result, err := backup.Restore(context.Background(), name, backup.RestoreOptions{
-		DSN: dsn, Files: files, Force: force, Report: progress,
-	})
+	result, err := backup.Restore(context.Background(), name, opts)
 	if err != nil {
 		return err
 	}

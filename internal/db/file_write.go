@@ -60,6 +60,20 @@ func (d *DB) FileSpaceUsage(ctx context.Context) (live, total int64, err error) 
 	return live, total, nil
 }
 
+var qSiteFileSpaceUsage = register("SiteFileSpaceUsage", `
+SELECT COALESCE(SUM(f.size) FILTER (WHERE f.deleted_at IS NULL), 0), COALESCE(SUM(f.size), 0)
+FROM web_file f JOIN web_article a ON a.id = f.article_id
+WHERE a.site_id = $1`)
+
+// SiteFileSpaceUsage is the total visible to this wiki. Uploads still check
+// FileSpaceUsage because the operator's storage limits cover the whole disk.
+func (d *DB) SiteFileSpaceUsage(ctx context.Context, siteID int64) (live, total int64, err error) {
+	if err := d.pool.QueryRow(ctx, qSiteFileSpaceUsage, siteID).Scan(&live, &total); err != nil {
+		return 0, 0, fmt.Errorf("sum site file sizes: %w", err)
+	}
+	return live, total, nil
+}
+
 type FileRow struct {
 	ID        int64
 	ArticleID int64

@@ -62,13 +62,13 @@ const ConsoleDashboard: React.FC = () => {
         <>
           <Styled.CardGrid aria-busy={loading}>
             {statsLinks
-              .filter(([, path]) => stats.tools.includes(path))
+              .filter(([key, path]) => stats.tools.includes(path) && stats[key] != null)
               .map(([key, path, icon]) => (
-                <Styled.Stat key={key} data-console-stat={key} to={'/console/' + path} $pending={key.startsWith('pending') && stats[key] > 0}>
+                <Styled.Stat key={key} data-console-stat={key} to={'/console/' + path} $pending={key.startsWith('pending') && (stats[key] ?? 0) > 0}>
                   <i aria-hidden="true" className={'fas fa-' + icon} />
                   <i aria-hidden="true" className="fas fa-arrow-right" />
                   <Styled.CardLabel>{t('console.overview.' + key)}</Styled.CardLabel>
-                  <Styled.CardValue>{stats[key].toLocaleString()}</Styled.CardValue>
+                  <Styled.CardValue>{stats[key]?.toLocaleString()}</Styled.CardValue>
                 </Styled.Stat>
               ))}
           </Styled.CardGrid>

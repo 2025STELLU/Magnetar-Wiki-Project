@@ -41,6 +41,7 @@ type Server struct {
 	TrustedProxies []string `toml:"trusted_proxies"`
 	UploadLimit    string   `toml:"upload_limit"`
 	StorageLimit   string   `toml:"storage_limit"`
+	SubsiteBase    string   `toml:"subsite_base"`
 }
 
 type TLS struct {
@@ -169,6 +170,8 @@ const Template = `# Settings for magnetar. A line starting with # is an example 
 # trusted_proxies = ["127.0.0.1"]
 # upload_limit = "4GB"
 # storage_limit = "0"
+# Parent domain for platform-admin subsite creation. Leave empty to disable.
+# subsite_base = "wiki.example.org"
 
 [tls]
 # Left unset, magnetar serves HTTPS on ports 80 and 443 with certificates from

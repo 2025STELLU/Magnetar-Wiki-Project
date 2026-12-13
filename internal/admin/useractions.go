@@ -274,7 +274,7 @@ func (h *Handler) mintLinkAs(w http.ResponseWriter, r *http.Request, kind, deliv
 		minted, uid, owner, id, now); err != nil {
 		return "", err
 	}
-	return h.deps.Trust.Scheme(r) + "://" + current.Domain + acceptPrefix + uid + "/" + minted, nil
+	return h.deps.Trust.Scheme(r) + "://" + site.LinkHost(ctx, current.Domain) + acceptPrefix + uid + "/" + minted, nil
 }
 
 func (h *Handler) resetVotes(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer, rest string) error {

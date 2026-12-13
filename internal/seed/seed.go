@@ -45,9 +45,8 @@ func pageName(p string) string {
 	return strings.ReplaceAll(rel, "/", ":")
 }
 
-func Run(ctx context.Context, store Store, siteID int64) ([]string, error) {
-	var written []string
-	err := fs.WalkDir(pages, dir, func(p string, d fs.DirEntry, err error) error {
+func eachPage(visit func(name, source string) error) error {
+	return fs.WalkDir(pages, dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(p, suffix) {
 			return err
 		}
@@ -58,8 +57,47 @@ func Run(ctx context.Context, store Store, siteID int64) ([]string, error) {
 		if len(source) == 0 {
 			return nil
 		}
-		name := pageName(p)
-		added, err := write(ctx, store, siteID, name, string(source))
+		return visit(pageName(p), string(source))
+	})
+}
+
+// Provision loads the same embedded content as the seed command, then inserts
+// it inside the transaction that creates the site and assigns its first admin.
+func Provision(ctx context.Context, d *db.DB, site db.NewSite, ownerID int64) (int64, error) {
+	starter, err := starterPages()
+	if err != nil {
+		return 0, err
+	}
+	return d.ProvisionSite(ctx, site, ownerID, starter)
+}
+
+// ProvisionConsole runs the same seed with a transactionally verified operator
+// and an audit entry on the site that initiated creation.
+func ProvisionConsole(ctx context.Context, d *db.DB, site db.NewSite, actorID int64, ownerName string) (int64, error) {
+	starter, err := starterPages()
+	if err != nil {
+		return 0, err
+	}
+	return d.ProvisionConsoleSite(ctx, site, actorID, ownerName, starter)
+}
+
+func starterPages() ([]db.StarterPage, error) {
+	var starter []db.StarterPage
+	err := eachPage(func(full, source string) error {
+		category, name := split(full)
+		starter = append(starter, db.StarterPage{Category: category, Name: name, Source: source})
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("load starter pages: %w", err)
+	}
+	return starter, nil
+}
+
+func Run(ctx context.Context, store Store, siteID int64) ([]string, error) {
+	var written []string
+	err := eachPage(func(name, source string) error {
+		added, err := write(ctx, store, siteID, name, source)
 		if err != nil {
 			return err
 		}

@@ -41,6 +41,8 @@ type Deps struct {
 	Assets *static.Assets
 	Files  string
 	Log    *slog.Logger
+
+	SubsiteBase string
 }
 
 func (d Deps) logger() *slog.Logger {
@@ -301,6 +303,7 @@ func (h *Handler) siteSet(ctx context.Context, current *db.Site) (*siteSet, erro
 	}
 	s := &siteSet{all: all, byID: make(map[int64]*db.Site, len(all)), current: current}
 	for i := range all {
+		all[i].Domain = site.LinkHost(ctx, all[i].Domain)
 		s.byID[all[i].ID] = &all[i]
 	}
 	return s, nil

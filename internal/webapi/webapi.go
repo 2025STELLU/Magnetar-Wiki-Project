@@ -50,6 +50,9 @@ type Deps struct {
 	Files  string
 	Log    *slog.Logger
 
+	// Empty disables platform subsite management; never default to a request host.
+	SubsiteBase string
+
 	// Zero means no ceiling at all, which is what an unconfigured site gets.
 	SoftLimit int64
 	HardLimit int64

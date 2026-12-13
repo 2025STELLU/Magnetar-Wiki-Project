@@ -22,6 +22,7 @@ func loadSiteLinks(ctx context.Context, d *db.DB) (siteLinks, error) {
 		links.current = current.ID
 	}
 	for _, one := range all {
+		one.Domain = site.LinkHost(ctx, one.Domain)
 		links.byID[one.ID] = one
 	}
 	return links, nil

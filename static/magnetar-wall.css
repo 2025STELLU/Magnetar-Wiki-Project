@@ -12,7 +12,7 @@
   display: inline-flex;
   padding: 2px 9px;
   border-radius: 1em;
-  background: var(--mw-soft, #e8eeff);
+  background: var(--account-soft, var(--mw-soft, #e8eeff));
   color: var(--signal);
   font: 600 12px/1.5 var(--font-sans);
   vertical-align: middle;
@@ -32,9 +32,12 @@
   scroll-margin-top: 24px;
 }
 .mw-wall .mw-wall-compose { background: var(--well); }
+.mw-wall label { font-size: 14px; font-weight: 600; }
+.mw-wall .mw-wall-row .meta { font-size: 13px; }
+.mw-wall .mw-wall-item { padding-block: 14px; }
 .mw-wall .mw-wall-item:target { border-color: var(--signal); }
 .mw-wall .mw-wall-author { color: var(--signal); font-weight: 650; }
-.mw-account .mw-wall textarea {
+.mw-account #wall textarea {
   display: block;
   resize: vertical;
   width: 100%;
@@ -66,7 +69,12 @@
 .mw-wall details form { padding: 8px 0; }
 .mw-wall summary { width: fit-content; color: var(--muted); cursor: pointer; font: 14px/2.2 var(--font-sans); }
 .mw-wall summary:hover, .mw-wall details[open] summary { color: var(--signal); }
-.mw-wall .mw-wall-delete button { color: var(--mw-danger, #be3b4b); }
+body.wikit-page .system-content .content .mw-account #wall .mw-wall-delete button {
+  color: var(--mw-danger, color-mix(in srgb, #ef4050 55%, var(--ink)));
+}
+@media (pointer: coarse) {
+  .mw-wall summary { min-height: 44px; line-height: 44px; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .mw-wall details[open] form, .mw-wall .mw-wall-item:target { animation: mw-wall-in .24s ease-out; }
   @keyframes mw-wall-in { from { opacity: .3; transform: translateY(-4px); } }

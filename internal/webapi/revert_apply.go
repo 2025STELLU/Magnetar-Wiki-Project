@@ -56,7 +56,8 @@ func (h *Articles) revert(r *http.Request, loc *i18n.Localizer, name string) (st
 	if err != nil {
 		return "", 0, err
 	}
-	if !perms.Resolve(subject, object).Has(perms.EditArticles) {
+	granted := perms.Resolve(subject, object)
+	if !granted.Has(perms.EditArticles) {
 		return "", 0, errForbidden
 	}
 
@@ -73,6 +74,29 @@ func (h *Articles) revert(r *http.Request, loc *i18n.Localizer, name string) (st
 	if err != nil {
 		return "", 0, err
 	}
+	// A page-specific restriction also applies when restoring older metadata.
+	hasACL := perms.HasArticleACL(subject, object)
+	if hasACL && !canRestoreArticleParts(granted, wanted) {
+		return "", 0, errForbidden
+	}
+	// Validate a restored name before applying any other part of the revision.
+	if wanted.name != nil {
+		destination, err := perm.Page(*wanted.name)
+		if err != nil {
+			return "", 0, err
+		}
+		if object.Protected || destination.Protected {
+			to := perms.Resolve(subject, destination)
+			if !granted.Has(perms.MoveArticles) || !to.Has(perms.MoveArticles) || !to.Has(perms.EditArticles) {
+				return "", 0, errForbidden
+			}
+		} else if hasACL {
+			category, _ := wikidot.Split(*wanted.name)
+			if article.Category != category && !perms.Resolve(subject, destination).Has(perms.MoveArticles) {
+				return "", 0, errForbidden
+			}
+		}
+	}
 
 	rev := &reverter{
 		handler: h, req: r, site: current, article: article,
@@ -87,6 +111,19 @@ func (h *Articles) revert(r *http.Request, loc *i18n.Localizer, name string) (st
 
 	body, err := wikijson.Marshal(wikijson.Object{{Key: "pageId", Value: rev.article.FullName()}})
 	return body, http.StatusOK, err
+}
+
+func canRestoreArticleParts(granted perms.Set, wanted *plan) bool {
+	files := len(wanted.filesRenamed) != 0
+	for _, ids := range []map[int64]bool{wanted.filesDeleted, wanted.filesRestored} {
+		for _, changed := range ids {
+			files = files || changed
+		}
+	}
+	return (!files || granted.Has(perms.ManageArticleFiles)) &&
+		(len(wanted.addedTags)+len(wanted.removedTags) == 0 || granted.Has(perms.TagArticles)) &&
+		(len(wanted.addedAuthors)+len(wanted.removedAuthors) == 0 || granted.Has(perms.ManageArticleAuthors)) &&
+		(wanted.name == nil || granted.Has(perms.MoveArticles))
 }
 
 func revertTarget(r *http.Request) (int, bool) {
@@ -201,6 +238,9 @@ func (rev *reverter) files() error {
 }
 
 func (rev *reverter) tags() error {
+	if len(rev.plan.addedTags)+len(rev.plan.removedTags) == 0 {
+		return nil
+	}
 	ctx := rev.req.Context()
 	held, err := rev.handler.deps.DB.ArticleTagIDs(ctx, rev.article.ID)
 	if err != nil {
@@ -361,6 +401,9 @@ func restoredVotes(raw json.RawMessage) ([]db.RestoredVote, error) {
 }
 
 func (rev *reverter) authors() error {
+	if len(rev.plan.addedAuthors)+len(rev.plan.removedAuthors) == 0 {
+		return nil
+	}
 	ctx := rev.req.Context()
 	held, err := rev.handler.deps.DB.ArticleAuthorIDs(ctx, rev.article.ID)
 	if err != nil {

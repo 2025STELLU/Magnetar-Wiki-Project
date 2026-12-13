@@ -11,6 +11,7 @@ import {
   TicketKind,
   TicketStatus,
 } from '~api/console-tickets'
+import { useConfigContext } from '~reactive/config'
 import useConstCallback from '~util/const-callback'
 import { t } from '~util/i18n'
 import * as Styled from './Console.styles'
@@ -33,7 +34,9 @@ function formatTime(iso: string): string {
 }
 
 const ConsoleTickets: React.FC = () => {
-  const [kind, setKind] = useState<TicketKind>('ticket')
+  const { consoleTicketKinds } = useConfigContext()
+  const kinds = KINDS.filter(k => consoleTicketKinds?.includes(k))
+  const [kind, setKind] = useState<TicketKind>(kinds[0])
   const [status, setStatus] = useState<TicketStatus>('pending')
   const [tickets, setTickets] = useState<ConsoleTicket[]>([])
   const [total, setTotal] = useState(0)
@@ -64,7 +67,7 @@ const ConsoleTickets: React.FC = () => {
     setOffset(0)
     setSelectedId(null)
     setDetail(null)
-    loadList(kind, status, 0)
+    if (kind) loadList(kind, status, 0)
   }, [kind, status, loadList])
 
   const pickTicket = useConstCallback((id: number) => {
@@ -131,6 +134,7 @@ const ConsoleTickets: React.FC = () => {
     loadList(kind, status, next)
   })
 
+  if (!kind) return <Styled.H1>{t('console.shell.missing')}</Styled.H1>
   const isApplication = kind === 'application'
 
   return (
@@ -140,7 +144,7 @@ const ConsoleTickets: React.FC = () => {
       {notice && <Styled.Notice $kind={notice.kind === 'ok' ? 'ok' : undefined}>{notice.text}</Styled.Notice>}
 
       <div style={{ display: 'flex', gap: 8, margin: '12px 0' }}>
-        {KINDS.map(k => (
+        {kinds.map(k => (
           <Styled.Button
             key={k}
             onClick={() => setKind(k)}

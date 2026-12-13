@@ -76,10 +76,10 @@ const tools: Record<Format | Category, string> = {
 
 const Panel = styled.div`
   padding: 6px 8px 7px;
-  background: var(--mw-bg, #f4f6fa);
+  background: var(--editor-chrome, var(--mw-bg, #f4f6fa));
   border: 1px solid var(--line);
   border-bottom: 0;
-  border-radius: 11px 11px 0 0;
+  border-radius: var(--editor-radius) var(--editor-radius) 0 0;
   min-width: 0;
   container-type: inline-size;
 
@@ -130,14 +130,23 @@ const Panel = styled.div`
     border-block: 1px solid var(--line);
   }
   .mw-markup-tabs button {
+    position: relative;
     color: var(--muted);
     font-size: 12px;
     font-weight: 600;
   }
   button[aria-selected='true'] {
-    color: var(--accent);
+    color: var(--ink);
     background: var(--soft);
     border-color: color-mix(in srgb, var(--accent) 21%, transparent);
+  }
+  button[aria-selected='true']::after {
+    content: '';
+    position: absolute;
+    inset-inline: 5px;
+    bottom: -7px;
+    height: 2px;
+    background: var(--accent);
   }
   button:is(:focus-visible, :hover):enabled {
     color: var(--accent);
@@ -178,7 +187,7 @@ const Panel = styled.div`
       box-shadow: none;
     }
   }
-  @media (pointer: coarse) {
+  @media (any-pointer: coarse) {
     button {
       min-height: 35px;
     }
@@ -186,12 +195,20 @@ const Panel = styled.div`
   @container (max-width: 520px) {
     .mw-markup-row {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(75px, 100%), 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(68px, 100%), 1fr));
     }
     button {
-      padding-inline: 3px;
+      min-width: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      padding-inline: 0;
       font-size: 12px;
-      gap: 3px;
+      gap: 2px;
+      text-wrap: balance;
+    }
+    button svg {
+      width: 14px;
+      height: 14px;
     }
     .mw-markup-tabs {
       gap: 2px;
@@ -201,6 +218,17 @@ const Panel = styled.div`
     }
     .mw-markup-tabs .tool-label-wide {
       display: none;
+    }
+  }
+  @container (max-width: 320px) {
+    .mw-markup-tabs {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    .mw-markup-tabs button {
+      flex-direction: column;
+      gap: 2px;
+      min-height: 44px;
     }
   }
   @container (min-width: 521px) {

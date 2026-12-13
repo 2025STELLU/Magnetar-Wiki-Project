@@ -1,10 +1,10 @@
 import { wFetch } from '../util/fetch-util'
 
 export interface ConsoleOverview {
-  users: number
-  articles: number
-  pending_reports: number
-  pending_tickets: number
+  users?: number
+  articles?: number
+  pending_reports?: number
+  pending_tickets?: number
   tools: string[]
   edit_pages: Partial<Record<'home' | 'top' | 'side', string>>
 }

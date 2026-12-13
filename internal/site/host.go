@@ -3,7 +3,9 @@ package site
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
+	"strings"
 
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 )
@@ -42,7 +44,11 @@ func (h *HostRules) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	decision := Decide(Site{Domain: found.Domain, MediaDomain: found.MediaDomain}, r.Host, r.URL)
+	ctx := h.linkContext(r)
+	decision := Decide(Site{
+		Domain:      LinkHost(ctx, found.Domain),
+		MediaDomain: LinkHost(ctx, found.MediaDomain),
+	}, r.Host, r.URL)
 	if decision.Action == Redirect {
 		// Not http.Redirect, which writes an HTML body for GET where this
 		// response has none.
@@ -57,5 +63,52 @@ func (h *HostRules) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	for name, value := range decision.Headers {
 		w.Header().Set(name, value)
 	}
-	h.next.ServeHTTP(w, r.WithContext(WithSite(r.Context(), found)))
+	h.next.ServeHTTP(w, r.WithContext(WithSite(ctx, found)))
+}
+
+type localListenerKey struct{}
+
+type localListener struct {
+	port   string
+	secure bool
+}
+
+func localhost(host string) bool {
+	const suffix = ".localhost"
+	return strings.EqualFold(host, "localhost") ||
+		len(host) > len(suffix) && strings.EqualFold(host[len(host)-len(suffix):], suffix)
+}
+
+func (h *HostRules) linkContext(r *http.Request) context.Context {
+	ctx := r.Context()
+	if h.serverPort != "" && strings.Contains(r.Host, ":") {
+		host, port, err := net.SplitHostPort(r.Host)
+		if err == nil && port == h.serverPort && localhost(host) {
+			return context.WithValue(ctx, localListenerKey{}, localListener{port: h.serverPort, secure: r.TLS != nil})
+		}
+	}
+	return ctx
+}
+
+// LinkHost retains the local listener port for local links and redirects.
+// Neither arbitrary Host ports nor forwarded headers choose a destination.
+func LinkHost(ctx context.Context, domain string) string {
+	if localhost(domain) {
+		if listener, ok := ctx.Value(localListenerKey{}).(localListener); ok {
+			return net.JoinHostPort(domain, listener.port)
+		}
+	}
+	return domain
+}
+
+// CanonicalOrigin keeps public canonical links on HTTPS. A directly accessed
+// local listener may only speak HTTP, including for the Windows test server.
+func CanonicalOrigin(ctx context.Context, domain string) string {
+	scheme := "https://"
+	if localhost(domain) {
+		if listener, ok := ctx.Value(localListenerKey{}).(localListener); ok && !listener.secure {
+			scheme = "http://"
+		}
+	}
+	return scheme + LinkHost(ctx, domain)
 }

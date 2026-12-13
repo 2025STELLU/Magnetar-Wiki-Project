@@ -25,7 +25,7 @@ func (d Deps) link(r *http.Request, purpose string, userID int64, value token.Va
 }
 
 func (d Deps) origin(r *http.Request, current *db.Site) string {
-	return d.Trust.Scheme(r) + "://" + current.Domain
+	return d.Trust.Scheme(r) + "://" + site.LinkHost(r.Context(), current.Domain)
 }
 
 func (d Deps) siteTitle(ctx context.Context) string {

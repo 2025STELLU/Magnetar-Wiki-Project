@@ -3,7 +3,6 @@ package media
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -31,16 +30,21 @@ type Attachments interface {
 	ArticleFile(ctx context.Context, siteID int64, articleRef, fileName string) (*db.ArticleFile, error)
 }
 
+type StoredAttachments interface {
+	Attachments
+	ArticleStorageFile(ctx context.Context, siteID int64, articleKey, fileKey string) (bool, error)
+}
+
 type Handler struct {
 	root  string
-	files Attachments
+	files StoredAttachments
 }
 
 var _ http.Handler = (*Handler)(nil)
 
 // New serves out of root, which is files/ itself rather than its media/
 // subdirectory; the request decides which of the two it lands in.
-func New(root string, files Attachments) *Handler {
+func New(root string, files StoredAttachments) *Handler {
 	return &Handler{root: root, files: files}
 }
 
@@ -143,16 +147,35 @@ func (h *Handler) locate(ctx context.Context, rest string) (full, mimeType strin
 
 	if !strings.HasPrefix(rest, "-/") {
 		root = filepath.Join(root, "media")
-		// Uploads live under a pair of UUIDs, so a two-segment path that
-		// resolves to nothing is read as article and attachment names.
-		if len(segments) == 2 && !exists(filepath.Join(root, rest)) {
-			if f, err := h.files.ArticleFile(ctx, siteID(ctx), segments[0], segments[1]); err == nil {
-				segments = []string{f.ArticleMediaName, f.MediaName}
-				mimeType, size = f.MimeType, f.Size
-			} else if !errors.Is(err, db.ErrNotFound) {
+		if len(segments) != 2 || segments[0] == "" || segments[1] == "" {
+			return "", "", 0, false
+		}
+		sid := siteID(ctx)
+		if sid <= 0 {
+			return "", "", 0, false
+		}
+		// A physical file must also have a live attachment record on the
+		// host's site. Keep the old MIME fallback for a canonical URL, and
+		// use attachment metadata for an article/name URL.
+		canonical, err := paths.Resolve(root, filepath.Join(QuoteName(segments[0]), QuoteName(segments[1])))
+		if err != nil {
+			return "", "", 0, false
+		}
+		if canonicalFileExists(root, canonical) {
+			local, err := h.files.ArticleStorageFile(ctx, sid, segments[0], segments[1])
+			if err != nil {
 				return "", "", 0, false
 			}
+			if local {
+				return canonical, "", 0, true
+			}
 		}
+		f, err := h.files.ArticleFile(ctx, sid, segments[0], segments[1])
+		if err != nil {
+			return "", "", 0, false
+		}
+		segments = []string{f.ArticleMediaName, f.MediaName}
+		mimeType, size = f.MimeType, f.Size
 	}
 
 	for i, s := range segments {
@@ -165,15 +188,20 @@ func (h *Handler) locate(ctx context.Context, rest string) (full, mimeType strin
 	return full, mimeType, size, true
 }
 
+func canonicalFileExists(root, name string) bool {
+	file, err := paths.In(root).Open(name)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	return err == nil && !info.IsDir()
+}
+
 // Not urlencoding. Widening this set would put new uploads in directories where
 // the files already on disk are not.
 func QuoteName(s string) string {
 	return strings.NewReplacer(":", "%3A", "/", "%2F", "?", "%3F").Replace(s)
-}
-
-func exists(name string) bool {
-	_, err := os.Stat(name)
-	return err == nil
 }
 
 // rangeBounds returns a half-open [begin, end), and a false third value is a

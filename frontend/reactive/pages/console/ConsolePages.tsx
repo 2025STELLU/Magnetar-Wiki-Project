@@ -2,8 +2,10 @@ import * as React from 'react'
 import { useEffect, useState } from 'react'
 import { ConsolePage, ConsolePageDetail, deletePage, getPageDetail, listPages } from '~api/console-pages'
 import useConstCallback from '~util/const-callback'
+import { APIError } from '~util/fetch-util'
 import { t } from '~util/i18n'
 import * as Styled from './Console.styles'
+import ConsolePagePermissions from './ConsolePagePermissions'
 
 const PAGE_SIZE = 20
 
@@ -18,6 +20,21 @@ const ConsolePages: React.FC = () => {
   const detailRequest = React.useRef(0)
   const [applied, setApplied] = useState('')
   const [pages, setPages] = useState<ConsolePage[]>([])
+  const [canManage, setCanManage] = useState(false)
+  const [aclDirty, setAclDirty] = useState(false)
+  const [aclSaving, setAclSaving] = useState(false)
+  const [detailDenied, setDetailDenied] = useState(false)
+  const onAclState = useConstCallback((dirty: boolean, saving: boolean) => {
+    setAclDirty(dirty)
+    setAclSaving(saving)
+  })
+  const leavePage = () => {
+    if (deleting || aclSaving || (aclDirty && !window.confirm(t('console.acl.discard')))) return false
+    setAclDirty(false)
+    setDetailDenied(false)
+    setConfirmingDelete(false)
+    return true
+  }
   const [total, setTotal] = useState(0)
   const [offset, setOffset] = useState(0)
   const [loading, setLoading] = useState(false)
@@ -35,6 +52,7 @@ const ConsolePages: React.FC = () => {
     listPages(q, off)
       .then(resp => {
         if (token !== listRequest.current) return
+        setCanManage(resp.can_manage_permissions)
         setPages(resp.pages)
         setTotal(resp.total)
       })
@@ -53,7 +71,7 @@ const ConsolePages: React.FC = () => {
   }, [loadList])
 
   const onSearch = useConstCallback(() => {
-    if (deleting) return
+    if (!leavePage()) return
     setNotice(null)
     setApplied(query)
     setOffset(0)
@@ -62,8 +80,8 @@ const ConsolePages: React.FC = () => {
     loadList(query, 0)
   })
 
-  const pickPage = useConstCallback((name: string) => {
-    if (deleting) return
+  const loadDetail = useConstCallback((name: string) => {
+    setDetailDenied(false)
     const token = ++detailRequest.current
     setSelectedName(name)
     setDetail(null)
@@ -74,16 +92,25 @@ const ConsolePages: React.FC = () => {
       .then(resp => {
         if (token === detailRequest.current) setDetail(resp.page)
       })
-      .catch(() => {
-        if (token === detailRequest.current) setNotice({ kind: 'error', text: t('console.pages.detail_failed') })
+      .catch(err => {
+        if (token !== detailRequest.current) return
+        const denied = err instanceof APIError && err.status === 403
+        if (denied && canManage) setDetailDenied(true)
+        else setNotice({ kind: 'error', text: t(denied ? 'page-options.edit-forbidden' : 'console.pages.detail_failed') })
       })
       .finally(() => {
         if (token === detailRequest.current) setDetailLoading(false)
       })
   })
 
+  const pickPage = (name: string) => {
+    if (name === selectedName || !leavePage()) return
+    loadDetail(name)
+  }
+  const selectedPage = pages.find(p => p.name === selectedName)
+
   const onDelete = useConstCallback(async () => {
-    if (selectedName == null || deleting) return
+    if (selectedName == null || !detail?.can_delete || deleting || aclDirty || aclSaving) return
     if (!confirmingDelete) {
       setConfirmingDelete(true)
       return
@@ -98,15 +125,20 @@ const ConsolePages: React.FC = () => {
       const next = offset && pages.length === 1 ? Math.max(0, offset - PAGE_SIZE) : offset
       setOffset(next)
       loadList(applied, next)
-    } catch {
-      setNotice({ kind: 'error', text: t('console.pages.delete_failed') })
+    } catch (err) {
+      const denied = err instanceof APIError && err.status === 403
+      setNotice({ kind: 'error', text: t(denied ? 'console.pages.delete_forbidden' : 'console.pages.delete_failed') })
+      if (denied) {
+        setConfirmingDelete(false)
+        setDetail(current => (current ? { ...current, can_delete: false } : null))
+      }
     } finally {
       setDeleting(false)
     }
   })
 
   const goPage = useConstCallback((next: number) => {
-    if (deleting) return
+    if (!leavePage()) return
     setNotice(null)
     setOffset(next)
     setSelectedName(null)
@@ -131,7 +163,7 @@ const ConsolePages: React.FC = () => {
           }}
           style={{ flex: 1 }}
         />
-        <Styled.Button disabled={deleting} onClick={onSearch}>
+        <Styled.Button disabled={deleting || aclSaving} onClick={onSearch}>
           {t('console.pages.search')}
         </Styled.Button>
       </div>
@@ -159,7 +191,7 @@ const ConsolePages: React.FC = () => {
                   style={{ cursor: 'pointer', background: selectedName === p.name ? '#f0f6ff' : undefined }}
                 >
                   <td style={{ fontFamily: 'monospace' }}>
-                    <Styled.RowButton type="button" disabled={deleting}>
+                    <Styled.RowButton type="button" disabled={deleting || aclSaving}>
                       {p.name}
                     </Styled.RowButton>
                   </td>
@@ -171,13 +203,13 @@ const ConsolePages: React.FC = () => {
             </tbody>
           </Styled.Table>
           <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 12 }}>
-            <Styled.Button onClick={() => goPage(offset - PAGE_SIZE)} disabled={deleting || offset === 0}>
+            <Styled.Button onClick={() => goPage(offset - PAGE_SIZE)} disabled={deleting || aclSaving || offset === 0}>
               {t('console.pages.prev_page')}
             </Styled.Button>
             <span style={{ fontSize: 14, color: '#666' }}>
               {t('console.pages.page_info', { from: total === 0 ? 0 : offset + 1, to: Math.min(offset + PAGE_SIZE, total), total })}
             </span>
-            <Styled.Button onClick={() => goPage(offset + PAGE_SIZE)} disabled={deleting || offset + PAGE_SIZE >= total}>
+            <Styled.Button onClick={() => goPage(offset + PAGE_SIZE)} disabled={deleting || aclSaving || offset + PAGE_SIZE >= total}>
               {t('console.pages.next_page')}
             </Styled.Button>
           </div>
@@ -187,6 +219,11 @@ const ConsolePages: React.FC = () => {
       {selectedName != null && (
         <>
           <Styled.H1 style={{ fontSize: 18, marginTop: 16 }}>{t('console.pages.detail_title', { name: selectedName })}</Styled.H1>
+          {canManage && selectedPage && (
+            <ConsolePagePermissions key={selectedPage.id} name={selectedName} pageId={selectedPage.id}
+              disabled={deleting || confirmingDelete} onState={onAclState} onSaved={() => loadDetail(selectedName)} />
+          )}
+          {detailDenied && <Styled.Desc>{t('console.acl.no_detail')}</Styled.Desc>}
           {detailLoading ? (
             <Styled.Loading>{t('console.pages.loading')}</Styled.Loading>
           ) : detail ? (
@@ -227,14 +264,16 @@ const ConsolePages: React.FC = () => {
                 </Styled.Field>
               )}
 
-              <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                <Styled.Button onClick={onDelete} disabled={deleting} style={{ background: confirmingDelete ? '#c0392b' : '#999' }}>
-                  {deleting ? t('console.pages.deleting') : confirmingDelete ? t('console.pages.delete_confirm') : t('console.pages.delete')}
-                </Styled.Button>
-                {confirmingDelete && !deleting && (
-                  <Styled.Button onClick={() => setConfirmingDelete(false)}>{t('console.pages.delete_cancel')}</Styled.Button>
-                )}
-              </div>
+              {detail.can_delete && (
+                <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                  <Styled.Button onClick={onDelete} disabled={deleting || aclSaving || aclDirty} style={{ background: confirmingDelete ? '#c0392b' : '#999' }}>
+                    {deleting ? t('console.pages.deleting') : confirmingDelete ? t('console.pages.delete_confirm') : t('console.pages.delete')}
+                  </Styled.Button>
+                  {confirmingDelete && !deleting && (
+                    <Styled.Button onClick={() => setConfirmingDelete(false)}>{t('console.pages.delete_cancel')}</Styled.Button>
+                  )}
+                </div>
+              )}
             </>
           ) : null}
         </>

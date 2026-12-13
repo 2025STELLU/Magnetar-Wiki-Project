@@ -2,6 +2,7 @@ package webapi
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
+	"github.com/2025STELLU/MagnetarWiki/internal/repo"
 	"github.com/2025STELLU/MagnetarWiki/internal/site"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikidot"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikijson"
@@ -40,6 +42,8 @@ func (h *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	loc := h.deps.Bundle.For(r.Context())
 	head, _, _ := strings.Cut(rest, "/")
 	switch {
+	case head == "subsites":
+		h.subsites(w, r, loc, rest)
 	case head == "overview" && rest == "overview" && r.Method == http.MethodGet:
 		h.overview(w, r, loc)
 	case head == "levels" && rest == "levels" && r.Method == http.MethodGet:
@@ -62,11 +66,22 @@ func (h *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Console) overview(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	subject, held, ok := h.deps.consoleAccess(w, r, loc, nil, perms.ManageSite)
+	w.Header().Set("Cache-Control", "private, no-store")
+	subject, held, ok := h.deps.consoleAccess(w, r, loc, nil)
 	if !ok {
 		return
 	}
-	stats, err := h.deps.DB.ConsoleOverview(r.Context(), siteID(r.Context()))
+	allowed, err := repo.NewPerms(r.Context(), h.deps.DB).CanConsole(subject.UserID, held)
+	if err != nil {
+		h.deps.log().Error("console access", "err", err)
+		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
+		return
+	}
+	if !allowed {
+		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
+		return
+	}
+	stats, err := h.deps.DB.ConsoleOverview(r.Context(), siteID(r.Context()), held)
 	if err != nil {
 		h.deps.log().Error("console overview", "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
@@ -82,14 +97,23 @@ func (h *Console) overview(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 			blog = perms.Resolve(subject, &perms.Object{Overrides: rules})
 		}
 	}
-	body, err := wikijson.Marshal(wikijson.Object{
-		{Key: "users", Value: stats.Users},
-		{Key: "articles", Value: stats.Articles},
-		{Key: "pending_reports", Value: stats.PendingReports},
-		{Key: "pending_tickets", Value: stats.PendingTickets},
-		{Key: "tools", Value: consoleTools(held, blog)},
-		{Key: "edit_pages", Value: h.workbenchPages(r, subject, held)},
-	})
+	tools := consoleTools(held, blog)
+	if site.CanManageSubsites(h.deps.SubsiteBase, auth.FromContext(r.Context())) {
+		tools = append(tools, "subsites")
+	}
+	out := wikijson.Object{}
+	if held.Has(perms.ManageSite) {
+		out = append(out, wikijson.Field{Key: "users", Value: stats.Users}, wikijson.Field{Key: "articles", Value: stats.Articles})
+	}
+	if held.Has(perms.ViewUserReports) {
+		out = append(out, wikijson.Field{Key: "pending_reports", Value: stats.PendingReports})
+	}
+	if held.Has(perms.ViewUserTickets) || held.Has(perms.ReviewMembershipApplications) {
+		out = append(out, wikijson.Field{Key: "pending_tickets", Value: stats.PendingTickets})
+	}
+	out = append(out, wikijson.Field{Key: "tools", Value: tools},
+		wikijson.Field{Key: "edit_pages", Value: h.workbenchPages(r, subject, held)})
+	body, err := wikijson.Marshal(out)
 	if err != nil {
 		h.deps.log().Error("marshal console overview", "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
@@ -98,29 +122,8 @@ func (h *Console) overview(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 	writeJSON(w, http.StatusOK, body)
 }
 
-// Only advertise relevant destinations. Each endpoint still checks its own grants.
 func consoleTools(held, blog perms.Set) []string {
-	tools := []string{}
-	for _, group := range []struct {
-		permission string
-		keys       []string
-	}{
-		{perms.ManageSite, []string{"site", "themes"}},
-		{perms.ManageRoles, []string{"roles", "levels"}},
-		{perms.ManageUsers, []string{"users", "invites"}},
-		{perms.ManageForum, []string{"forum", "forumposts"}},
-		{perms.ViewActionsLog, []string{"adminlog"}},
-		{perms.ViewUserReports, []string{"reports"}},
-		{perms.ViewUserTickets, []string{"tickets"}},
-		{perms.EditArticles, []string{"pages"}},
-		{perms.CreateArticles, []string{"create"}},
-		{perms.ManageTags, []string{"tags"}},
-		{perms.ManageCategories, []string{"pagecats"}},
-	} {
-		if held.Has(group.permission) {
-			tools = append(tools, group.keys...)
-		}
-	}
+	tools := repo.ConsoleTools(held)
 	if blog.Has(perms.ViewArticles) {
 		tools = append(tools, "blog")
 	}
@@ -133,7 +136,7 @@ func (h *Console) workbenchPages(r *http.Request, subject perms.Subject, held pe
 	ctx := r.Context()
 	current := site.FromContext(ctx)
 	out := wikijson.Object{}
-	if current == nil || !held.Has(perms.EditArticles) || !held.Has(perms.ViewArticles) {
+	if current == nil || !held.Has(perms.ManageSite) {
 		return out
 	}
 	category, _ := wikidot.Split(current.HomePage)
@@ -148,37 +151,50 @@ func (h *Console) workbenchPages(r *http.Request, subject perms.Subject, held pe
 	if look.NavSide == "" {
 		look.NavSide = "nav:side"
 	}
-	refs := []string{current.HomePage, look.NavTop, look.NavSide}
-	locks, err := h.deps.DB.ConsolePageLocks(ctx, current.ID, refs)
-	if err != nil {
-		h.deps.log().Warn("console navigation pages", "err", err)
+	refs := []string{wikidot.Normalize(current.HomePage), wikidot.Normalize(look.NavTop), wikidot.Normalize(look.NavSide)}
+	keys := []string{"home", "top", "side"}
+	if held.All() {
+		pages, err := h.deps.DB.ConsolePageLocks(ctx, current.ID, refs)
+		if err != nil {
+			h.deps.log().Warn("console navigation pages", "err", err)
+			return out
+		}
+		for i, ref := range refs {
+			if _, ok := pages[ref]; ok && wikidot.NameAllowed(ref) {
+				out = append(out, wikijson.Field{Key: keys[i], Value: ref})
+			}
+		}
 		return out
 	}
-	overrides := make(map[string][]perms.Override)
-	for i, key := range []string{"home", "top", "side"} {
-		ref := strings.ToLower(refs[i])
-		locked, ok := locks[refs[i]]
-		if !ok || !wikidot.NameAllowed(ref) {
+	user := auth.FromContext(ctx)
+	permission := repo.NewPerms(ctx, h.deps.DB)
+	for i, key := range keys {
+		ref := refs[i]
+		if !wikidot.NameAllowed(ref) {
 			continue
 		}
-		category, _ := wikidot.Split(ref)
-		if _, ok := overrides[category]; !ok && !held.All() {
-			rules, err := h.deps.DB.CategoryOverrides(ctx, current.ID, category)
-			if err != nil {
-				h.deps.log().Warn("console navigation permissions", "err", err)
-				continue
-			}
-			overrides[category] = rules
+		article, err := h.deps.DB.ArticleByName(ctx, current.ID, ref)
+		if errors.Is(err, db.ErrNotFound) {
+			continue
 		}
-		if workbenchEditable(subject, overrides[category], locked) {
+		if err != nil {
+			h.deps.log().Warn("console navigation page", "page", ref, "err", err)
+			continue
+		}
+		object, err := permission.Article(article, user)
+		if err != nil {
+			h.deps.log().Warn("console navigation permissions", "page", ref, "err", err)
+			continue
+		}
+		if workbenchEditable(subject, object) {
 			out = append(out, wikijson.Field{Key: key, Value: ref})
 		}
 	}
 	return out
 }
 
-func workbenchEditable(subject perms.Subject, rules []perms.Override, locked bool) bool {
-	granted := perms.Resolve(subject, &perms.Object{Overrides: rules, Locked: locked})
+func workbenchEditable(subject perms.Subject, object *perms.Object) bool {
+	granted := perms.Resolve(subject, object)
 	return granted.Has(perms.ViewArticles) && granted.Has(perms.EditArticles)
 }
 

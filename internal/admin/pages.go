@@ -7,11 +7,14 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/2025STELLU/MagnetarWiki/internal/auth"
 	"github.com/2025STELLU/MagnetarWiki/internal/csrf"
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
+	"github.com/2025STELLU/MagnetarWiki/internal/repo"
 	"github.com/2025STELLU/MagnetarWiki/internal/webapi"
 )
 
@@ -79,6 +82,29 @@ func (h *Handler) pageList(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 	})
 }
 
+// The legacy editor and its direct index toggle do not go through the
+// article API. Keep their staff check and apply page-specific rules.
+func (h *Handler) pageEditAllowed(r *http.Request, article *db.Article) (bool, error) {
+	ctx := r.Context()
+	perm := repo.NewPerms(ctx, h.deps.DB)
+	object, err := perm.Article(article, auth.FromContext(ctx))
+	if err != nil {
+		return false, err
+	}
+	if !object.Protected && len(object.ArticleACL) == 0 {
+		return true, nil
+	}
+	subject, err := perm.Subject(auth.FromContext(ctx), time.Now())
+	if err != nil {
+		return false, err
+	}
+	if !object.Protected && !perms.HasArticleACL(subject, object) {
+		return true, nil
+	}
+	granted := perms.Resolve(subject, object)
+	return granted.Has(perms.ViewArticles) && granted.Has(perms.EditArticles), nil
+}
+
 func (h *Handler) pageForm(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer, id int64, problem string) error {
 	ctx := r.Context()
 	article, err := h.deps.DB.ArticleByID(ctx, siteID(ctx), id)
@@ -88,6 +114,11 @@ func (h *Handler) pageForm(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 	}
 	if err != nil {
 		return err
+	}
+	if ok, err := h.pageEditAllowed(r, article); err != nil {
+		return err
+	} else if !ok {
+		return h.forbidden(w, r, loc)
 	}
 	source, err := h.deps.DB.LatestSource(ctx, id)
 	if err != nil {
@@ -172,7 +203,7 @@ func (h *Handler) pageBatch(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 		steps = 1
 	}
 
-	var picked []db.AdminPageRow
+	var picked []*db.Article
 	for _, raw := range r.PostForm["id"] {
 		id, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
@@ -185,9 +216,7 @@ func (h *Handler) pageBatch(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 		if err != nil {
 			return err
 		}
-		picked = append(picked, db.AdminPageRow{
-			ID: article.ID, Category: article.Category, Name: article.Name, Title: article.Title,
-		})
+		picked = append(picked, article)
 	}
 	if len(picked) == 0 {
 		return h.pageList(w, r, loc, loc.T("admin.page-none-picked"))
@@ -221,7 +250,7 @@ func (h *Handler) pageBatch(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 	})
 }
 
-func (h *Handler) applyOne(r *http.Request, loc *i18n.Localizer, one db.AdminPageRow, action string, steps int) string {
+func (h *Handler) applyOne(r *http.Request, loc *i18n.Localizer, one *db.Article, action string, steps int) string {
 	switch action {
 	case pageActionDelete:
 		status, answer, err := h.callArticle(r, http.MethodDelete, one.FullName(), "", nil)
@@ -235,6 +264,11 @@ func (h *Handler) applyOne(r *http.Request, loc *i18n.Localizer, one db.AdminPag
 		return ""
 	case pageActionIndex, pageActionHide:
 		ctx := r.Context()
+		if ok, err := h.pageEditAllowed(r, one); err != nil {
+			return err.Error()
+		} else if !ok {
+			return loc.T("api-forbidden")
+		}
 		if err := h.deps.DB.SetArticleIndexed(ctx, siteID(ctx), one.ID, action == pageActionIndex); err != nil {
 			return err.Error()
 		}

@@ -31,18 +31,38 @@ func TestConsoleToolsByGrant(t *testing.T) {
 }
 
 func TestWorkbenchEditable(t *testing.T) {
-	subject := perms.Subject{Active: true, Roles: []perms.Role{{ID: 7, Permissions: []string{perms.ViewArticles, perms.EditArticles}}}}
-	if !workbenchEditable(subject, nil, false) || workbenchEditable(subject, nil, true) {
-		t.Fatal("expected only unlocked page to be editable")
+	subject := perms.Subject{Active: true, UserID: 42, Roles: []perms.Role{{ID: 7, Permissions: []string{perms.ViewArticles, perms.EditArticles}}}}
+	if workbenchEditable(subject, &perms.Object{Protected: true, Existing: true}) {
+		t.Error("ordinary editor must not get site navigation shortcuts")
+	}
+	siteGrant := []perms.Override{{RoleID: 7, Permissions: []string{perms.ManageSite}}}
+	if workbenchEditable(subject, &perms.Object{Protected: true, Existing: true, Overrides: siteGrant}) {
+		t.Error("a category grant must not make an editor a site administrator")
+	}
+	subject.Roles[0].Permissions = append(subject.Roles[0].Permissions, perms.ManageSite)
+	if !workbenchEditable(subject, &perms.Object{Protected: true, Existing: true}) || workbenchEditable(subject, &perms.Object{Protected: true, Existing: true, Locked: true}) {
+		t.Fatal("expected only unlocked page to be editable by site administrator")
 	}
 	for _, need := range []string{perms.ViewArticles, perms.EditArticles} {
 		rules := []perms.Override{{RoleID: 7, Restrictions: []string{need}}}
-		if workbenchEditable(subject, rules, false) {
+		if workbenchEditable(subject, &perms.Object{Protected: true, Existing: true, Overrides: rules}) {
 			t.Errorf("exposed page without %s", need)
 		}
 	}
+	userID := int64(42)
+	page := &perms.Object{Protected: true, Existing: true, ArticleACL: []perms.ArticleACLRule{
+		{UserID: &userID, Permission: perms.EditArticles, Allowed: false},
+	}}
+	if workbenchEditable(subject, page) {
+		t.Error("exposed edit shortcut on page denied to this user")
+	}
+	subject.Sanctions = []perms.Sanction{perms.SanctionEdit}
+	if workbenchEditable(subject, &perms.Object{Protected: true, Existing: true}) {
+		t.Error("editing restriction must hide navigation shortcuts")
+	}
+	subject.Sanctions = nil
 	subject.Superuser = true
-	if !workbenchEditable(subject, nil, true) {
+	if !workbenchEditable(subject, &perms.Object{Protected: true, Existing: true, Locked: true}) {
 		t.Error("superuser must retain locked page access")
 	}
 }

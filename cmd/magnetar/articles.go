@@ -90,6 +90,10 @@ type limits struct {
 }
 
 func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, trust *proxyheader.Trust, size limits, sidecar, secret string, cfg config.File, board *update.Board, log *slog.Logger) (*pageStack, error) {
+	subsiteBase, err := configuredSubsiteBase(cfg.Server)
+	if err != nil {
+		return nil, err
+	}
 	engine, closeEngine, err := newRenderer(sidecar)
 	if err != nil {
 		return nil, err
@@ -114,11 +118,11 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	items := localitem.Deps{DB: conn, Engine: engine, Bundle: bundle, Icons: icons, Log: log}
 	api := webapi.Deps{DB: conn, Trust: trust, Engine: engine, Bundle: bundle, Icons: icons,
 		Tokens: token.Generator{Secret: secret},
-		Files:  p.Files(), SoftLimit: size.soft, HardLimit: size.hard, Log: log}
+		Files:  p.Files(), SoftLimit: size.soft, HardLimit: size.hard, Log: log, SubsiteBase: subsiteBase}
 
 	profiles := userpage.Deps{
 		DB: conn, Engine: engine, Bundle: bundle, Icons: icons,
-		Assets: static.NewAssets(assets), Files: p.Files(), Log: log,
+		Assets: static.NewAssets(assets), Files: p.Files(), Log: log, SubsiteBase: subsiteBase,
 	}
 
 	stack := &pageStack{
@@ -192,7 +196,7 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	adminPages, err := admin.New(admin.Deps{
 		DB: conn, Bundle: bundle, Assets: static.NewAssets(assets), Files: p.Files(),
 		Tokens: token.Generator{Secret: secret}, Articles: stack.articleAPI,
-		Mail: mail.New(mailConfig(cfg.Mail)), Trust: trust, Updates: board, Log: log,
+		Mail: mail.New(mailConfig(cfg.Mail)), Trust: trust, Updates: board, Log: log, SubsiteBase: subsiteBase,
 	}, next)
 	if err != nil {
 		return nil, err
@@ -247,6 +251,16 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	stack.articles = resolved(stack.articles)
 	stack.systemMissing = resolved(shell.SystemNotFound(bundle, static.NewAssets(assets)))
 	return stack, nil
+}
+
+const envSubsiteBase = "MAGNETAR_SUBSITE_BASE"
+
+func configuredSubsiteBase(server config.Server) (string, error) {
+	base := strings.ToLower(strings.TrimSpace(envOr(envSubsiteBase, server.SubsiteBase)))
+	if base != "" && !site.ValidSubdomainBase(base) {
+		return "", fmt.Errorf("invalid subsite base %q: set server.subsite_base or %s to a hostname without a port", base, envSubsiteBase)
+	}
+	return base, nil
 }
 
 func claimVerifier(conn *db.DB, p *paths.Paths, file config.Wikidot, bundle *i18n.Bundle, log *slog.Logger) (account.Verifier, error) {

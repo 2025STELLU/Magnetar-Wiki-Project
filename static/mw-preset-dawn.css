@@ -2,14 +2,14 @@
 /* MagnetarWiki · 晨光 */
 :root {
   color-scheme: light;
-  --mw-bg: #f4f6fa;
+  --mw-bg: #f6f7f9;
   --mw-surface: #ffffff;
-  --mw-text: #192740;
-  --mw-muted: #52617b;
-  --mw-border: #d5dde9;
-  --mw-accent: #3758c6;
+  --mw-text: #182336;
+  --mw-muted: #536176;
+  --mw-border: #dce1e9;
+  --mw-accent: #284fc0;
   --mw-accent-text: #ffffff;
-  --mw-soft: #e8eeff;
-  --mw-radius: 14px;
+  --mw-soft: #e9efff;
+  --mw-radius: 11px;
   --mw-font: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
 }

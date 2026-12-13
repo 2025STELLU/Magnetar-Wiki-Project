@@ -19,6 +19,7 @@ import { RevisionThanks } from './revision-thanks'
 
 interface Props {
   pageId: string
+  canRevert: boolean
   pathParams?: { [key: string]: string }
   onClose: () => void
 }
@@ -256,7 +257,7 @@ const HistoryDate: React.FC<{ value: string }> = ({ value }) => {
   )
 }
 
-const ArticleHistory: React.FC<Props> = ({ pageId, pathParams, onClose: onCloseDelegate }) => {
+const ArticleHistory: React.FC<Props> = ({ pageId, canRevert, pathParams, onClose: onCloseDelegate }) => {
   const [loading, setLoading] = useState(false)
   const [entries, setEntries] = useState<Array<ArticleLogEntry>>([])
   const [subarea, setSubarea] = useState<React.ReactNode>()
@@ -328,7 +329,7 @@ const ArticleHistory: React.FC<Props> = ({ pageId, pathParams, onClose: onCloseD
         <a href="#" onClick={e => displayVersionSource(e, entry)} title={t('articles.history.view-source')}>
           {t('articles.history.source')}
         </a>
-        {entryCount !== entry.revNumber + 1 && (
+        {canRevert && entryCount !== entry.revNumber + 1 && (
           <a href="#" onClick={e => revertArticleVersion(e, entry)} title={t('articles.history.revert')}>
             {t('articles.history.restore')}
           </a>

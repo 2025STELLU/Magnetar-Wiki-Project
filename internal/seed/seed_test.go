@@ -111,3 +111,14 @@ func TestStarterNavigationLinksToSeededPages(t *testing.T) {
 		}
 	}
 }
+
+func TestStarterNavigationLinksToMagnetarGitHub(t *testing.T) {
+	source, err := pages.ReadFile("pages/nav/top-impl.ftml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "[https://github.com/2025STELLU/Magnetar-Wiki-Project GitHub 页面]"
+	if !strings.Contains(string(source), want) || strings.Contains(strings.ToLower(string(source)), "github.com/wikitteam/projectwikit") {
+		t.Fatalf("starter navigation should link to MagnetarWiki, got %q", source)
+	}
+}

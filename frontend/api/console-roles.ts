@@ -13,6 +13,8 @@ export interface ConsoleRole {
   description: string
   category_id: number | null
   is_builtin: boolean
+  is_staff: boolean
+  may_set_staff: boolean
   is_level_role: boolean
   level: number
   permissions: string[]
@@ -31,6 +33,7 @@ export interface RoleSaveBody {
   slug: string
   name: string
   description: string
+  is_staff?: boolean
   permissions?: string[]
   deny?: string[]
 }
