@@ -2,7 +2,12 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strconv"
+	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 type SiteSettings struct {
@@ -51,7 +56,49 @@ UPDATE web_site SET
 	membership_password_enabled = $4, membership_password = $5, membership_password_role_id = $6
 WHERE id = $1`)
 
+// ConsoleSiteEdit keeps omitted role settings intact, including on older clients.
+type ConsoleSiteEdit struct {
+	Actor             *User
+	Default, Verified bool
+}
+
+// Automatic grants go to every new account. Custom admin roles need not carry the staff flag.
+var privilegedAutoRolePermissions = catalogNames("admin", "members", "tickets")
+
+const autoRoleFilter = `
+FROM web_role r
+WHERE r.site_id = $1 AND NOT r.is_staff AND NOT EXISTS (
+    SELECT 1 FROM web_role_permissions rp
+    JOIN auth_permission p ON p.id = rp.permission_id
+    WHERE rp.role_id = r.id AND p.codename = ANY($2::text[])
+)`
+
+var qSiteAutoRoles = register("SiteAutoRoles", `SELECT r.id, r.slug, r.name, r.index `+autoRoleFilter+` ORDER BY r.index,r.id`)
+var qLockSiteAutoRole = register("LockSiteAutoRole", `SELECT r.slug, r.index `+autoRoleFilter+` AND r.id = $3 FOR SHARE OF r`)
+
+func (d *DB) SiteAutoRoles(ctx context.Context, siteID int64) ([]RoleChoice, error) {
+	return d.roleChoices(ctx, qSiteAutoRoles, siteID, privilegedAutoRolePermissions)
+}
+
+var qUpdateSiteAutoRoles = register("UpdateSiteAutoRoles", `
+UPDATE web_site SET
+    default_role_id = CASE WHEN $2 THEN $3::bigint ELSE default_role_id END,
+    verified_role_id = CASE WHEN $4 THEN $5::bigint ELSE verified_role_id END
+WHERE id = $1`)
+
 func (d *DB) SaveSite(ctx context.Context, s *Site, settings SiteSettings, withRoles bool) error {
+	return d.saveSite(ctx, s, settings, withRoles, nil)
+}
+
+// SaveConsoleSite never writes the membership password or its role.
+func (d *DB) SaveConsoleSite(ctx context.Context, s *Site, settings SiteSettings, edit ConsoleSiteEdit) error {
+	if edit.Actor == nil {
+		return fmt.Errorf("missing site editor")
+	}
+	return d.saveSite(ctx, s, settings, false, &edit)
+}
+
+func (d *DB) saveSite(ctx context.Context, s *Site, settings SiteSettings, withRoles bool, edit *ConsoleSiteEdit) error {
 	tx, err := d.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin saving site %d: %w", s.ID, err)
@@ -71,8 +118,44 @@ func (d *DB) SaveSite(ctx context.Context, s *Site, settings SiteSettings, withR
 			return fmt.Errorf("save the roles of site %d: %w", s.ID, err)
 		}
 	}
+	if edit != nil && (edit.Default || edit.Verified) {
+		var rank int
+		if !edit.Actor.IsSuperuser {
+			if err := tx.QueryRow(ctx, qOperationIndex, edit.Actor.ID, s.ID).Scan(&rank); err != nil {
+				return err
+			}
+		}
+		for _, field := range []struct {
+			changed bool
+			id      *int64
+		}{{edit.Default, s.DefaultRoleID}, {edit.Verified, s.VerifiedRoleID}} {
+			if !field.changed || field.id == nil {
+				continue
+			}
+			var slug string
+			var index int
+			err := tx.QueryRow(ctx, qLockSiteAutoRole, s.ID, privilegedAutoRolePermissions, *field.id).Scan(&slug, &index)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			if err != nil {
+				return err
+			}
+			if !AssignableConsoleRole(slug, index, rank, edit.Actor.IsSuperuser) {
+				return ErrNotFound
+			}
+		}
+		if _, err := tx.Exec(ctx, qUpdateSiteAutoRoles, s.ID, edit.Default, s.DefaultRoleID, edit.Verified, s.VerifiedRoleID); err != nil {
+			return fmt.Errorf("save automatic roles of site %d: %w", s.ID, err)
+		}
+	}
 	if _, err := tx.Exec(ctx, qUpdateSiteSettings, s.ID, settings.RatingMode, settings.CreateTags); err != nil {
 		return fmt.Errorf("save the settings of site %d: %w", s.ID, err)
+	}
+	if edit != nil {
+		if _, err := tx.Exec(ctx, qWriteAdminNote, edit.Actor.ID, edit.Actor.Username, AdminChanged, "site", strconv.FormatInt(s.ID, 10), s.Title, time.Now().UTC(), s.ID); err != nil {
+			return fmt.Errorf("log site change: %w", err)
+		}
 	}
 	return tx.Commit(ctx)
 }

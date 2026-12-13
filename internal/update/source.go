@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	GitHubReleases = "https://github.com/2025STELLU/MagnetarWiki/releases"
+	GitHubReleases = "https://github.com/2025STELLU/Magnetar-Wiki-Project/releases"
 
 	EnvReleases = "MAGNETAR_RELEASES_URL"
 

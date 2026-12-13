@@ -184,7 +184,7 @@ const ConsoleForumPosts: React.FC = () => {
                   onClick={() => pickPost(p.id)}
                   style={{ cursor: 'pointer', background: selectedId === p.id ? '#f0f6ff' : undefined }}
                 >
-                  <td>{p.title || '—'}</td>
+                  <td><Styled.RowButton type="button">{p.title || '—'}</Styled.RowButton></td>
                   <td>{p.author || '—'}</td>
                   <td>{p.category || '—'}</td>
                   <td>{p.locked ? t('console.forumposts.locked') : '—'}</td>

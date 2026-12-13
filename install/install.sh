@@ -1,7 +1,7 @@
 #!/bin/sh
-# Installs a ProjectWikit release on Linux or macOS.
+# Installs a MagnetarWiki release on Linux or macOS.
 #
-#   curl -fsSL https://github.com/WikitTeam/ProjectWikit/releases/latest/download/install.sh | sh
+#   curl -fsSL https://github.com/2025STELLU/Magnetar-Wiki-Project/releases/latest/download/install.sh | sh
 #   curl -fsSL <mirror>/latest/download/install.sh | sh
 #
 # Options:
@@ -15,7 +15,7 @@
 #   --no-path           do not make magnetar runnable by name
 set -eu
 
-releases="${MAGNETAR_RELEASES_URL:-https://github.com/WikitTeam/ProjectWikit/releases}"
+releases="${MAGNETAR_RELEASES_URL:-https://github.com/2025STELLU/Magnetar-Wiki-Project/releases}"
 # A mirror that hands out this script writes its own address here, so the
 # script downloads from that mirror without trying GitHub first.
 served_by=""
@@ -192,4 +192,4 @@ if [ -n "$owner" ]; then
 else
   say "  ./magnetar createsite -slug main -title \"My Wiki\" -headline \"A wiki\" -domain wiki.example.org -media-domain files.example.org"
 fi
-say "Then follow the quick start: https://github.com/WikitTeam/ProjectWikit/blob/main/quickstart.md"
+say "See the README: https://github.com/2025STELLU/Magnetar-Wiki-Project/blob/main/README.md"

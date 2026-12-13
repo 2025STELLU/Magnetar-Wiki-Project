@@ -3,9 +3,42 @@
     "app.css": "/-/static/app.css?v=d3e803eb",
     "app.js": "/-/static/app.js?v=6cd23731",
     "fontawesome/css/all.css": "/-/static/fontawesome/css/all.css?v=50b966c2",
+    "magnetar-forum.css": "/-/static/magnetar-forum.css?v=f3489bae",
+    "magnetar-page-dock.css": "/-/static/magnetar-page-dock.css?v=5fa6bb15",
+    "magnetar-page-tools.css": "/-/static/magnetar-page-tools.css?v=1466b6d1",
+    "magnetar-start.css": "/-/static/magnetar-start.css?v=8df0b1d9",
+    "reader.css": "/-/static/reader.css?v=fb67fe04",
     "wikidot-base.css": "/-/static/wikidot-base.css?v=42062692"
   },
   "cases": [
+    {
+      "name": "reader",
+      "kind": "page",
+      "page": {
+        "site_name": "Wikit",
+        "site_headline": "a wiki",
+        "site_title": "Wikit",
+        "site_icon": "-/sites/icon.png",
+        "og_title": "Wikit",
+        "og_description": "an excerpt",
+        "og_image": "",
+        "og_url": "https://wiki.example/main",
+        "noindex": false,
+        "google_tag_id": "",
+        "theme_url": "",
+        "computed_styles": null,
+        "nav_top": "\u003cdiv class=\"top-bar\"\u003e\u003cul\u003e\u003cli\u003e\u003ca href=\"/main\"\u003eMain\u003c/a\u003e\u003c/li\u003e\u003c/ul\u003e\u003c/div\u003e",
+        "nav_side": "\u003cdiv class=\"side-block\"\u003e\u003cp\u003eside\u003c/p\u003e\u003c/div\u003e",
+        "title": "",
+        "content": "\u003cp\u003ehello \u003cem\u003eworld\u003c/em\u003e\u003c/p\u003e",
+        "breadcrumbs": null,
+        "tags_categories": null,
+        "rev_number": 0,
+        "updated_at": "",
+        "login_status_config": "{\"user\": {\"type\": \"anonymous\"}, \"notificationCount\": 0}",
+        "options_config": "{\"canCreateHere\":true}"
+      }
+    },
     {
       "name": "minimal",
       "kind": "page",

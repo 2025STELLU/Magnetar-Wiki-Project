@@ -77,6 +77,11 @@ type corpusFile struct {
 }
 
 var bundle = fstest.MapFS{
+	"magnetar-page-dock.css":  {Data: []byte(".mw-engine-credit{}")},
+	"magnetar-page-tools.css": {Data: []byte(".mw-page-tools{}")},
+	"magnetar-start.css":      {Data: []byte(".mw-start{}")},
+	"reader.css":              {Data: []byte(".mw-reader{}")},
+	"magnetar-forum.css":      {Data: []byte(".w-forum{}")},
 	"app.js":                  {Data: []byte("console.log(1)\n")},
 	"app.css":                 {Data: []byte("body{color:#000}\n")},
 	"wikidot-base.css":        {Data: []byte("#page-content{margin:0}\n")},
@@ -118,7 +123,7 @@ func withPage(name string, edit func(p *pageSpec)) caseSpec {
 
 func corpus() corpusFile {
 	assets := static.NewAssets(bundle)
-	names := []string{"app.js", "app.css", "wikidot-base.css", "fontawesome/css/all.css"}
+	names := []string{"app.js", "app.css", "reader.css", "magnetar-start.css", "magnetar-page-dock.css", "magnetar-page-tools.css", "magnetar-forum.css", "wikidot-base.css", "fontawesome/css/all.css"}
 	urls := make(map[string]string, len(names))
 	for _, name := range names {
 		urls[name] = assets.URL(name)
@@ -137,6 +142,10 @@ func corpus() corpusFile {
 	return corpusFile{
 		Assets: urls,
 		Cases: []caseSpec{
+			withPage("reader", func(p *pageSpec) {
+				p.ThemeURL = ""
+				p.OptionsConfig = `{"canCreateHere":true}`
+			}),
 			withPage("minimal", func(p *pageSpec) {
 				p.OGDescription = ""
 				p.NavTop = ""
@@ -502,5 +511,33 @@ func TestProfileEditShowsTheProblem(t *testing.T) {
 	}
 	if !strings.Contains(got, "<span>too big</span>") {
 		t.Error("ProfileEdit() does not show the error it was given")
+	}
+}
+
+func TestReaderIsScopedToBuiltInsOrExplicitSiteThemes(t *testing.T) {
+	r := testRenderer(t)
+	for _, tc := range []struct {
+		url    string
+		modern bool
+	}{
+		{"", true},
+		{"/-/static/mw-preset-night.css?v=abc", true},
+		{"/-/theme/journal.css?v=1&shell=mw", true},
+		{"/-/theme/journal.css?v=1", false},
+		{"https://example.org/theme.css?v=1&shell=mw", false},
+	} {
+		var b strings.Builder
+		if err := r.Page(&b, Data{ThemeURL: tc.url, NavSide: "<p>index</p>"}); err != nil {
+			t.Fatal(err)
+		}
+		got := b.String()
+		for _, fragment := range []string{"reader.css?v=", "magnetar-page-dock.css?v=", "magnetar-page-tools.css?v=", `class="mw-engine-credit"`, `class="mw-reader"`, `id="mw-reader-tools"`, `aria-controls="side-bar"`, `id="mw-skip"`} {
+			if strings.Contains(got, fragment) != tc.modern {
+				t.Errorf("theme %q: %q presence, want %v", tc.url, fragment, tc.modern)
+			}
+		}
+		if tc.modern && tc.url != "" && strings.Index(got, "reader.css") > strings.Index(got, strings.Split(tc.url, "?")[0]) {
+			t.Errorf("theme %q should load after the reader layout", tc.url)
+		}
 	}
 }

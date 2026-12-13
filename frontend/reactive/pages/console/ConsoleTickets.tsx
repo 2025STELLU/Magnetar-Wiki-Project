@@ -185,7 +185,7 @@ const ConsoleTickets: React.FC = () => {
                   onClick={() => pickTicket(item.id)}
                   style={{ cursor: 'pointer', background: selectedId === item.id ? '#f0f6ff' : undefined }}
                 >
-                  <td>{item.author || '—'}</td>
+                  <td><Styled.RowButton type="button">{item.author || '—'}</Styled.RowButton></td>
                   <td style={{ maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {item.subject || '—'}
                   </td>

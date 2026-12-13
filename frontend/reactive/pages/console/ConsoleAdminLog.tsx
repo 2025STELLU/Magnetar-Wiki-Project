@@ -30,16 +30,25 @@ const ConsoleAdminLog: React.FC = () => {
   const [loading, setLoading] = useState(false)
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
+  const request = React.useRef(0)
   const loadList = useConstCallback((a: string, act: AdminLogAction, off: number) => {
+    const token = ++request.current
     setLoading(true)
     setNotice(null)
     listAdminLog(a, act, off)
       .then(resp => {
+        if (token !== request.current) return
         setEntries(resp.entries)
         setTotal(resp.total)
       })
-      .catch(() => setNotice({ kind: 'error', text: t('console.adminlog.load_failed') }))
-      .finally(() => setLoading(false))
+      .catch(() => {
+        if (token !== request.current) return
+        setEntries([])
+        setNotice({ kind: 'error', text: t('console.adminlog.load_failed') })
+      })
+      .finally(() => {
+        if (token === request.current) setLoading(false)
+      })
   })
 
   useEffect(() => {
@@ -72,8 +81,9 @@ const ConsoleAdminLog: React.FC = () => {
 
       <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', margin: '12px 0', flexWrap: 'wrap' }}>
         <Styled.Field style={{ margin: 0 }}>
-          <Styled.Label>{t('console.adminlog.actor_filter')}</Styled.Label>
+          <Styled.Label htmlFor="log-actor">{t('console.adminlog.actor_filter')}</Styled.Label>
           <Styled.Input
+            id="log-actor"
             value={actorInput}
             placeholder={t('console.adminlog.actor_placeholder')}
             onChange={e => setActorInput(e.target.value)}
@@ -84,8 +94,9 @@ const ConsoleAdminLog: React.FC = () => {
           />
         </Styled.Field>
         <Styled.Field style={{ margin: 0 }}>
-          <Styled.Label>{t('console.adminlog.action_filter')}</Styled.Label>
+          <Styled.Label htmlFor="log-action">{t('console.adminlog.action_filter')}</Styled.Label>
           <select
+            id="log-action"
             value={action}
             onChange={e => onActionChange(e.target.value as AdminLogAction)}
             style={{ padding: '8px', fontSize: 14, border: '1px solid #ccc', borderRadius: 4 }}
@@ -122,11 +133,16 @@ const ConsoleAdminLog: React.FC = () => {
                   <td style={{ whiteSpace: 'nowrap' }}>{formatTime(e.created_at)}</td>
                   <td>{e.actor || '—'}</td>
                   <td>{actionLabel(e.action)}</td>
-                  <td style={{ maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {e.target || '—'}
-                  </td>
-                  <td style={{ maxWidth: 360, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {e.detail || '—'}
+                  <td style={{ maxWidth: 220 }}>{e.target || '—'}</td>
+                  <td style={{ maxWidth: 360 }}>
+                    {e.detail && e.detail.length > 80 ? (
+                      <details>
+                        <summary style={{ cursor: 'pointer', color: 'var(--accent)' }}>{t('console.shell.event')}</summary>
+                        <div style={{ whiteSpace: 'pre-wrap' }}>{e.detail}</div>
+                      </details>
+                    ) : (
+                      e.detail || '—'
+                    )}
                   </td>
                 </tr>
               ))}

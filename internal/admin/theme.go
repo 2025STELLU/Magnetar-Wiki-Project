@@ -49,6 +49,15 @@ func (h *Handler) themeList(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 
 func (h *Handler) themeForm(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer, rest, message string) error {
 	row := db.ThemeRow{Mode: db.ThemeInline}
+	if preset := r.URL.Query().Get("preset"); rest == "new" && preset != "" {
+		css, err := h.deps.Assets.PresetCopy(preset)
+		if err != nil {
+			notFound(w)
+			return nil
+		}
+		row.CSS = css
+		row.Slug = "my-" + preset
+	}
 	if rest != "new" {
 		id, err := strconv.ParseInt(rest, 10, 64)
 		if err != nil {
@@ -63,6 +72,14 @@ func (h *Handler) themeForm(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 		if err != nil {
 			return err
 		}
+	}
+	if message != "" {
+		// Never discard unsaved CSS when another field needs correction.
+		row.Name = r.PostFormValue("name")
+		row.Slug = r.PostFormValue("slug")
+		row.Mode = r.PostFormValue("mode")
+		row.ExternalURL = r.PostFormValue("external_url")
+		row.CSS = r.PostFormValue("css")
 	}
 	return h.page(w, r, loc, loc.T("admin.themes"), "theme_form.html", map[string]any{
 		"Theme":  row,
@@ -102,6 +119,10 @@ func (h *Handler) saveThemeForm(w http.ResponseWriter, r *http.Request, loc *i18
 	}
 	if r.PostFormValue("delete") != "" && row.ID != 0 {
 		if err := h.deps.DB.DeleteTheme(r.Context(), siteID(r.Context()), row.ID); err != nil {
+			if errors.Is(err, db.ErrNotFound) {
+				notFound(w)
+				return nil
+			}
 			return err
 		}
 		h.noteID(r, db.AdminDeleted, themeSlug, row.ID, row.Name)
@@ -117,6 +138,10 @@ func (h *Handler) saveThemeForm(w http.ResponseWriter, r *http.Request, loc *i18
 		did = db.AdminCreated
 	}
 	id, err := h.deps.DB.SaveTheme(r.Context(), siteID(r.Context()), row)
+	if errors.Is(err, db.ErrNotFound) {
+		notFound(w)
+		return nil
+	}
 	if errors.Is(err, db.ErrThemeSlugTaken) {
 		return h.themeForm(w, r, loc, rest, loc.T("admin.theme-slug-taken"))
 	}

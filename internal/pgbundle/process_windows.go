@@ -25,12 +25,31 @@ func (p *process) pid() int {
 	return p.id
 }
 
+func prepareWindowsStartLog(dir string) (string, error) {
+	name := filepath.Join(dir, startLogFile)
+	err := os.Remove(name)
+	if err == nil || errors.Is(err, os.ErrNotExist) {
+		return name, nil
+	}
+	if !errors.Is(err, windows.ERROR_SHARING_VIOLATION) && !errors.Is(err, windows.ERROR_LOCK_VIOLATION) {
+		return "", err
+	}
+	// Windows may keep the previous log open briefly after a clean stop.
+	// Use a new file rather than deleting a file another process still holds.
+	log, err := os.CreateTemp(dir, "postgresql-start-*.log")
+	if err != nil {
+		return "", err
+	}
+	return log.Name(), log.Close()
+}
+
 // postgres.exe refuses an administrator's token and only pg_ctl knows how to drop it.
 func (s *Server) launch(ctx context.Context) error {
-	startLog := filepath.Join(s.cfg.Logs, startLogFile)
-	if err := os.Remove(startLog); err != nil && !errors.Is(err, os.ErrNotExist) {
+	startLog, err := prepareWindowsStartLog(s.cfg.Logs)
+	if err != nil {
 		return err
 	}
+	s.startLog = startLog
 
 	done := make(chan error, 1)
 	go func() {

@@ -1,10 +1,10 @@
-import { t } from '~util/i18n'
 import * as React from 'react'
 import { useEffect, useRef, useState } from 'react'
-import { searchModule, SearchResultItem } from '../api/search-module'
 import { highlightWords } from '~util/highlight-words'
-import useConstCallback from '../util/const-callback'
+import { t } from '~util/i18n'
 import Loader from '~util/loader'
+import { searchModule, SearchResultItem } from '../api/search-module'
+import useConstCallback from '../util/const-callback'
 import formatDate from '../util/date-format'
 import SearchSuggestInput from './search-suggest'
 
@@ -74,6 +74,19 @@ const SearchModule: React.FC<Props> = ({
   const [searched, setSearched] = useState(false)
 
   const seq = useRef(0)
+  const input = useRef<HTMLInputElement>(null)
+  const hasCriteria = !!(q.trim() || author.trim() || tags.trim() || category.trim() || dateFrom || dateTo)
+  const invalidDates = !!(dateFrom && dateTo && dateFrom > dateTo)
+
+  const reset = () => {
+    setQ('')
+    setTags('')
+    setAuthor('')
+    setCategory('')
+    setDateFrom('')
+    setDateTo('')
+    input.current?.focus()
+  }
 
   const runSearch = useConstCallback(async (offset: number, append: boolean) => {
     const my = ++seq.current
@@ -107,54 +120,100 @@ const SearchModule: React.FC<Props> = ({
   })
 
   useEffect(() => {
-    const hasCriteria = !!(q.trim() || author.trim() || tags.trim() || category.trim() || dateFrom || dateTo)
-    if (!hasCriteria) {
+    // Invalidate any old page of results before the debounce, including a
+    // pending 'load more'. Empty criteria should never leave a spinner behind.
+    seq.current++
+    setResults([])
+    setHasMore(false)
+    setTotal(0)
+    setSearched(false)
+    setLoadingMore(false)
+    setError(null)
+    setLoading(hasCriteria && !invalidDates)
+    if (!hasCriteria || invalidDates) return
+    const timer = setTimeout(() => runSearch(0, false), 300)
+    return () => {
+      clearTimeout(timer)
       seq.current++
-      setResults([])
-      setHasMore(false)
-      setTotal(0)
-      setSearched(false)
-      setError(null)
-      return
     }
-    const t = setTimeout(() => runSearch(0, false), 300)
-    return () => clearTimeout(t)
   }, [q, author, tags, category, dateFrom, dateTo])
 
   const onLoadMore = useConstCallback(() => runSearch(results.length, true))
 
   return (
-    <div className="w-search">
+    <div className="w-search" role="search" aria-label={t('search.label')}>
       <div className="w-search-box">
         <input
           className="w-search-input"
-          type="text"
+          ref={input}
+          type="search"
+          aria-label={t('search.label')}
           value={q}
           placeholder={placeholder || t('search.placeholder')}
           onChange={e => setQ(e.target.value)}
         />
+        <button className="w-search-reset" type="button" disabled={!hasCriteria && !q && !tags && !author && !category} onClick={reset}>
+          {t('search.reset')}
+        </button>
       </div>
 
-      <div className="w-search-filters">
+      <div className="w-search-filters" role="group" aria-label={t('search.filters')}>
         <SearchSuggestInput field="author" value={author} placeholder={t('search.author-placeholder')} onChange={setAuthor} />
         <SearchSuggestInput field="tags" value={tags} placeholder={t('search.tags-placeholder')} onChange={setTags} />
         <SearchSuggestInput field="category" value={category} placeholder={t('search.category-placeholder')} onChange={setCategory} />
         <div className="w-search-dates">
-          <input className="w-search-filter w-search-date" type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} />
+          <input
+            className="w-search-filter w-search-date"
+            type="date"
+            aria-label={t('search.date-from')}
+            aria-invalid={invalidDates}
+            value={dateFrom}
+            onChange={e => setDateFrom(e.target.value)}
+          />
           <span className="w-search-date-sep">–</span>
-          <input className="w-search-filter w-search-date" type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} />
+          <input
+            className="w-search-filter w-search-date"
+            type="date"
+            aria-label={t('search.date-to')}
+            aria-invalid={invalidDates}
+            value={dateTo}
+            onChange={e => setDateTo(e.target.value)}
+          />
         </div>
       </div>
 
-      {error && <div className="w-search-error">{error}</div>}
+      {invalidDates && (
+        <div className="w-search-error" role="alert">
+          {t('search.date-error')}
+        </div>
+      )}
+      {error && (
+        <div className="w-search-error" role="alert">
+          {error}
+          {!results.length && (
+            <button className="w-search-retry" type="button" onClick={() => runSearch(0, false)}>
+              {t('search.retry')}
+            </button>
+          )}
+        </div>
+      )}
+      {!hasCriteria && <div className="w-search-empty">{t('search.idle')}</div>}
+      <div className="w-search-status" role="status">
+        {loading || loadingMore
+          ? t('search.loading')
+          : searched && !results.length && !error
+            ? t('search.empty')
+            : !!results.length
+              ? t('search.total', { total })
+              : null}
+      </div>
 
       {loading ? (
         <Loader className="w-search-loader" />
       ) : searched && !results.length && !error ? (
-        <div className="w-search-empty">{t('search.empty')}</div>
+        <div className="w-search-empty">{t('search.no-results-help')}</div>
       ) : (
         <>
-          {!!results.length && <div className="w-search-total">{t('search.total', { total })}</div>}
           <div className="w-search-results">
             {results.map((r, i) => (
               <div className="w-search-result" key={`${r.url}-${i}`}>
@@ -187,7 +246,7 @@ const SearchModule: React.FC<Props> = ({
           </div>
           {loadingMore && <Loader className="w-search-loader" />}
           {hasMore && !loadingMore && (
-            <button className="w-search-more" onClick={onLoadMore}>
+            <button type="button" className="w-search-more" onClick={onLoadMore}>
               {t('search.load-more')}
             </button>
           )}

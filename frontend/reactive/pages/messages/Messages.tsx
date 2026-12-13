@@ -57,13 +57,14 @@ const Messages: React.FC = () => {
               type="text"
               value={searchInput}
               onChange={e => setSearchInput(e.target.value)}
+              aria-label={t('messages.search-placeholder')}
               placeholder={t('messages.search-placeholder')}
             />
             <Styled.SearchButton type="submit" disabled={searching || !searchInput.trim()}>
               {searching ? t('messages.searching') : t('messages.search')}
             </Styled.SearchButton>
           </Styled.SidebarSearch>
-          {searchError && <Styled.SearchError>{searchError}</Styled.SearchError>}
+          {searchError && <Styled.SearchError role="alert">{searchError}</Styled.SearchError>}
           <Styled.ConvListScroll>
             <ConversationList selectedPartnerId={partnerId} refreshToken={refreshToken} />
           </Styled.ConvListScroll>

@@ -37,10 +37,6 @@ func levelTestSite(t *testing.T, d *DB) int64 {
 	}
 	t.Cleanup(func() {
 		ctx := context.Background()
-		if _, err := d.pool.Exec(ctx,
-			`DELETE FROM magnetar_xp_ledger WHERE user_id IN (SELECT id FROM web_user WHERE username LIKE 'xpuser-%')`); err != nil {
-			t.Errorf("clean up ledger err = %v", err)
-		}
 		for _, sql := range []string{
 			`DELETE FROM web_user_roles WHERE role_id IN (SELECT id FROM web_role WHERE site_id = $1)`,
 			`DELETE FROM web_role_permissions WHERE role_id IN (SELECT id FROM web_role WHERE site_id = $1)`,
@@ -100,9 +96,7 @@ func TestAwardXPFlow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateUser() err = %v, want nil", err)
 	}
-	t.Cleanup(func() {
-		d.pool.Exec(context.Background(), `DELETE FROM web_user WHERE id = $1`, userID)
-	})
+	dropUser(t, d, userID)
 
 	// 1. First award: 50 XP, still level 1.
 	leveledUp, level, err := d.AwardXP(ctx, siteID, userID, 50, XPSourceArticleCreate, "article:1")

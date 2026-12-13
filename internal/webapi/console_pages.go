@@ -1,7 +1,6 @@
 package webapi
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -11,12 +10,10 @@ import (
 	"time"
 
 	"github.com/2025STELLU/MagnetarWiki/internal/auth"
-	"github.com/2025STELLU/MagnetarWiki/internal/csrf"
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
 	"github.com/2025STELLU/MagnetarWiki/internal/repo"
-	"github.com/2025STELLU/MagnetarWiki/internal/site"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikidot"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikijson"
 )
@@ -58,44 +55,22 @@ func (h *ConsolePages) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// pagesAllowed mirrors Console.allowed: login + the named permission.
-// List and detail follow the old admin pages screen (EditArticles);
-// delete follows the article delete API (DeleteArticles).
-func (h *ConsolePages) pagesAllowed(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer, need string) bool {
-	return h.pagesAllowedFor(w, r, loc, need, nil)
-}
-
-// pagesAllowedFor is pagesAllowed with an optional category object: when a
-// specific page is targeted, its category overrides are honored instead of
-// being ignored by a site-wide check.
-func (h *ConsolePages) pagesAllowedFor(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer, need string, object *perms.Object) bool {
+func (h *ConsolePages) pageAllowed(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer, name, need string) bool {
 	ctx := r.Context()
-	user := auth.FromContext(ctx)
-	if user == nil {
+	if auth.FromContext(ctx) == nil {
 		writeJSON(w, http.StatusUnauthorized, field("error", loc.T("api-login-required")))
 		return false
 	}
-	subject, err := repo.NewPerms(ctx, h.deps.DB).Subject(user, time.Now())
+	category, _ := wikidot.Split(name)
+	object, err := repo.NewPerms(ctx, h.deps.DB).Category(category)
+	// A category without overrides returns an empty object, not an error.
 	if err != nil {
-		h.deps.log().Error("resolve permissions", "user", user.ID, "err", err)
+		h.deps.log().Error("resolve console page category", "category", category, "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
 		return false
 	}
-	if !perms.Resolve(subject, object).Has(need) {
-		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
-		return false
-	}
-	return true
-}
-
-// pageObject resolves the permission object for a page name's category.
-func (h *ConsolePages) pageObject(ctx context.Context, name string) *perms.Object {
-	category, _ := wikidot.Split(name)
-	object, err := repo.NewPerms(ctx, h.deps.DB).Category(category)
-	if err != nil {
-		return nil
-	}
-	return object
+	_, ok := h.deps.consoleGrants(w, r, loc, object, need)
+	return ok
 }
 
 func pageListJSON(rows []db.AdminPageRow, total int) wikijson.Object {
@@ -116,7 +91,7 @@ func pageListJSON(rows []db.AdminPageRow, total int) wikijson.Object {
 }
 
 func (h *ConsolePages) list(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.pagesAllowed(w, r, loc, perms.EditArticles) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.EditArticles) {
 		return
 	}
 	q := r.URL.Query()
@@ -160,11 +135,10 @@ func (h *ConsolePages) detail(w http.ResponseWriter, r *http.Request, loc *i18n.
 		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
 		return
 	}
-	ctx := r.Context()
-	if !h.pagesAllowedFor(w, r, loc, perms.EditArticles, h.pageObject(ctx, name)) {
+	if !h.pageAllowed(w, r, loc, name, perms.EditArticles) {
 		return
 	}
-	ctx = r.Context()
+	ctx := r.Context()
 	article, err := h.deps.DB.ArticleByName(ctx, siteID(ctx), name)
 	if errors.Is(err, db.ErrNotFound) {
 		writeJSON(w, http.StatusNotFound, field("error", loc.T("api-page-not-found")))
@@ -211,13 +185,7 @@ type deletePageBody struct {
 
 func (h *ConsolePages) delete(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
 	ctx := r.Context()
-	current := site.FromContext(ctx)
-	if current == nil {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-page-not-found")))
-		return
-	}
-	if err := csrf.Verify(r, []string{current.Domain, current.MediaDomain}); err != nil {
-		refuseCSRF(w, r, loc)
+	if consoleWriteSite(w, r, loc) == nil {
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, maxParsed))
@@ -231,7 +199,7 @@ func (h *ConsolePages) delete(w http.ResponseWriter, r *http.Request, loc *i18n.
 		return
 	}
 	name := strings.TrimSpace(body.Name)
-	if !h.pagesAllowedFor(w, r, loc, perms.DeleteArticles, h.pageObject(ctx, name)) {
+	if !h.pageAllowed(w, r, loc, name, perms.DeleteArticles) {
 		return
 	}
 	article, err := h.deps.DB.ArticleByName(ctx, siteID(ctx), name)
@@ -244,11 +212,16 @@ func (h *ConsolePages) delete(w http.ResponseWriter, r *http.Request, loc *i18n.
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
 		return
 	}
-	if err := h.deps.DB.DeleteArticle(ctx, siteID(ctx), article.ID, article.FullName()); err != nil {
+	if err := h.deps.deleteArticle(ctx, article); err != nil {
+		if errors.Is(err, db.ErrNotFound) {
+			writeJSON(w, http.StatusNotFound, field("error", loc.T("api-page-not-found")))
+			return
+		}
 		h.deps.log().Error("delete page", "id", article.ID, "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
 		return
 	}
+	logAdminAction(ctx, h.deps, db.AdminDeleted, "pages", article.ID, article.FullName())
 	resp, err := wikijson.Marshal(wikijson.Object{{Key: "ok", Value: true}})
 	if err != nil {
 		h.deps.log().Error("marshal delete result", "err", err)

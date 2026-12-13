@@ -211,8 +211,8 @@ const ConsoleTags: React.FC = () => {
       ) : (
         <>
           <Styled.H1 style={{ fontSize: 18, marginTop: 8 }}>{t('console.tags.tags_title')}</Styled.H1>
-          <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start' }}>
-            <div style={{ minWidth: 260, flexShrink: 0 }}>
+          <Styled.Split>
+            <div style={{ minWidth: 0 }}>
               <Styled.Button onClick={startNewTag} style={{ marginBottom: 12 }}>
                 {t('console.tags.new_tag')}
               </Styled.Button>
@@ -237,8 +237,8 @@ const ConsoleTags: React.FC = () => {
                           }}
                         >
                           <td>
-                            <strong>{x.name}</strong>
-                            <span style={{ marginLeft: 8, color: '#888', fontSize: 12 }}>
+                            <Styled.RowButton type="button"><strong>{x.name}</strong></Styled.RowButton>
+                            <span style={{ marginLeft: 8, color: 'var(--muted)', fontSize: 12 }}>
                               {t('console.tags.articles_count', { n: String(x.articles) })}
                             </span>
                           </td>
@@ -302,11 +302,11 @@ const ConsoleTags: React.FC = () => {
                 </>
               )}
             </div>
-          </div>
+          </Styled.Split>
 
           <Styled.H1 style={{ fontSize: 18, marginTop: 32 }}>{t('console.tags.categories_title')}</Styled.H1>
-          <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start' }}>
-            <div style={{ minWidth: 260, flexShrink: 0 }}>
+          <Styled.Split>
+            <div style={{ minWidth: 0 }}>
               <Styled.Button onClick={startNewCat} style={{ marginBottom: 12 }}>
                 {t('console.tags.new_category')}
               </Styled.Button>
@@ -322,8 +322,8 @@ const ConsoleTags: React.FC = () => {
                       }}
                     >
                       <td>
-                        <strong>{c.name}</strong>
-                        <span style={{ marginLeft: 8, color: '#888', fontSize: 12 }}>{c.slug}</span>
+                        <Styled.RowButton type="button"><strong>{c.name}</strong></Styled.RowButton>
+                        <span style={{ marginLeft: 8, color: 'var(--muted)', fontSize: 12 }}>{c.slug}</span>
                       </td>
                     </tr>
                   ))}
@@ -378,7 +378,7 @@ const ConsoleTags: React.FC = () => {
                 </>
               )}
             </div>
-          </div>
+          </Styled.Split>
         </>
       )}
     </>

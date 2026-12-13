@@ -1,0 +1,33 @@
+# Browser acceptance
+
+Run these checks as an unprivileged user on Linux. Use a Magnetar executable built
+with embedded web assets and the linked renderer. Put PostgreSQL 17 or 18
+(`initdb`, `pg_ctl`, `createdb`, `psql`) on PATH. Install Playwright for Python in a
+test environment and install its Chromium browser, or set `CHROMIUM` to an
+existing compatible executable. This suite was exercised with Python 3.12
+and Playwright 1.62.
+
+```sh
+python tools/acceptance/ui.py ./dist/magnetar --screenshots /tmp/magnetar-fresh
+python tools/acceptance/ui.py ./dist/magnetar --previous ./old/magnetar
+```
+
+Use absolute paths if the executables are outside the checkout. With
+`--previous`, the first start, site creation, administrator, reader, and
+initial page revision use the previous build. The candidate then opens that
+same test site, verifies the source, makes an edit and restarts. Test the
+fresh and upgrade paths separately: an existing wiki must retain its own
+homepage rather than being overwritten by the new starter page.
+
+The test uses disposable local data, generated credentials and an isolated
+loopback PostgreSQL cluster, not an existing installation. It blocks external
+browser requests. It covers login, preview, persistence, search, keyboard
+navigation, small and large layouts, reduced motion, preset activation,
+copying CSS into the editor, creating a forum section, category and thread,
+keyboard focus return on rating panel close, rapid mobile drawer reversals, console hover and motion, existing blank and
+custom license footers, and refusal of admin data to an ordinary reader.
+Optional screenshots contain only generated fixtures. `--core-only` checks
+the older common workflow and is not a substitute for either release run.
+
+This does not test native Windows process handling, embedded PostgreSQL
+installation, touch hardware or every user-authored theme.

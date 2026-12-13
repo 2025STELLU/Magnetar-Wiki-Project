@@ -6,11 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/2025STELLU/MagnetarWiki/internal/auth"
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
-	"github.com/2025STELLU/MagnetarWiki/internal/repo"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikijson"
 )
 
@@ -47,27 +45,6 @@ func (h *ConsoleAdminLog) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// adminLogAllowed mirrors Console.allowed: login + the named permission.
-func (h *ConsoleAdminLog) adminLogAllowed(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) bool {
-	ctx := r.Context()
-	user := auth.FromContext(ctx)
-	if user == nil {
-		writeJSON(w, http.StatusUnauthorized, field("error", loc.T("api-login-required")))
-		return false
-	}
-	subject, err := repo.NewPerms(ctx, h.deps.DB).Subject(user, time.Now())
-	if err != nil {
-		h.deps.log().Error("resolve permissions", "user", user.ID, "err", err)
-		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
-		return false
-	}
-	if !perms.Resolve(subject, nil).Has(perms.ViewActionsLog) {
-		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
-		return false
-	}
-	return true
-}
-
 func adminLogEntryJSON(row db.AdminNoteRow) wikijson.Object {
 	actor := row.User
 	if actor == "" {
@@ -84,7 +61,7 @@ func adminLogEntryJSON(row db.AdminNoteRow) wikijson.Object {
 }
 
 func (h *ConsoleAdminLog) list(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.adminLogAllowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ViewActionsLog) {
 		return
 	}
 	q := r.URL.Query()

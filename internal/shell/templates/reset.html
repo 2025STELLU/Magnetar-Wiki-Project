@@ -1,13 +1,11 @@
 {{define "reset.html"}}
-<div class="wikit-scope">
-  <div class="auth-shell">
+<div class="wikit-scope mw-account">
+  <main class="auth-shell">
     {{if eq .Stage "ask"}}
     <form method="POST" class="auth-column">
       <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
 
-      <div class="auth-mark">
-        {{if .AuthIcon}}<img src="{{esc .AuthIcon}}" alt="{{esc .SiteTitle}}">{{else}}<img src="{{.Asset "images/wikitHana.png"}}" alt="ProjectWikit">{{end}}
-      </div>
+      {{template "account_brand" .}}
 
       <div class="auth-heading">
         <h1 class="h1">{{.T "reset.title"}}</h1>
@@ -34,17 +32,15 @@
     <form method="POST" class="auth-column">
       <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
 
-      <div class="auth-mark">
-        {{if .AuthIcon}}<img src="{{esc .AuthIcon}}" alt="{{esc .SiteTitle}}">{{else}}<img src="{{.Asset "images/wikitHana.png"}}" alt="ProjectWikit">{{end}}
-      </div>
+      {{template "account_brand" .}}
 
       <div class="auth-heading">
         <h1 class="h1">{{.T "reset.set-title"}}</h1>
       </div>
 
       {{if .Error}}
-      <div class="error-inline">
-        <span class="marker">ERR</span>
+      <div class="error-inline" role="alert">
+        <span class="marker" aria-hidden="true">!</span>
         <span>{{esc .Error}}</span>
       </div>
       {{end}}
@@ -67,9 +63,7 @@
 
     {{else}}
     <div class="auth-column">
-      <div class="auth-mark">
-        {{if .AuthIcon}}<img src="{{esc .AuthIcon}}" alt="{{esc .SiteTitle}}">{{else}}<img src="{{.Asset "images/wikitHana.png"}}" alt="ProjectWikit">{{end}}
-      </div>
+      {{template "account_brand" .}}
 
       {{if eq .Stage "sent"}}
       <div class="auth-heading">
@@ -106,10 +100,10 @@
         <h1 class="h1">{{.T "reset.done-title"}}</h1>
       </div>
       <p class="meta">{{.T "reset.done"}}</p>
-      <button class="btn-primary" type="button" onclick="location.href='/-/login'">{{.T "reset.login"}}</button>
+      <a class="btn-primary" href="/-/login">{{.T "reset.login"}}</a>
       {{end}}
     </div>
     {{end}}
-  </div>
+  </main>
 </div>
 {{end}}

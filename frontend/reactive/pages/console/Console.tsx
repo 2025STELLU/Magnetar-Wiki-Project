@@ -1,96 +1,228 @@
 import * as React from 'react'
-import { Route, Routes, useLocation } from 'react-router-dom'
+import { Helmet } from 'react-helmet-async'
+import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { useConfigContext } from '~reactive/config'
 import { t } from '~util/i18n'
+import * as Styled from './Console.styles'
+import ConsoleAdminLog from './ConsoleAdminLog'
 import ConsoleDashboard from './ConsoleDashboard'
-import ConsoleLevels from './ConsoleLevels'
-import ConsoleUsers from './ConsoleUsers'
-import ConsoleRoles from './ConsoleRoles'
-import ConsoleSite from './ConsoleSite'
-import ConsoleReports from './ConsoleReports'
-import ConsolePages from './ConsolePages'
-import ConsoleTags from './ConsoleTags'
-import ConsolePageCats from './ConsolePageCats'
 import ConsoleForum from './ConsoleForum'
 import ConsoleForumPosts from './ConsoleForumPosts'
-import ConsoleTickets from './ConsoleTickets'
 import ConsoleInvites from './ConsoleInvites'
-import ConsoleAdminLog from './ConsoleAdminLog'
+import ConsoleLevels from './ConsoleLevels'
+import ConsolePageCats from './ConsolePageCats'
+import ConsolePages from './ConsolePages'
+import ConsoleReports from './ConsoleReports'
+import ConsoleRoles from './ConsoleRoles'
+import ConsoleSite from './ConsoleSite'
+import ConsoleTags from './ConsoleTags'
 import ConsoleThemes from './ConsoleThemes'
-import * as Styled from './Console.styles'
+import ConsoleTickets from './ConsoleTickets'
+import ConsoleUsers from './ConsoleUsers'
+
+const groups = [
+  { title: '', entries: [['overview', '', 'th-large', ConsoleDashboard]] },
+  {
+    title: 'content',
+    entries: [
+      ['pages', 'pages', 'file-alt', ConsolePages],
+      ['pagecats', 'page-categories', 'folder-open', ConsolePageCats],
+      ['tags', 'tags', 'tags', ConsoleTags],
+      ['forum', 'forum', 'comments', ConsoleForum],
+      ['forumposts', 'forum-posts', 'comment-dots', ConsoleForumPosts],
+    ],
+  },
+  {
+    title: 'people',
+    entries: [
+      ['users', 'users', 'users', ConsoleUsers],
+      ['roles', 'roles', 'user-shield', ConsoleRoles],
+      ['levels', 'levels', 'layer-group', ConsoleLevels],
+      ['invites', 'invites', 'link', ConsoleInvites],
+    ],
+  },
+  {
+    title: 'work',
+    entries: [
+      ['reports', 'reports', 'flag', ConsoleReports],
+      ['tickets', 'tickets', 'inbox', ConsoleTickets],
+      ['adminlog', 'admin-log', 'history', ConsoleAdminLog],
+    ],
+  },
+  {
+    title: 'system',
+    entries: [
+      ['site', 'site', 'sliders-h', ConsoleSite],
+      ['themes', 'themes', 'palette', ConsoleThemes],
+    ],
+  },
+] as const
+
+type Entry = (typeof groups)[number]['entries'][number]
+const entries: Entry[] = groups.flatMap(({ entries }) => entries as readonly Entry[])
+const destination = (path: string) => (path ? '/console/' + path : '/console')
+const label = (key: string) => t('console.nav.' + key)
 
 const Console: React.FC = () => {
-  const location = useLocation()
-  // /-/console/levels、/-/console/users 等：取 console 之后的第一段路径决定高亮
-  const section = location.pathname.replace(/\/$/, '').split('/').pop() || ''
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const { site } = useConfigContext()
+  const [query, setQuery] = React.useState('')
+  const [expanded, setExpanded] = React.useState(false)
+  const main = React.useRef<HTMLElement>(null)
+  const menu = React.useRef<HTMLButtonElement>(null)
+  const search = React.useRef<HTMLInputElement>(null)
+  const previous = React.useRef(pathname)
+  const current = entries.find(([, path]) => destination(path) === pathname.replace(/\/$/, ''))
+  const term = query.trim().toLowerCase()
+  const matches = entries.filter(([key, path]) => (label(key) + ' ' + path + ' ' + key).toLowerCase().includes(term))
+
+  React.useEffect(() => {
+    if (previous.current === pathname) return
+    previous.current = pathname
+    setExpanded(false)
+    setQuery('')
+    main.current?.focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+  }, [pathname])
 
   return (
     <Styled.Shell>
-      <Styled.Sidebar>
-        <Styled.SidebarTitle>{t('console.title')}</Styled.SidebarTitle>
-        <Styled.NavItem href="/-/console" $active={section === 'console'}>
-          {t('console.nav.overview')}
-        </Styled.NavItem>
-        <Styled.NavItem href="/-/console/levels" $active={section === 'levels'}>
-          {t('console.nav.levels')}
-        </Styled.NavItem>
-        <Styled.NavItem href="/-/console/users" $active={section === 'users'}>
-          {t('console.nav.users')}
-        </Styled.NavItem>
-        <Styled.NavItem href="/-/console/roles" $active={section === 'roles'}>
-          {t('console.nav.roles')}
-        </Styled.NavItem>
-        <Styled.NavItem href="/-/console/site" $active={section === 'site'}>
-          {t('console.nav.site')}
-        </Styled.NavItem>
-        <Styled.NavItem href="/-/console/reports" $active={section === 'reports'}>
-          {t('console.nav.reports')}
-        </Styled.NavItem>
-        <Styled.NavItem href="/-/console/pages" $active={section === 'pages'}>
-          {t('console.nav.pages')}
-        </Styled.NavItem>
-        <Styled.NavItem href="/-/console/tags" $active={section === 'tags'}>
-          {t('console.nav.tags')}
-        </Styled.NavItem>
-        <Styled.NavItem href="/-/console/page-categories" $active={section === 'page-categories'}>
-          {t('console.nav.pagecats')}
-        </Styled.NavItem>
-        <Styled.NavItem href="/-/console/forum" $active={section === 'forum'}>
-          {t('console.nav.forum')}
-        </Styled.NavItem>
-        <Styled.NavItem href="/-/console/forum-posts" $active={section === 'forum-posts'}>
-          {t('console.nav.forumposts')}
-        </Styled.NavItem>
-        <Styled.NavItem href="/-/console/tickets" $active={section === 'tickets'}>
-          {t('console.nav.tickets')}
-        </Styled.NavItem>
-        <Styled.NavItem href="/-/console/invites" $active={section === 'invites'}>
-          {t('console.nav.invites')}
-        </Styled.NavItem>
-        <Styled.NavItem href="/-/console/admin-log" $active={section === 'admin-log'}>
-          {t('console.nav.adminlog')}
-        </Styled.NavItem>
-        <Styled.NavItem href="/-/console/themes" $active={section === 'themes'}>
-          {t('console.nav.themes')}
-        </Styled.NavItem>
+      <Helmet>
+        <title>
+          {current ? label(current[0]) + ' · ' : ''}
+          {t('console.title')}
+        </title>
+      </Helmet>
+      <Styled.Skip href="#console-main">{t('console.shell.skip')}</Styled.Skip>
+      <Styled.Sidebar
+        aria-label={t('console.title')}
+        onKeyDown={event => {
+          if (event.key !== 'Escape' || event.nativeEvent.isComposing) return
+          if (query) {
+            setQuery('')
+            search.current?.focus()
+          } else if (expanded) {
+            setExpanded(false)
+            menu.current?.focus()
+          }
+        }}
+      >
+        <Styled.Brand>
+          <a href="/" title={t('console.shell.home')}>
+            <img src="/-/static/images/magnetar-mark.svg" width="28" height="28" alt="" />
+            <span>
+              {site?.title || 'MagnetarWiki'}
+              <small>{t('console.title')}</small>
+            </span>
+          </a>
+          <button ref={menu} id="console-menu" aria-controls="console-sections" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            <i aria-hidden="true" className={expanded ? 'fas fa-times' : 'fas fa-bars'} />
+            {t('console.shell.menu')}
+          </button>
+        </Styled.Brand>
+        <Styled.Sections
+          id="console-sections"
+          $expanded={expanded}
+          onKeyDown={event => {
+            if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+            const { key, target } = event
+            if (key !== 'ArrowDown' && key !== 'ArrowUp' && key !== 'Home' && key !== 'End') return
+            const fromSearch = target === search.current
+            if (fromSearch && (key === 'Home' || key === 'End')) return
+            const links = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>('[data-console-route]'))
+            const index = links.findIndex(link => link === target)
+            if (!links.length || (!fromSearch && index < 0)) return
+            event.preventDefault()
+            if (key === 'Home') links[0].focus()
+            else if (key === 'End' || (fromSearch && key === 'ArrowUp')) links[links.length - 1].focus()
+            else if (key === 'ArrowUp' && index === 0) search.current?.focus()
+            else links[(index + (key === 'ArrowDown' ? 1 : -1)) % links.length].focus()
+          }}
+        >
+          <div>
+            <Styled.Find>
+              <i aria-hidden="true" className="fas fa-search" />
+              <input
+                ref={search}
+                id="console-find"
+                aria-label={t('console.shell.search')}
+                placeholder={t('console.shell.search')}
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing && term && matches.length) {
+                    navigate(destination(matches[0][1]))
+                    setQuery('')
+                    setExpanded(false)
+                    main.current?.focus()
+                  }
+                }}
+              />
+              {query && (
+                <button
+                  aria-label={t('console.shell.clear')}
+                  onClick={() => {
+                    setQuery('')
+                    search.current?.focus()
+                  }}
+                >
+                  <i aria-hidden="true" className="fas fa-times" />
+                </button>
+              )}
+            </Styled.Find>
+            {groups.map(({ title, entries }) => {
+              const rows = (entries as readonly Entry[]).filter(entry => matches.includes(entry))
+              if (!rows.length) return null
+              return (
+                <div key={title}>
+                  {title && <Styled.Group>{t('console.shell.' + title)}</Styled.Group>}
+                  {rows.map(([key, path, icon]) => (
+                    <Styled.NavItem
+                      key={key}
+                      data-console-route=""
+                      to={destination(path)}
+                      aria-current={current?.[0] === key ? 'page' : undefined}
+                      onClick={() => {
+                        if (current?.[0] === key) {
+                          setExpanded(false)
+                          setQuery('')
+                          main.current?.focus()
+                        }
+                      }}
+                    >
+                      <i aria-hidden="true" className={'fas fa-' + icon} />
+                      {label(key)}
+                    </Styled.NavItem>
+                  ))}
+                </div>
+              )
+            })}
+            {!matches.length && <Styled.Group role="status">{t('console.shell.empty')}</Styled.Group>}
+            <Styled.Back href="/">
+              <i aria-hidden="true" className="fas fa-arrow-left" />
+              {t('console.shell.home')}
+            </Styled.Back>
+          </div>
+        </Styled.Sections>
       </Styled.Sidebar>
-      <Styled.Main>
-        <Routes>
-          <Route index element={<ConsoleDashboard />} />
-          <Route path="levels" element={<ConsoleLevels />} />
-          <Route path="users" element={<ConsoleUsers />} />
-          <Route path="roles" element={<ConsoleRoles />} />
-          <Route path="site" element={<ConsoleSite />} />
-          <Route path="reports" element={<ConsoleReports />} />
-          <Route path="pages" element={<ConsolePages />} />
-          <Route path="tags" element={<ConsoleTags />} />
-          <Route path="page-categories" element={<ConsolePageCats />} />
-          <Route path="forum" element={<ConsoleForum />} />
-          <Route path="forum-posts" element={<ConsoleForumPosts />} />
-          <Route path="tickets" element={<ConsoleTickets />} />
-          <Route path="invites" element={<ConsoleInvites />} />
-          <Route path="admin-log" element={<ConsoleAdminLog />} />
-          <Route path="themes" element={<ConsoleThemes />} />
-        </Routes>
+      <Styled.Main id="console-main" tabIndex={-1} ref={main}>
+        <Styled.Panel key={pathname}>
+          <Routes>
+            {entries.map(([key, path, , Page]) =>
+              path ? <Route key={key} path={path} element={<Page />} /> : <Route key={key} index element={<Page />} />,
+            )}
+            <Route
+              path="*"
+              element={
+                <>
+                  <Styled.H1>{t('console.shell.missing')}</Styled.H1>
+                  <Styled.Shortcut to="/console">{label('overview')}</Styled.Shortcut>
+                </>
+              }
+            />
+          </Routes>
+        </Styled.Panel>
       </Styled.Main>
     </Styled.Shell>
   )

@@ -69,6 +69,22 @@ type SubViewType =
   | 'authorship'
   | null
 
+const PANEL_TRIGGERS: Record<Exclude<SubViewType, 'edit' | null>, string> = {
+  rating: 'pagerate-button',
+  favourite: 'favourite-button',
+  tags: 'tags-button',
+  history: 'history-button',
+  source: 'view-source-button',
+  parent: 'parent-page-button',
+  child: 'child-page-button',
+  lock: 'page-block-button',
+  rename: 'rename-move-button',
+  files: 'files-button',
+  delete: 'delete-button',
+  backlinks: 'backlinks-button',
+  authorship: 'view-authorship-button',
+}
+
 const BUTTON_HINTS: [string, string][] = [
   ['edit-button', 'page-options.hint.edit'],
   ['pagerate-button', 'page-options.hint.rate'],
@@ -118,6 +134,7 @@ const PageOptions: React.FC<Props> = ({
   pageInfo,
 }: Props) => {
   const [subView, setSubView] = useState<SubViewType>(null)
+  const panelRef = React.useRef<HTMLDivElement>(null)
   const [extOptions, setExtOptions] = useState(false)
   const [isNewEditor, setIsNewEditor] = useState(false)
   const [isNowWatching, setIsNowWatching] = useState(isWatching)
@@ -132,8 +149,7 @@ const PageOptions: React.FC<Props> = ({
         func?.()
         return
       }
-      setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 0)
-      setOnCancelNewEditor(func)
+      setOnCancelNewEditor(() => func)
       if (optionsEnabled) {
         setSubView('edit')
       } else {
@@ -180,8 +196,28 @@ const PageOptions: React.FC<Props> = ({
     if (isNewEditor && onCancelNewEditor) {
       onCancelNewEditor()
     }
-    setSubView(null)
     setIsNewEditor(false)
+    const panel = panelRef.current
+    const active = document.activeElement
+    if (subView && subView !== 'edit' && panel?.contains(active) && active?.matches('.action-area-close, .buttons .btn-danger')) {
+      const trigger = document.getElementById(PANEL_TRIGGERS[subView]) ?? document.getElementById('more-options-button')
+      trigger?.focus({ preventScroll: true })
+    }
+    if (!panel?.animate || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+      setSubView(null)
+      return
+    }
+    if (panel.inert) return
+    panel.inert = true
+    const exit = panel.animate([{ opacity: 0, transform: 'translateY(4px)' }], {
+      duration: 120,
+      easing: 'ease-in',
+      fill: 'forwards',
+    })
+    // A different tool can replace this panel during the fade.
+    exit.onfinish = exit.oncancel = () => {
+      if (panel === panelRef.current) setSubView(null)
+    }
   })
 
   const onHistory = useConstCallback(e => {
@@ -292,7 +328,16 @@ const PageOptions: React.FC<Props> = ({
   })
 
   const renderSubView = useConstCallback(() => {
-    return ReactDOM.createPortal(pickSubView(), document.getElementById('action-area')!)
+    const content = pickSubView()
+    const inline = subView && subView !== 'edit' && document.body.classList.contains('mw-reader')
+    return ReactDOM.createPortal(
+      inline ? (
+        <div key={subView} ref={panelRef} className="mw-tool-panel" data-tool={subView}>
+          {content}
+        </div>
+      ) : content,
+      document.getElementById('action-area')!,
+    )
   })
 
   const pickSubView = useConstCallback(() => {
@@ -369,6 +414,14 @@ const PageOptions: React.FC<Props> = ({
     }
   })
 
+  const panelAttrs = (tool: keyof typeof PANEL_TRIGGERS) => ({
+    id: PANEL_TRIGGERS[tool],
+    'aria-controls': 'action-area',
+    'aria-expanded': subView === tool,
+  })
+
+  if (subView === 'edit') return renderSubView()
+
   if (isNewEditor) {
     return (
       <ArticleEditor
@@ -379,6 +432,7 @@ const PageOptions: React.FC<Props> = ({
         onClose={onCancelSubView}
         previewTitleElement={document.getElementById('page-title') ?? undefined}
         previewBodyElement={document.getElementById('page-content') ?? undefined}
+        previewStyleElements={() => Array.from(document.querySelectorAll<HTMLStyleElement>('style.computed-style'))}
       />
     )
   }
@@ -396,12 +450,12 @@ const PageOptions: React.FC<Props> = ({
       {canWatch && (
         <div className="page-watch-options">
           {pageId === 'forum:thread' && (
-            <a href="#" id="watchThread" onClick={onWatch}>
+            <a href="#" id="watchThread" data-watching={isNowWatching} onClick={onWatch}>
               {isNowWatching ? t('page-options.watch-stop') : t('page-options.watch-start')}
             </a>
           )}
           {!pageId.startsWith('forum:') && (
-            <a href="#" id="watchPage" onClick={onWatch}>
+            <a href="#" id="watchPage" data-watching={isNowWatching} onClick={onWatch}>
               {isNowWatching ? t('page-options.watch-stop') : t('page-options.watch-start')}
             </a>
           )}
@@ -426,15 +480,15 @@ const PageOptions: React.FC<Props> = ({
           </a>
         )}
         {ratingMode != 'disabled' && (
-          <a id="pagerate-button" className="btn btn-default" href="#" onClick={onRate}>
+          <a {...panelAttrs('rating')} className="btn btn-default" href="#" onClick={onRate}>
             {t('page-options.rate')} ({renderRating()})
           </a>
         )}
-        <a id="favourite-button" className="btn btn-default" href="#" onClick={onFavourite}>
+        <a {...panelAttrs('favourite')} className="btn btn-default" href="#" onClick={onFavourite}>
           {t('page-options.favourite')} ({favourites ?? 0})
         </a>
         {tagable && (
-          <a id="tags-button" className="btn btn-default" href="#" onClick={onTags}>
+          <a {...panelAttrs('tags')} className="btn btn-default" href="#" onClick={onTags}>
             {t('page-options.tags')}
           </a>
         )}
@@ -443,49 +497,49 @@ const PageOptions: React.FC<Props> = ({
             {t('page-options.discuss')} ({commentCount || 0})
           </a>
         )}
-        <a id="history-button" className="btn btn-default" href="#" onClick={onHistory}>
+        <a {...panelAttrs('history')} className="btn btn-default" href="#" onClick={onHistory}>
           {t('page-options.history')}
         </a>
-        <a id="files-button" className="btn btn-default" href="#" onClick={onFiles}>
+        <a {...panelAttrs('files')} className="btn btn-default" href="#" onClick={onFiles}>
           {t('page-options.files')}
         </a>
-        <a id="more-options-button" className="btn btn-default" href="#" onClick={toggleExtOptions}>
+        <a id="more-options-button" className="btn btn-default" href="#" aria-expanded={extOptions} onClick={toggleExtOptions}>
           {extOptions ? '-' : '+'} {t('page-options.more')}
         </a>
       </div>
       {extOptions && (
         <div id="page-options-bottom-2" className="page-options-bottom form-actions">
-          <a id="backlinks-button" className="btn btn-default" href="#" onClick={onBacklinks}>
+          <a {...panelAttrs('backlinks')} className="btn btn-default" href="#" onClick={onBacklinks}>
             {t('page-options.backlinks')}
           </a>
-          <a id="view-source-button" className="btn btn-default" href="#" onClick={onSource}>
+          <a {...panelAttrs('source')} className="btn btn-default" href="#" onClick={onSource}>
             {t('page-options.source')}
           </a>
-          <a id="view-authorship-button" className="btn btn-default" href="#" onClick={onAuthorship}>
+          <a {...panelAttrs('authorship')} className="btn btn-default" href="#" onClick={onAuthorship}>
             {t('page-options.authorship')}
           </a>
           {editable && (
-            <a id="parent-page-button" className="btn btn-default" href="#" onClick={onParent}>
+            <a {...panelAttrs('parent')} className="btn btn-default" href="#" onClick={onParent}>
               {t('page-options.parent')}
             </a>
           )}
           {canCreateHere && (
-            <a id="child-page-button" className="btn btn-default" href="#" onClick={onChild}>
+            <a {...panelAttrs('child')} className="btn btn-default" href="#" onClick={onChild}>
               {t('page-options.new-child')}
             </a>
           )}
           {lockable && (
-            <a id="page-block-button" className="btn btn-default" href="#" onClick={onLock}>
+            <a {...panelAttrs('lock')} className="btn btn-default" href="#" onClick={onLock}>
               {t('page-options.lock')}
             </a>
           )}
           {canRename && (
-            <a id="rename-move-button" className="btn btn-default" href="#" onClick={onRename}>
+            <a {...panelAttrs('rename')} className="btn btn-default" href="#" onClick={onRename}>
               {t('page-options.rename')}
             </a>
           )}
           {(canRename || canDelete) && (
-            <a id="delete-button" className="btn btn-default" href="#" onClick={onDelete}>
+            <a {...panelAttrs('delete')} className="btn btn-default" href="#" onClick={onDelete}>
               {t('page-options.delete')}
             </a>
           )}

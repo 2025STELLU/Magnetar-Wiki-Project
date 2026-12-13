@@ -45,6 +45,18 @@ func manifestServer(t *testing.T, asked *recorded) *httptest.Server {
 	return srv
 }
 
+func TestNewSourceReleaseLocation(t *testing.T) {
+	t.Setenv(EnvReleases, "")
+	if got, want := NewSource("").Releases, "https://github.com/2025STELLU/Magnetar-Wiki-Project/releases"; got != want {
+		t.Fatalf("default releases URL = %q, want %q", got, want)
+	}
+	t.Setenv(EnvReleases, "https://releases.example.test/custom/")
+	src := NewSource("https://mirror.example.test/files/")
+	if src.Releases != "https://releases.example.test/custom" || src.Mirror != "https://mirror.example.test/files" {
+		t.Fatalf("unexpected releases %q or mirror %q", src.Releases, src.Mirror)
+	}
+}
+
 func TestSourceAsksTheMirrorFirst(t *testing.T) {
 	var fromMirror, fromReleases recorded
 	mirror := manifestServer(t, &fromMirror)

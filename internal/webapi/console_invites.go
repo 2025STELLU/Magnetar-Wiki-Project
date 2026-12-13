@@ -11,11 +11,9 @@ import (
 	"time"
 
 	"github.com/2025STELLU/MagnetarWiki/internal/auth"
-	"github.com/2025STELLU/MagnetarWiki/internal/csrf"
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
-	"github.com/2025STELLU/MagnetarWiki/internal/repo"
 	"github.com/2025STELLU/MagnetarWiki/internal/site"
 	"github.com/2025STELLU/MagnetarWiki/internal/token"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikijson"
@@ -60,27 +58,6 @@ func (h *ConsoleInvites) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// allowed mirrors Console.allowed: signed in + holds ManageUsers.
-func (h *ConsoleInvites) allowed(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) bool {
-	ctx := r.Context()
-	user := auth.FromContext(ctx)
-	if user == nil {
-		writeJSON(w, http.StatusUnauthorized, field("error", loc.T("api-login-required")))
-		return false
-	}
-	subject, err := repo.NewPerms(ctx, h.deps.DB).Subject(user, time.Now())
-	if err != nil {
-		h.deps.log().Error("resolve permissions", "user", user.ID, "err", err)
-		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
-		return false
-	}
-	if !perms.Resolve(subject, nil).Has(perms.ManageUsers) {
-		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
-		return false
-	}
-	return true
-}
-
 // superuser mirrors the old admin's suspicious screen: superusers only.
 func (h *ConsoleInvites) superuser(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) bool {
 	user := auth.FromContext(r.Context())
@@ -95,21 +72,8 @@ func (h *ConsoleInvites) superuser(w http.ResponseWriter, r *http.Request, loc *
 	return true
 }
 
-func (h *ConsoleInvites) checkCSRF(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) bool {
-	current := site.FromContext(r.Context())
-	if current == nil {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-page-not-found")))
-		return false
-	}
-	if err := csrf.Verify(r, []string{current.Domain, current.MediaDomain}); err != nil {
-		refuseCSRF(w, r, loc)
-		return false
-	}
-	return true
-}
-
 func (h *ConsoleInvites) list(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.allowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageUsers) {
 		return
 	}
 	ctx := r.Context()
@@ -157,10 +121,11 @@ type inviteCreateBody struct {
 // create mints a single-use registration invite link for the given email,
 // following the same flow as the old admin's invite-link action.
 func (h *ConsoleInvites) create(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.checkCSRF(w, r, loc) {
+	current := consoleWriteSite(w, r, loc)
+	if current == nil {
 		return
 	}
-	if !h.allowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageUsers) {
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, maxParsed))
@@ -185,11 +150,6 @@ func (h *ConsoleInvites) create(w http.ResponseWriter, r *http.Request, loc *i18
 	} else if !errors.Is(err, db.ErrNotFound) {
 		h.deps.log().Error("look up email", "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
-		return
-	}
-	current := site.FromContext(ctx)
-	if current == nil {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-page-not-found")))
 		return
 	}
 	now := time.Now()
@@ -232,10 +192,10 @@ type inviteRevokeBody struct {
 }
 
 func (h *ConsoleInvites) revoke(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.checkCSRF(w, r, loc) {
+	if consoleWriteSite(w, r, loc) == nil {
 		return
 	}
-	if !h.allowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageUsers) {
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, maxParsed))
@@ -301,7 +261,7 @@ type suspiciousClearBody struct {
 // clearSuspicious wipes tracked IP addresses, optionally for one user only,
 // mirroring the old admin's clear-addresses action.
 func (h *ConsoleInvites) clearSuspicious(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.checkCSRF(w, r, loc) {
+	if consoleWriteSite(w, r, loc) == nil {
 		return
 	}
 	if !h.superuser(w, r, loc) {

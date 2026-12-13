@@ -75,8 +75,9 @@ const ConsoleLevels: React.FC = () => {
       {error && <Styled.Notice>{error}</Styled.Notice>}
       {saved && <Styled.Notice $kind="ok">{t('console.levels.saved')}</Styled.Notice>}
       <Styled.Field>
-        <Styled.Label>{t('console.levels.prefix_label')}</Styled.Label>
+        <Styled.Label htmlFor="console-prefix">{t('console.levels.prefix_label')}</Styled.Label>
         <Styled.Input
+          id="console-prefix"
           value={prefix}
           maxLength={12}
           onChange={e => {
@@ -100,6 +101,7 @@ const ConsoleLevels: React.FC = () => {
               <td>
                 <input
                   type="number"
+                  aria-label={t('console.shell.level', { number: i + 1 })}
                   min={0}
                   value={Number.isFinite(xp) ? xp : 0}
                   onChange={e => onThreshold(i, e.target.value)}

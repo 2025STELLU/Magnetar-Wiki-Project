@@ -26,7 +26,7 @@ status: 200
                 ordinary threads
             </div>
         </div>
-        <div class="w-forum-new-thread" data-config="{&quot;categoryId&quot;: 55, &quot;user&quot;: {&quot;type&quot;: &quot;normal&quot;, &quot;id&quot;: 188, &quot;name&quot;: &quot;Probe Staff&quot;, &quot;username&quot;: &quot;probe-staff&quot;, &quot;urlName&quot;: &quot;probe-staff&quot;, &quot;isActive&quot;: true, &quot;avatar&quot;: null, &quot;showAvatar&quot;: true, &quot;admin&quot;: true, &quot;staff&quot;: true, &quot;editor&quot;: true, &quot;roles&quot;: []}, &quot;cancelUrl&quot;: &quot;/forum/c-55/probe-chat&quot;}"></div>
+        <div class="w-forum-new-thread" data-config="{&quot;categoryId&quot;: 55, &quot;user&quot;: {&quot;type&quot;: &quot;normal&quot;, &quot;id&quot;: 188, &quot;name&quot;: &quot;Probe Staff&quot;, &quot;username&quot;: &quot;probe-staff&quot;, &quot;urlName&quot;: &quot;probe-staff&quot;, &quot;isActive&quot;: true, &quot;avatar&quot;: null, &quot;showAvatar&quot;: true, &quot;admin&quot;: true, &quot;staff&quot;: true, &quot;editor&quot;: true, &quot;roles&quot;: [], &quot;name_style&quot;: null}, &quot;cancelUrl&quot;: &quot;/forum/c-55/probe-chat&quot;}"></div>
 === empty
 title: [module-forum-new-thread]
 status: 200
@@ -59,7 +59,7 @@ status: 200
                 inside the hidden section
             </div>
         </div>
-        <div class="w-forum-new-thread" data-config="{&quot;categoryId&quot;: 58, &quot;user&quot;: {&quot;type&quot;: &quot;normal&quot;, &quot;id&quot;: 188, &quot;name&quot;: &quot;Probe Staff&quot;, &quot;username&quot;: &quot;probe-staff&quot;, &quot;urlName&quot;: &quot;probe-staff&quot;, &quot;isActive&quot;: true, &quot;avatar&quot;: null, &quot;showAvatar&quot;: true, &quot;admin&quot;: true, &quot;staff&quot;: true, &quot;editor&quot;: true, &quot;roles&quot;: []}, &quot;cancelUrl&quot;: &quot;/forum/c-58/probe-hidden-chat&quot;}"></div>
+        <div class="w-forum-new-thread" data-config="{&quot;categoryId&quot;: 58, &quot;user&quot;: {&quot;type&quot;: &quot;normal&quot;, &quot;id&quot;: 188, &quot;name&quot;: &quot;Probe Staff&quot;, &quot;username&quot;: &quot;probe-staff&quot;, &quot;urlName&quot;: &quot;probe-staff&quot;, &quot;isActive&quot;: true, &quot;avatar&quot;: null, &quot;showAvatar&quot;: true, &quot;admin&quot;: true, &quot;staff&quot;: true, &quot;editor&quot;: true, &quot;roles&quot;: [], &quot;name_style&quot;: null}, &quot;cancelUrl&quot;: &quot;/forum/c-58/probe-hidden-chat&quot;}"></div>
 === comments-superuser
 title: [module-forum-new-thread]
 status: 200
@@ -80,7 +80,7 @@ status: 200
                 article comments
             </div>
         </div>
-        <div class="w-forum-new-thread" data-config="{&quot;categoryId&quot;: 56, &quot;user&quot;: {&quot;type&quot;: &quot;normal&quot;, &quot;id&quot;: 188, &quot;name&quot;: &quot;Probe Staff&quot;, &quot;username&quot;: &quot;probe-staff&quot;, &quot;urlName&quot;: &quot;probe-staff&quot;, &quot;isActive&quot;: true, &quot;avatar&quot;: null, &quot;showAvatar&quot;: true, &quot;admin&quot;: true, &quot;staff&quot;: true, &quot;editor&quot;: true, &quot;roles&quot;: []}, &quot;cancelUrl&quot;: &quot;/forum/c-56/probe-comments&quot;}"></div>
+        <div class="w-forum-new-thread" data-config="{&quot;categoryId&quot;: 56, &quot;user&quot;: {&quot;type&quot;: &quot;normal&quot;, &quot;id&quot;: 188, &quot;name&quot;: &quot;Probe Staff&quot;, &quot;username&quot;: &quot;probe-staff&quot;, &quot;urlName&quot;: &quot;probe-staff&quot;, &quot;isActive&quot;: true, &quot;avatar&quot;: null, &quot;showAvatar&quot;: true, &quot;admin&quot;: true, &quot;staff&quot;: true, &quot;editor&quot;: true, &quot;roles&quot;: [], &quot;name_style&quot;: null}, &quot;cancelUrl&quot;: &quot;/forum/c-56/probe-comments&quot;}"></div>
 === missing
 title: [module-forum-new-thread]
 status: 404

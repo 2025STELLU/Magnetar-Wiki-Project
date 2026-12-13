@@ -1,0 +1,7 @@
+{{define "account_brand"}}
+      <a class="auth-mark" href="/" aria-label="{{.T "system.back-home"}}">
+        {{if .AuthIcon}}<img src="{{esc .AuthIcon}}" alt="">{{else}}{{template "mw_star" .}}{{end}}
+        <span>{{if .SiteTitle}}{{esc .SiteTitle}}{{else}}MagnetarWiki{{end}}</span>
+      </a>
+{{end}}
+{{define "mw_star"}}<img class="mw-star" src="{{esc (.Asset "images/magnetar-mark.svg")}}" width="36" height="36" alt="">{{end}}

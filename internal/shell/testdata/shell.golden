@@ -1,3 +1,143 @@
+=== reader
+
+
+<!DOCTYPE html>
+<html lang="zh-hans">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="content-language" content="zh-hans">
+
+    <meta property="og:site_name" content="Wikit">
+    <meta property="og:title" content="Wikit">
+    <meta property="og:description" content="an excerpt">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://wiki.example/main">
+    <link rel="canonical" href="https://wiki.example/main">
+    
+        <meta name="twitter:card" content="summary">
+    
+
+    
+
+    <title>Wikit</title>
+
+    <link rel="icon" href="/local--files/-/sites/icon.png">
+
+    <link rel="stylesheet" type="text/css" href="/-/static/fontawesome/css/all.css?v=50b966c2">
+
+    <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
+    <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    <link rel="stylesheet" href="/-/static/reader.css?v=fb67fe04">
+    <link rel="stylesheet" href="/-/static/magnetar-start.css?v=8df0b1d9">
+    <link rel="stylesheet" href="/-/static/magnetar-page-dock.css?v=5fa6bb15">
+    <link rel="stylesheet" href="/-/static/magnetar-page-tools.css?v=1466b6d1">
+    <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
+    
+
+    <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
+
+    
+
+    
+</head>
+<body id="html-body" class="mw-reader">
+    <a id="mw-skip" href="#main-content">[reader.skip]</a>
+    <div id="mw-progress" aria-hidden="true"></div>
+    <div id="skrollr-body">
+        <a name="page-top"></a>
+        <div id="container-wrap-wrap">
+            <div id="container-wrap">
+                <div id="container">
+                    <div id="header" role="banner">
+                        <h1><a href="/"><img class="mw-mark" width="40" height="40" src="/-/static/images/magnetar-mark.svg" alt=""><span>Wikit</span></a></h1>
+                        <h2><span>a wiki</span></h2>
+                        <div id="search-top-box" class="form-search">
+                            <form id="search-top-box-form" class="w-ref-form" role="search" data-target-page="search:site">
+                                <input id="search-top-box-input" class="text search-query" type="text" name="q" aria-label="[page.search-placeholder]" placeholder="[page.search-placeholder]">
+                                <input class="button btn" type="submit" value="[page.search-submit]">
+                            </form>
+                        </div>
+                        <div id="top-bar" role="navigation" aria-label="[reader.menu]">
+                            <div class="top-bar"><ul><li><a href="/main">Main</a></li></ul></div>
+                        </div>
+                        <div id="login-status" data-config="{&quot;user&quot;: {&quot;type&quot;: &quot;anonymous&quot;}, &quot;notificationCount&quot;: 0}">
+                        </div>
+                        <div id="header-extra-div-1"></div>
+                        <div id="header-extra-div-2"></div>
+                        <div id="header-extra-div-3"></div>
+                    </div>
+                    <div id="mw-reader-tools" hidden>
+                        <button type="button" id="mw-nav-toggle" aria-controls="side-bar" aria-expanded="true"><i class="fas fa-bars" aria-hidden="true"></i>[reader.nav]</button>
+                        <details id="mw-outline" hidden>
+                            <summary><i class="fas fa-list" aria-hidden="true"></i>[reader.outline]</summary>
+                            <nav aria-label="[reader.outline]"></nav>
+                        </details>
+                        <button type="button" id="mw-focus-toggle" aria-pressed="false"><i class="fas fa-book-open" aria-hidden="true"></i>[reader.focus]</button>
+                        <details id="mw-create" hidden>
+                            <summary><i class="fas fa-plus" aria-hidden="true"></i>[module-newpage-submit]</summary>
+                            <div class="w-newpage-module" data-config="{}"><form>
+                                <label for="mw-page-name">[reader.name]</label>
+                                <input id="mw-page-name" type="text" name="new_fullname" required>
+                                <input type="submit" value="[module-newpage-submit]">
+                            </form></div>
+                        </details>
+                    </div>
+                    <div id="mw-shade" hidden></div>
+                    <div id="content-wrap">
+                        <div id="side-bar" role="navigation" aria-label="[reader.nav]">
+                            <button id="mw-nav-close" type="button" hidden aria-label="[reader.close]"><i class="fas fa-times" aria-hidden="true"></i></button>
+                            <div class="side-block"><p>side</p></div>
+                        </div>
+                        <div id="main-content" role="main" tabindex="-1">
+                            <div id="action-area-top"></div>
+                            <div id="page-title" style="display: none">
+                                
+                            </div>
+                            
+                            <div id="page-content">
+                                <p>hello <em>world</em></p>
+                            </div>
+                            <div class="page-tags">
+                                <span>
+                                <div>
+                                    
+                                </div>
+                                </span>
+                            </div>
+                            <div id="page-info-break"></div>
+                            <div id="page-options-container" data-config="{&quot;canCreateHere&quot;:true}"></div>
+                            <div id="action-area"></div>
+                        </div>
+                    </div>
+                    <div id="footer" role="contentinfo"><a id="mw-top" href="#page-top"><i class="fas fa-arrow-up" aria-hidden="true"></i> [reader.top]</a><span class="mw-engine-credit">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</span></div>
+                    <div id="license-area" class="license-area">
+                        [page.default-content-license link=<a rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                    </div>
+                    <div id="extrac-div-1"><span></span></div>
+                    <div id="extrac-div-2"><span></span></div>
+                    <div id="extrac-div-3"><span></span></div>
+                </div>
+            </div>
+            <div id="extra-div-1"><span></span></div>
+            <div id="extra-div-2"><span></span></div>
+            <div id="extra-div-3"><span></span></div>
+            <div id="extra-div-4"><span></span></div>
+            <div id="extra-div-5"><span></span></div>
+            <div id="extra-div-6"><span></span></div>
+            <div id="w-extra-div-1"><span></span></div>
+            <div id="w-extra-div-2"><span></span></div>
+            <div id="w-extra-div-3"><span></span></div>
+            <div id="w-extra-div-4"><span></span></div>
+            <div id="w-extra-div-5"><span></span></div>
+            <div id="w-extra-div-6"><span></span></div>
+        </div>
+    </div>
+    <div id="dummy-ondomready-block" style="display: none"></div>
+    <div id="w-modals"></div>
+</body>
+</html>
+
 === minimal
 
 
@@ -22,12 +162,14 @@
 
     <title>Wikit</title>
 
-    <link rel="icon" type="image/x-icon" href="/local--files/-/sites/icon.png">
+    <link rel="icon" href="/local--files/-/sites/icon.png">
 
     <link rel="stylesheet" type="text/css" href="/-/static/fontawesome/css/all.css?v=50b966c2">
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    
+    <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
 
     <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
@@ -37,21 +179,22 @@
     
 </head>
 <body id="html-body">
+    
     <div id="skrollr-body">
         <a name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
-                    <div id="header">
+                    <div id="header" role="banner">
                         <h1><a href="/"><span>Wikit</span></a></h1>
                         <h2><span>a wiki</span></h2>
                         <div id="search-top-box" class="form-search">
-                            <form id="search-top-box-form" class="w-ref-form" data-target-page="search:site">
-                                <input id="search-top-box-input" class="text search-query" type="text" name="q" placeholder="[page.search-placeholder]">
+                            <form id="search-top-box-form" class="w-ref-form" role="search" data-target-page="search:site">
+                                <input id="search-top-box-input" class="text search-query" type="text" name="q" aria-label="[page.search-placeholder]" placeholder="[page.search-placeholder]">
                                 <input class="button btn" type="submit" value="[page.search-submit]">
                             </form>
                         </div>
-                        <div id="top-bar">
+                        <div id="top-bar" role="navigation" aria-label="[reader.menu]">
                             
                         </div>
                         <div id="login-status" data-config="{}">
@@ -60,11 +203,13 @@
                         <div id="header-extra-div-2"></div>
                         <div id="header-extra-div-3"></div>
                     </div>
+                    
                     <div id="content-wrap">
-                        <div id="side-bar">
+                        <div id="side-bar" role="navigation" aria-label="[reader.nav]">
+                            
                             
                         </div>
-                        <div id="main-content">
+                        <div id="main-content" role="main" tabindex="-1">
                             <div id="action-area-top"></div>
                             <div id="page-title" style="display: none">
                                 
@@ -85,9 +230,9 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="footer">Powered by <a href="https://github.com/WikitTeam/ProjectWikit/" target="_blank">ProjectWikit</a></div>
+                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="license-area" class="license-area">
-                        [page.license link=<a href="http://creativecommons.org/licenses/by-sa/3.0/" target="_blank">Creative Commons Attribution-ShareAlike 3.0 License</a>]
+                        [page.default-content-license link=<a rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
                     </div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
@@ -138,12 +283,14 @@
 
     <title>Wikit</title>
 
-    <link rel="icon" type="image/x-icon" href="/local--files/-/sites/icon.png">
+    <link rel="icon" href="/local--files/-/sites/icon.png">
 
     <link rel="stylesheet" type="text/css" href="/-/static/fontawesome/css/all.css?v=50b966c2">
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    
+    <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
 
     <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
@@ -157,21 +304,22 @@
     
 </head>
 <body id="html-body">
+    
     <div id="skrollr-body">
         <a name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
-                    <div id="header">
+                    <div id="header" role="banner">
                         <h1><a href="/"><span>Wikit</span></a></h1>
                         <h2><span>a wiki</span></h2>
                         <div id="search-top-box" class="form-search">
-                            <form id="search-top-box-form" class="w-ref-form" data-target-page="search:site">
-                                <input id="search-top-box-input" class="text search-query" type="text" name="q" placeholder="[page.search-placeholder]">
+                            <form id="search-top-box-form" class="w-ref-form" role="search" data-target-page="search:site">
+                                <input id="search-top-box-input" class="text search-query" type="text" name="q" aria-label="[page.search-placeholder]" placeholder="[page.search-placeholder]">
                                 <input class="button btn" type="submit" value="[page.search-submit]">
                             </form>
                         </div>
-                        <div id="top-bar">
+                        <div id="top-bar" role="navigation" aria-label="[reader.menu]">
                             <div class="top-bar"><ul><li><a href="/main">Main</a></li></ul></div>
                         </div>
                         <div id="login-status" data-config="{&quot;user&quot;: {&quot;type&quot;: &quot;anonymous&quot;}, &quot;notificationCount&quot;: 0}">
@@ -180,11 +328,13 @@
                         <div id="header-extra-div-2"></div>
                         <div id="header-extra-div-3"></div>
                     </div>
+                    
                     <div id="content-wrap">
-                        <div id="side-bar">
+                        <div id="side-bar" role="navigation" aria-label="[reader.nav]">
+                            
                             <div class="side-block"><p>side</p></div>
                         </div>
-                        <div id="main-content">
+                        <div id="main-content" role="main" tabindex="-1">
                             <div id="action-area-top"></div>
                             <div id="page-title" style="">
                                 Main page
@@ -247,9 +397,9 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="footer">Powered by <a href="https://github.com/WikitTeam/ProjectWikit/" target="_blank">ProjectWikit</a></div>
+                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="license-area" class="license-area">
-                        [page.license link=<a href="http://creativecommons.org/licenses/by-sa/3.0/" target="_blank">Creative Commons Attribution-ShareAlike 3.0 License</a>]
+                        [page.default-content-license link=<a rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
                     </div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
@@ -299,12 +449,14 @@
 
     <title>&lt;script&gt;alert(1)&lt;/script&gt;</title>
 
-    <link rel="icon" type="image/x-icon" href="/local--files/-/sites/it&#x27;s.png">
+    <link rel="icon" href="/local--files/-/sites/it&#x27;s.png">
 
     <link rel="stylesheet" type="text/css" href="/-/static/fontawesome/css/all.css?v=50b966c2">
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    
+    <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/theme/dark.css?v=1&amp;x=2">
 
     <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
@@ -314,21 +466,22 @@
     
 </head>
 <body id="html-body">
+    
     <div id="skrollr-body">
         <a name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
-                    <div id="header">
+                    <div id="header" role="banner">
                         <h1><a href="/"><span>Wik&lt;it&gt; &amp; &quot;co&quot;</span></a></h1>
                         <h2><span>it&#x27;s a wiki</span></h2>
                         <div id="search-top-box" class="form-search">
-                            <form id="search-top-box-form" class="w-ref-form" data-target-page="search:site">
-                                <input id="search-top-box-input" class="text search-query" type="text" name="q" placeholder="[page.search-placeholder]">
+                            <form id="search-top-box-form" class="w-ref-form" role="search" data-target-page="search:site">
+                                <input id="search-top-box-input" class="text search-query" type="text" name="q" aria-label="[page.search-placeholder]" placeholder="[page.search-placeholder]">
                                 <input class="button btn" type="submit" value="[page.search-submit]">
                             </form>
                         </div>
-                        <div id="top-bar">
+                        <div id="top-bar" role="navigation" aria-label="[reader.menu]">
                             <div class="top-bar"><ul><li><a href="/main">Main</a></li></ul></div>
                         </div>
                         <div id="login-status" data-config="{&quot;user&quot;: {&quot;name&quot;: &quot;it&#x27;s &lt;me&gt;&quot;}}">
@@ -337,11 +490,13 @@
                         <div id="header-extra-div-2"></div>
                         <div id="header-extra-div-3"></div>
                     </div>
+                    
                     <div id="content-wrap">
-                        <div id="side-bar">
+                        <div id="side-bar" role="navigation" aria-label="[reader.nav]">
+                            
                             <div class="side-block"><p>side</p></div>
                         </div>
-                        <div id="main-content">
+                        <div id="main-content" role="main" tabindex="-1">
                             <div id="action-area-top"></div>
                             <div id="page-title" style="">
                                 A &amp; B &lt;b&gt;
@@ -384,9 +539,9 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="footer">Powered by <a href="https://github.com/WikitTeam/ProjectWikit/" target="_blank">ProjectWikit</a></div>
+                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="license-area" class="license-area">
-                        [page.license link=<a href="http://creativecommons.org/licenses/by-sa/3.0/" target="_blank">Creative Commons Attribution-ShareAlike 3.0 License</a>]
+                        [page.default-content-license link=<a rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
                     </div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
@@ -438,12 +593,14 @@
 
     <title>Wikit</title>
 
-    <link rel="icon" type="image/x-icon" href="/local--files/-/sites/icon.png">
+    <link rel="icon" href="/local--files/-/sites/icon.png">
 
     <link rel="stylesheet" type="text/css" href="/-/static/fontawesome/css/all.css?v=50b966c2">
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    
+    <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
 
     <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
@@ -453,21 +610,22 @@
     
 </head>
 <body id="html-body">
+    
     <div id="skrollr-body">
         <a name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
-                    <div id="header">
+                    <div id="header" role="banner">
                         <h1><a href="/"><span>Wikit</span></a></h1>
                         <h2><span>a wiki</span></h2>
                         <div id="search-top-box" class="form-search">
-                            <form id="search-top-box-form" class="w-ref-form" data-target-page="search:site">
-                                <input id="search-top-box-input" class="text search-query" type="text" name="q" placeholder="[page.search-placeholder]">
+                            <form id="search-top-box-form" class="w-ref-form" role="search" data-target-page="search:site">
+                                <input id="search-top-box-input" class="text search-query" type="text" name="q" aria-label="[page.search-placeholder]" placeholder="[page.search-placeholder]">
                                 <input class="button btn" type="submit" value="[page.search-submit]">
                             </form>
                         </div>
-                        <div id="top-bar">
+                        <div id="top-bar" role="navigation" aria-label="[reader.menu]">
                             <div class="top-bar"><ul><li><a href="/main">Main</a></li></ul></div>
                         </div>
                         <div id="login-status" data-config="{&quot;user&quot;: {&quot;type&quot;: &quot;anonymous&quot;}, &quot;notificationCount&quot;: 0}">
@@ -476,11 +634,13 @@
                         <div id="header-extra-div-2"></div>
                         <div id="header-extra-div-3"></div>
                     </div>
+                    
                     <div id="content-wrap">
-                        <div id="side-bar">
+                        <div id="side-bar" role="navigation" aria-label="[reader.nav]">
+                            
                             <div class="side-block"><p>side</p></div>
                         </div>
-                        <div id="main-content">
+                        <div id="main-content" role="main" tabindex="-1">
                             <div id="action-area-top"></div>
                             <div id="page-title" style="display: none">
                                 
@@ -501,9 +661,9 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="footer">Powered by <a href="https://github.com/WikitTeam/ProjectWikit/" target="_blank">ProjectWikit</a></div>
+                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="license-area" class="license-area">
-                        [page.license link=<a href="http://creativecommons.org/licenses/by-sa/3.0/" target="_blank">Creative Commons Attribution-ShareAlike 3.0 License</a>]
+                        [page.default-content-license link=<a rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
                     </div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
@@ -553,12 +713,14 @@
 
     <title>Wikit</title>
 
-    <link rel="icon" type="image/x-icon" href="/local--files/-/sites/icon.png">
+    <link rel="icon" href="/local--files/-/sites/icon.png">
 
     <link rel="stylesheet" type="text/css" href="/-/static/fontawesome/css/all.css?v=50b966c2">
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    
+    <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
 
     <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
@@ -578,21 +740,22 @@
     
 </head>
 <body id="html-body">
+    
     <div id="skrollr-body">
         <a name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
-                    <div id="header">
+                    <div id="header" role="banner">
                         <h1><a href="/"><span>Wikit</span></a></h1>
                         <h2><span>a wiki</span></h2>
                         <div id="search-top-box" class="form-search">
-                            <form id="search-top-box-form" class="w-ref-form" data-target-page="search:site">
-                                <input id="search-top-box-input" class="text search-query" type="text" name="q" placeholder="[page.search-placeholder]">
+                            <form id="search-top-box-form" class="w-ref-form" role="search" data-target-page="search:site">
+                                <input id="search-top-box-input" class="text search-query" type="text" name="q" aria-label="[page.search-placeholder]" placeholder="[page.search-placeholder]">
                                 <input class="button btn" type="submit" value="[page.search-submit]">
                             </form>
                         </div>
-                        <div id="top-bar">
+                        <div id="top-bar" role="navigation" aria-label="[reader.menu]">
                             <div class="top-bar"><ul><li><a href="/main">Main</a></li></ul></div>
                         </div>
                         <div id="login-status" data-config="{&quot;user&quot;: {&quot;type&quot;: &quot;anonymous&quot;}, &quot;notificationCount&quot;: 0}">
@@ -601,11 +764,13 @@
                         <div id="header-extra-div-2"></div>
                         <div id="header-extra-div-3"></div>
                     </div>
+                    
                     <div id="content-wrap">
-                        <div id="side-bar">
+                        <div id="side-bar" role="navigation" aria-label="[reader.nav]">
+                            
                             <div class="side-block"><p>side</p></div>
                         </div>
-                        <div id="main-content">
+                        <div id="main-content" role="main" tabindex="-1">
                             <div id="action-area-top"></div>
                             <div id="page-title" style="display: none">
                                 
@@ -626,9 +791,9 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="footer">Powered by <a href="https://github.com/WikitTeam/ProjectWikit/" target="_blank">ProjectWikit</a></div>
+                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="license-area" class="license-area">
-                        [page.license link=<a href="http://creativecommons.org/licenses/by-sa/3.0/" target="_blank">Creative Commons Attribution-ShareAlike 3.0 License</a>]
+                        [page.default-content-license link=<a rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
                     </div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
@@ -678,12 +843,14 @@
 
     <title>Wikit</title>
 
-    <link rel="icon" type="image/x-icon" href="/local--files/-/sites/icon.png">
+    <link rel="icon" href="/local--files/-/sites/icon.png">
 
     <link rel="stylesheet" type="text/css" href="/-/static/fontawesome/css/all.css?v=50b966c2">
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    
+    <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
 
     <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
@@ -693,21 +860,22 @@
     
 </head>
 <body id="html-body">
+    
     <div id="skrollr-body">
         <a name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
-                    <div id="header">
+                    <div id="header" role="banner">
                         <h1><a href="/"><span>Wikit</span></a></h1>
                         <h2><span>a wiki</span></h2>
                         <div id="search-top-box" class="form-search">
-                            <form id="search-top-box-form" class="w-ref-form" data-target-page="search:site">
-                                <input id="search-top-box-input" class="text search-query" type="text" name="q" placeholder="[page.search-placeholder]">
+                            <form id="search-top-box-form" class="w-ref-form" role="search" data-target-page="search:site">
+                                <input id="search-top-box-input" class="text search-query" type="text" name="q" aria-label="[page.search-placeholder]" placeholder="[page.search-placeholder]">
                                 <input class="button btn" type="submit" value="[page.search-submit]">
                             </form>
                         </div>
-                        <div id="top-bar">
+                        <div id="top-bar" role="navigation" aria-label="[reader.menu]">
                             <div class="top-bar"><ul><li><a href="/main">Main</a></li></ul></div>
                         </div>
                         <div id="login-status" data-config="{&quot;user&quot;: {&quot;type&quot;: &quot;anonymous&quot;}, &quot;notificationCount&quot;: 0}">
@@ -716,11 +884,13 @@
                         <div id="header-extra-div-2"></div>
                         <div id="header-extra-div-3"></div>
                     </div>
+                    
                     <div id="content-wrap">
-                        <div id="side-bar">
+                        <div id="side-bar" role="navigation" aria-label="[reader.nav]">
+                            
                             <div class="side-block"><p>side</p></div>
                         </div>
-                        <div id="main-content">
+                        <div id="main-content" role="main" tabindex="-1">
                             <div id="action-area-top"></div>
                             <div id="page-title" style="display: none">
                                 
@@ -741,9 +911,9 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="footer">Powered by <a href="https://github.com/WikitTeam/ProjectWikit/" target="_blank">ProjectWikit</a></div>
+                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="license-area" class="license-area">
-                        [page.license link=<a href="http://creativecommons.org/licenses/by-sa/3.0/" target="_blank">Creative Commons Attribution-ShareAlike 3.0 License</a>]
+                        [page.default-content-license link=<a rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
                     </div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
@@ -793,12 +963,14 @@
 
     <title>Wikit</title>
 
-    <link rel="icon" type="image/x-icon" href="/local--files/-/sites/icon.png">
+    <link rel="icon" href="/local--files/-/sites/icon.png">
 
     <link rel="stylesheet" type="text/css" href="/-/static/fontawesome/css/all.css?v=50b966c2">
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    
+    <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
 
     <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
@@ -808,21 +980,22 @@
     
 </head>
 <body id="html-body">
+    
     <div id="skrollr-body">
         <a name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
-                    <div id="header">
+                    <div id="header" role="banner">
                         <h1><a href="/"><span>Wikit</span></a></h1>
                         <h2><span>a wiki</span></h2>
                         <div id="search-top-box" class="form-search">
-                            <form id="search-top-box-form" class="w-ref-form" data-target-page="search:site">
-                                <input id="search-top-box-input" class="text search-query" type="text" name="q" placeholder="[page.search-placeholder]">
+                            <form id="search-top-box-form" class="w-ref-form" role="search" data-target-page="search:site">
+                                <input id="search-top-box-input" class="text search-query" type="text" name="q" aria-label="[page.search-placeholder]" placeholder="[page.search-placeholder]">
                                 <input class="button btn" type="submit" value="[page.search-submit]">
                             </form>
                         </div>
-                        <div id="top-bar">
+                        <div id="top-bar" role="navigation" aria-label="[reader.menu]">
                             <div class="top-bar"><ul><li><a href="/main">Main</a></li></ul></div>
                         </div>
                         <div id="login-status" data-config="{&quot;user&quot;: {&quot;type&quot;: &quot;anonymous&quot;}, &quot;notificationCount&quot;: 0}">
@@ -831,11 +1004,13 @@
                         <div id="header-extra-div-2"></div>
                         <div id="header-extra-div-3"></div>
                     </div>
+                    
                     <div id="content-wrap">
-                        <div id="side-bar">
+                        <div id="side-bar" role="navigation" aria-label="[reader.nav]">
+                            
                             <div class="side-block"><p>side</p></div>
                         </div>
-                        <div id="main-content">
+                        <div id="main-content" role="main" tabindex="-1">
                             <div id="action-area-top"></div>
                             <div id="page-title" style="display: none">
                                 
@@ -869,9 +1044,9 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="footer">Powered by <a href="https://github.com/WikitTeam/ProjectWikit/" target="_blank">ProjectWikit</a></div>
+                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="license-area" class="license-area">
-                        [page.license link=<a href="http://creativecommons.org/licenses/by-sa/3.0/" target="_blank">Creative Commons Attribution-ShareAlike 3.0 License</a>]
+                        [page.default-content-license link=<a rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
                     </div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
@@ -921,12 +1096,14 @@
 
     <title>Wikit</title>
 
-    <link rel="icon" type="image/x-icon" href="/local--files/-/sites/icon.png">
+    <link rel="icon" href="/local--files/-/sites/icon.png">
 
     <link rel="stylesheet" type="text/css" href="/-/static/fontawesome/css/all.css?v=50b966c2">
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    
+    <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
 
     <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
@@ -936,21 +1113,22 @@
     
 </head>
 <body id="html-body">
+    
     <div id="skrollr-body">
         <a name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
-                    <div id="header">
+                    <div id="header" role="banner">
                         <h1><a href="/"><span>Wikit</span></a></h1>
                         <h2><span>a wiki</span></h2>
                         <div id="search-top-box" class="form-search">
-                            <form id="search-top-box-form" class="w-ref-form" data-target-page="search:site">
-                                <input id="search-top-box-input" class="text search-query" type="text" name="q" placeholder="[page.search-placeholder]">
+                            <form id="search-top-box-form" class="w-ref-form" role="search" data-target-page="search:site">
+                                <input id="search-top-box-input" class="text search-query" type="text" name="q" aria-label="[page.search-placeholder]" placeholder="[page.search-placeholder]">
                                 <input class="button btn" type="submit" value="[page.search-submit]">
                             </form>
                         </div>
-                        <div id="top-bar">
+                        <div id="top-bar" role="navigation" aria-label="[reader.menu]">
                             <div class="top-bar"><ul><li><a href="/main">Main</a></li></ul></div>
                         </div>
                         <div id="login-status" data-config="{&quot;user&quot;: {&quot;type&quot;: &quot;anonymous&quot;}, &quot;notificationCount&quot;: 0}">
@@ -959,11 +1137,13 @@
                         <div id="header-extra-div-2"></div>
                         <div id="header-extra-div-3"></div>
                     </div>
+                    
                     <div id="content-wrap">
-                        <div id="side-bar">
+                        <div id="side-bar" role="navigation" aria-label="[reader.nav]">
+                            
                             <div class="side-block"><p>side</p></div>
                         </div>
-                        <div id="main-content">
+                        <div id="main-content" role="main" tabindex="-1">
                             <div id="action-area-top"></div>
                             <div id="page-title" style="display: none">
                                 
@@ -991,9 +1171,9 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="footer">Powered by <a href="https://github.com/WikitTeam/ProjectWikit/" target="_blank">ProjectWikit</a></div>
+                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="license-area" class="license-area">
-                        [page.license link=<a href="http://creativecommons.org/licenses/by-sa/3.0/" target="_blank">Creative Commons Attribution-ShareAlike 3.0 License</a>]
+                        [page.default-content-license link=<a rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
                     </div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
@@ -1043,12 +1223,14 @@
 
     <title>Wikit</title>
 
-    <link rel="icon" type="image/x-icon" href="/local--files/-/sites/icon.png">
+    <link rel="icon" href="/local--files/-/sites/icon.png">
 
     <link rel="stylesheet" type="text/css" href="/-/static/fontawesome/css/all.css?v=50b966c2">
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    
+    <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
 
     <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
@@ -1058,21 +1240,22 @@
     
 </head>
 <body id="html-body">
+    
     <div id="skrollr-body">
         <a name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
-                    <div id="header">
+                    <div id="header" role="banner">
                         <h1><a href="/"><span>Wikit</span></a></h1>
                         <h2><span>a wiki</span></h2>
                         <div id="search-top-box" class="form-search">
-                            <form id="search-top-box-form" class="w-ref-form" data-target-page="search:site">
-                                <input id="search-top-box-input" class="text search-query" type="text" name="q" placeholder="[page.search-placeholder]">
+                            <form id="search-top-box-form" class="w-ref-form" role="search" data-target-page="search:site">
+                                <input id="search-top-box-input" class="text search-query" type="text" name="q" aria-label="[page.search-placeholder]" placeholder="[page.search-placeholder]">
                                 <input class="button btn" type="submit" value="[page.search-submit]">
                             </form>
                         </div>
-                        <div id="top-bar">
+                        <div id="top-bar" role="navigation" aria-label="[reader.menu]">
                             <div class="top-bar"><ul><li><a href="/main">Main</a></li></ul></div>
                         </div>
                         <div id="login-status" data-config="{&quot;user&quot;: {&quot;type&quot;: &quot;anonymous&quot;}, &quot;notificationCount&quot;: 0}">
@@ -1081,11 +1264,13 @@
                         <div id="header-extra-div-2"></div>
                         <div id="header-extra-div-3"></div>
                     </div>
+                    
                     <div id="content-wrap">
-                        <div id="side-bar">
+                        <div id="side-bar" role="navigation" aria-label="[reader.nav]">
+                            
                             <div class="side-block"><p>side</p></div>
                         </div>
-                        <div id="main-content">
+                        <div id="main-content" role="main" tabindex="-1">
                             <div id="action-area-top"></div>
                             <div id="page-title" style="display: none">
                                 
@@ -1106,9 +1291,9 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="footer">Powered by <a href="https://github.com/WikitTeam/ProjectWikit/" target="_blank">ProjectWikit</a></div>
+                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="license-area" class="license-area">
-                        [page.license link=<a href="http://creativecommons.org/licenses/by-sa/3.0/" target="_blank">Creative Commons Attribution-ShareAlike 3.0 License</a>]
+                        [page.default-content-license link=<a rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
                     </div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
@@ -1158,12 +1343,14 @@
 
     <title>Wikit</title>
 
-    <link rel="icon" type="image/x-icon" href="/local--files/-/sites/icon.png">
+    <link rel="icon" href="/local--files/-/sites/icon.png">
 
     <link rel="stylesheet" type="text/css" href="/-/static/fontawesome/css/all.css?v=50b966c2">
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    
+    <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
 
     <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
@@ -1173,21 +1360,22 @@
     
 </head>
 <body id="html-body">
+    
     <div id="skrollr-body">
         <a name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
-                    <div id="header">
+                    <div id="header" role="banner">
                         <h1><a href="/"><span>Wikit</span></a></h1>
                         <h2><span>a wiki</span></h2>
                         <div id="search-top-box" class="form-search">
-                            <form id="search-top-box-form" class="w-ref-form" data-target-page="search:site">
-                                <input id="search-top-box-input" class="text search-query" type="text" name="q" placeholder="[page.search-placeholder]">
+                            <form id="search-top-box-form" class="w-ref-form" role="search" data-target-page="search:site">
+                                <input id="search-top-box-input" class="text search-query" type="text" name="q" aria-label="[page.search-placeholder]" placeholder="[page.search-placeholder]">
                                 <input class="button btn" type="submit" value="[page.search-submit]">
                             </form>
                         </div>
-                        <div id="top-bar">
+                        <div id="top-bar" role="navigation" aria-label="[reader.menu]">
                             <div class="top-bar"><ul><li><a href="/main">Main</a></li></ul></div>
                         </div>
                         <div id="login-status" data-config="{&quot;user&quot;: {&quot;type&quot;: &quot;anonymous&quot;}, &quot;notificationCount&quot;: 0}">
@@ -1196,11 +1384,13 @@
                         <div id="header-extra-div-2"></div>
                         <div id="header-extra-div-3"></div>
                     </div>
+                    
                     <div id="content-wrap">
-                        <div id="side-bar">
+                        <div id="side-bar" role="navigation" aria-label="[reader.nav]">
+                            
                             <div class="side-block"><p>side</p></div>
                         </div>
-                        <div id="main-content">
+                        <div id="main-content" role="main" tabindex="-1">
                             <div id="action-area-top"></div>
                             <div id="page-title" style="display: none">
                                 
@@ -1221,9 +1411,9 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="footer">Powered by <a href="https://github.com/WikitTeam/ProjectWikit/" target="_blank">ProjectWikit</a></div>
+                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="license-area" class="license-area">
-                        [page.license link=<a href="http://creativecommons.org/licenses/by-sa/3.0/" target="_blank">Creative Commons Attribution-ShareAlike 3.0 License</a>]
+                        [page.default-content-license link=<a rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
                     </div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
@@ -1273,12 +1463,14 @@
 
     <title>首页 - 维基</title>
 
-    <link rel="icon" type="image/x-icon" href="/local--files/-/sites/icon.png">
+    <link rel="icon" href="/local--files/-/sites/icon.png">
 
     <link rel="stylesheet" type="text/css" href="/-/static/fontawesome/css/all.css?v=50b966c2">
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    
+    <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
 
     <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
@@ -1288,21 +1480,22 @@
     
 </head>
 <body id="html-body">
+    
     <div id="skrollr-body">
         <a name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
-                    <div id="header">
+                    <div id="header" role="banner">
                         <h1><a href="/"><span>维基</span></a></h1>
                         <h2><span>一个维基站点</span></h2>
                         <div id="search-top-box" class="form-search">
-                            <form id="search-top-box-form" class="w-ref-form" data-target-page="search:site">
-                                <input id="search-top-box-input" class="text search-query" type="text" name="q" placeholder="[page.search-placeholder]">
+                            <form id="search-top-box-form" class="w-ref-form" role="search" data-target-page="search:site">
+                                <input id="search-top-box-input" class="text search-query" type="text" name="q" aria-label="[page.search-placeholder]" placeholder="[page.search-placeholder]">
                                 <input class="button btn" type="submit" value="[page.search-submit]">
                             </form>
                         </div>
-                        <div id="top-bar">
+                        <div id="top-bar" role="navigation" aria-label="[reader.menu]">
                             <div class="top-bar"><ul><li><a href="/main">Main</a></li></ul></div>
                         </div>
                         <div id="login-status" data-config="{&quot;user&quot;: {&quot;type&quot;: &quot;anonymous&quot;}, &quot;notificationCount&quot;: 0}">
@@ -1311,11 +1504,13 @@
                         <div id="header-extra-div-2"></div>
                         <div id="header-extra-div-3"></div>
                     </div>
+                    
                     <div id="content-wrap">
-                        <div id="side-bar">
+                        <div id="side-bar" role="navigation" aria-label="[reader.nav]">
+                            
                             <div class="side-block"><p>side</p></div>
                         </div>
-                        <div id="main-content">
+                        <div id="main-content" role="main" tabindex="-1">
                             <div id="action-area-top"></div>
                             <div id="page-title" style="">
                                 首页
@@ -1345,9 +1540,9 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="footer">Powered by <a href="https://github.com/WikitTeam/ProjectWikit/" target="_blank">ProjectWikit</a></div>
+                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="license-area" class="license-area">
-                        [page.license link=<a href="http://creativecommons.org/licenses/by-sa/3.0/" target="_blank">Creative Commons Attribution-ShareAlike 3.0 License</a>]
+                        [page.default-content-license link=<a rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
                     </div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>

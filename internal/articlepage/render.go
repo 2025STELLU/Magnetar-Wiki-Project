@@ -11,6 +11,7 @@ import (
 
 	"github.com/2025STELLU/MagnetarWiki/internal/article"
 	"github.com/2025STELLU/MagnetarWiki/internal/callbacks"
+	"github.com/2025STELLU/MagnetarWiki/internal/contentlicense"
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/form"
 	"github.com/2025STELLU/MagnetarWiki/internal/page"
@@ -358,6 +359,9 @@ func (h *Handler) callbacks(req *request, vars *page.Vars, pc *page.Context) *ca
 
 func (h *Handler) license(req *request) (string, error) {
 	source := strings.TrimSpace(req.site.FooterLicense)
+	if source == contentlicense.DefaultURL {
+		return shell.DefaultContentLicense(req.loc), nil
+	}
 	if source == "" {
 		return "", nil
 	}

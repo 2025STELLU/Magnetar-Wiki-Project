@@ -56,6 +56,9 @@ type Options struct {
 var _ callbacks.Repository = (*Repository)(nil)
 
 func New(ctx context.Context, d *db.DB, users *printuser.Renderer, opts Options) *Repository {
+	if opts.Site != nil && db.SiteFromContext(ctx) != opts.Site {
+		ctx = db.WithSiteContext(ctx, opts.Site)
+	}
 	return &Repository{ctx: ctx, db: d, users: users, opts: opts, forms: newFormLoader(ctx, d)}
 }
 

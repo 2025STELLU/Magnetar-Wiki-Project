@@ -9,8 +9,8 @@ func TestDataDirArg(t *testing.T) {
 	cases := map[string][]string{
 		"/www/wwwroot/magnetar": {"/var/lib/magnetar/ab/bin/magnetar", "serve", "-data-dir", "/www/wwwroot/magnetar"},
 		"/opt/magnetar":         {"magnetar", "serve", "-data-dir=/opt/magnetar"},
-		"/srv/p":              {"magnetar", "serve", "--data-dir", "/srv/p"},
-		"":                    {"magnetar", "serve"},
+		"/srv/p":                {"magnetar", "serve", "--data-dir", "/srv/p"},
+		"":                      {"magnetar", "serve"},
 	}
 	for want, args := range cases {
 		if got := dataDirArg(args); got != want {

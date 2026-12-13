@@ -152,10 +152,11 @@ func (h *Handler) savePageCategory(w http.ResponseWriter, r *http.Request, loc *
 		row.ID = id
 	}
 	if r.PostFormValue("delete") != "" && row.ID != 0 {
-		h.noteID(r, db.AdminDeleted, pageCategorySlug, row.ID, row.Name)
-		if err := h.deps.DB.DeleteCategory(ctx, siteID(ctx), row.ID); err != nil {
+		label, err := h.deps.DB.DeleteCategoryNamed(ctx, siteID(ctx), row.ID)
+		if err != nil {
 			return err
 		}
+		h.noteID(r, db.AdminDeleted, pageCategorySlug, row.ID, label)
 		redirect(w, Prefix+pageCategorySlug+"/")
 		return nil
 	}
@@ -178,28 +179,21 @@ func (h *Handler) savePageCategory(w http.ResponseWriter, r *http.Request, loc *
 	if row.ID == 0 {
 		did = db.AdminCreated
 	}
-	if err := h.deps.DB.SaveCategory(ctx, siteID(ctx), row); err != nil {
-		return err
+	save := func() error {
+		id, err := h.deps.DB.SaveCategoryDetails(ctx, siteID(ctx), row, nil)
+		if err != nil {
+			return err
+		}
+		h.noteID(r, did, pageCategorySlug, id, row.Name)
+		redirect(w, Prefix+pageCategorySlug+"/")
+		return nil
 	}
-
 	granted, _, err := h.access(ctx)
 	if err != nil {
 		return err
 	}
 	if !granted.Has(perms.ManagePermissions) {
-		redirect(w, Prefix+pageCategorySlug+"/")
-		return nil
-	}
-	if row.ID == 0 {
-		found, err := h.deps.DB.AdminCategories(ctx, siteID(ctx))
-		if err != nil {
-			return err
-		}
-		for _, one := range found {
-			if one.Name == row.Name {
-				row.ID = one.ID
-			}
-		}
+		return save()
 	}
 	roleList, err := h.deps.DB.AllRoles(ctx, siteID(ctx))
 	if err != nil {
@@ -210,7 +204,7 @@ func (h *Handler) savePageCategory(w http.ResponseWriter, r *http.Request, loc *
 		return err
 	}
 	catalog = pageScoped(catalog)
-	var overrides []db.CategoryOverride
+	row.Overrides = []db.CategoryOverride{}
 	for _, one := range roleList {
 		if r.PostFormValue("override_"+strconv.FormatInt(one.ID, 10)) == "" {
 			continue
@@ -229,14 +223,9 @@ func (h *Handler) savePageCategory(w http.ResponseWriter, r *http.Request, loc *
 		if len(next.Allow)+len(next.Deny) == 0 {
 			continue
 		}
-		overrides = append(overrides, next)
+		row.Overrides = append(row.Overrides, next)
 	}
-	if err := h.deps.DB.SaveCategoryOverrides(ctx, row.ID, overrides); err != nil {
-		return err
-	}
-	h.noteID(r, did, pageCategorySlug, row.ID, row.Name)
-	redirect(w, Prefix+pageCategorySlug+"/")
-	return nil
+	return save()
 }
 
 func navPage(raw string) string {

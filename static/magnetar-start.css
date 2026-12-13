@@ -1,0 +1,121 @@
+/** 磁星默认首页，仅作用于种子页面 */
+.mw-reader #page-content .mw-start {
+  container-type: inline-size;
+  display: grid;
+  gap: clamp(1rem, 2.5vw, 1.75rem);
+  margin-block: 0 .75rem;
+}
+.mw-reader #page-content .mw-start-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(1.35rem, 5.5vw, 4rem);
+  border: 1px solid #313967;
+  border-radius: 1.15rem;
+  color: #fff;
+  background: radial-gradient(ellipse at right top, #4b3d7f 0%, #20254c 39%, #151934 72%);
+}
+.mw-reader #page-content .mw-start-hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 40%;
+  background: url("images/magnetar-orbit.svg") center right / auto 113% no-repeat;
+  opacity: .8;
+  pointer-events: none;
+}
+.mw-reader #page-content .mw-start-label {
+  color: #e1dbff;
+  font-size: .76rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+.mw-reader #page-content .mw-start-hero h1 {
+  margin: .65rem 0 .7rem;
+  border: 0;
+  color: inherit;
+  font-size: clamp(1.8rem, 4.3cqi, 3.8rem);
+  line-height: 1.17;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+.mw-reader #page-content .mw-start-hero p {
+  max-inline-size: 29em;
+  margin: 0 0 1.6rem;
+  color: #f0edfc;
+  font-size: 1.02rem;
+}
+.mw-reader #page-content .mw-start-actions,
+.mw-reader #page-content .mw-start-actions > p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+  margin: 0;
+}
+.mw-reader #page-content .mw-start-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.65rem;
+  padding: .25rem .9rem;
+  border: 1px solid #a49acd;
+  border-radius: .65rem;
+  color: #fff;
+  background: #20254c;
+  font-size: .94rem;
+  font-weight: 650;
+  text-decoration: none;
+  transition: background-color .17s ease, color .17s ease;
+}
+.mw-reader #page-content .mw-start-actions a:first-of-type {
+  background: #f0eaff;
+  border-color: #f0eaff;
+  color: #201641;
+}
+.mw-reader #page-content .mw-start-actions a:hover {
+  background: #fff;
+  color: #201641;
+}
+.mw-reader #page-content .mw-start-actions a:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.mw-reader #page-content .mw-start-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .75rem;
+}
+.mw-reader #page-content .mw-start-card {
+  min-inline-size: 0;
+  padding: clamp(1rem, 2.2vw, 1.4rem);
+  border: 1px solid var(--mw-border, #d9dce9);
+  border-radius: .9rem;
+  background: var(--mw-surface, #fff);
+}
+.mw-reader #page-content .mw-start-card h2 {
+  margin-block: 0 .5rem;
+  border: 0;
+  font-size: 1.12rem;
+}
+.mw-reader #page-content .mw-start-card p {
+  margin-block: .45rem 0;
+}
+@container (max-width: 560px) {
+  .mw-reader #page-content .mw-start-grid { grid-template-columns: minmax(0, 1fr); }
+  .mw-reader #page-content .mw-start-hero::before { opacity: .4; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mw-reader #page-content .mw-start-actions a { transition: none; }
+}
+@container (max-width: 560px) {
+  .mw-reader #page-content .mw-start-hero h1 { text-wrap: wrap; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mw-reader #page-content .mw-start-hero::before {
+    animation: mw-orbit-reveal .68s cubic-bezier(.19,.74,.26,1) both;
+  }
+  @keyframes mw-orbit-reveal {
+    from { opacity: 0; transform: scale(.97) translateX(.5rem); }
+    to { transform: none; }
+  }
+}

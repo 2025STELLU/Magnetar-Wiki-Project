@@ -1,11 +1,9 @@
 {{define "signup.html"}}
-<div class="wikit-scope">
-  <div class="auth-shell">
+<div class="wikit-scope mw-account">
+  <main class="auth-shell">
     {{if .Sent}}
     <div class="auth-column">
-      <div class="auth-mark">
-        {{if .AuthIcon}}<img src="{{esc .AuthIcon}}" alt="{{esc .SiteTitle}}">{{else}}<img src="{{.Asset "images/wikitHana.png"}}" alt="ProjectWikit">{{end}}
-      </div>
+      {{template "account_brand" .}}
       <div class="auth-heading">
         <h1 class="h1">{{.T "signup.sent-title"}}</h1>
       </div>
@@ -18,17 +16,15 @@
     <form method="POST" id="signup-form" class="auth-column">
       <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
 
-      <div class="auth-mark">
-        {{if .AuthIcon}}<img src="{{esc .AuthIcon}}" alt="{{esc .SiteTitle}}">{{else}}<img src="{{.Asset "images/wikitHana.png"}}" alt="ProjectWikit">{{end}}
-      </div>
+      {{template "account_brand" .}}
 
       <div class="auth-heading">
         <h1 class="h1">{{.T "signup.heading"}}</h1>
       </div>
 
       {{if .Error}}
-      <div class="error-inline" id="server-error">
-        <span class="marker">ERR</span>
+      <div class="error-inline" role="alert" id="server-error">
+        <span class="marker" aria-hidden="true">!</span>
         <span>{{esc .Error}}</span>
       </div>
       {{end}}
@@ -36,7 +32,7 @@
       <div class="form-block">
         <div class="form-row">
           <label class="label" for="id_username">{{.T "signup.username"}}</label>
-          <input type="text" name="username" id="id_username" required autofocus placeholder="{{.T "signup.username-placeholder"}}" value="{{esc .Username}}">
+          <input type="text" name="username" id="id_username" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus placeholder="{{.T "signup.username-placeholder"}}" value="{{esc .Username}}">
         </div>
 
         <div id="wikidot-section" style="display:{{if .IsWikidot}}block{{else}}none{{end}};">
@@ -46,25 +42,25 @@
           <div class="form-row" style="display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end;">
             <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0;">
               <label class="label" for="id_verification_code">{{.T "signup.code"}}</label>
-              <input type="text" name="verification_code" id="id_verification_code" placeholder="{{.T "signup.code-placeholder"}}" inputmode="numeric">
+              <input type="text" name="verification_code" id="id_verification_code" autocomplete="one-time-code" placeholder="{{.T "signup.code-placeholder"}}" inputmode="numeric">
             </div>
             <button type="button" id="send-code-btn" class="btn-ghost" style="align-self: center; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; padding: 8px 12px;">{{.T "signup.send-code"}}</button>
           </div>
-          <div id="send-code-msg" class="form-row" style="display: none;"></div>
+          <div id="send-code-msg" role="status" class="form-row" style="display: none;"></div>
         </div>
 
         <div class="form-row">
           <label class="label" for="id_email">{{.T "signup.email"}}<span class="hint">{{.T "signup.email-hint"}}</span></label>
-          <input type="email" name="email" id="id_email" value="{{esc .Email}}" maxlength="254" required placeholder="you@example.com">
+          <input type="email" name="email" id="id_email" autocomplete="email" value="{{esc .Email}}" maxlength="254" required placeholder="you@example.com">
         </div>
 
         <div class="form-row">
           <label class="label" for="id_password">{{.T "signup.password"}}</label>
-          <input type="password" name="password" id="id_password" required placeholder="{{.T "signup.password-placeholder"}}">
+          <input type="password" name="password" id="id_password" autocomplete="new-password" required placeholder="{{.T "signup.password-placeholder"}}">
         </div>
         <div class="form-row">
           <label class="label" for="id_password_confirm">{{.T "signup.password-confirm"}}</label>
-          <input type="password" name="password_confirm" id="id_password_confirm" required placeholder="{{.T "signup.password-confirm-placeholder"}}">
+          <input type="password" name="password_confirm" id="id_password_confirm" autocomplete="new-password" required placeholder="{{.T "signup.password-confirm-placeholder"}}">
         </div>
       </div>
 
@@ -77,7 +73,7 @@
 
     </form>
     {{end}}
-  </div>
+  </main>
 </div>
 
 {{if not .Sent}}
@@ -126,10 +122,10 @@
         fetch('/-/signup/check-wikidot?username=' + encodeURIComponent(username))
             .then(function (r) { return r.json(); })
             .then(function (data) {
-                setWikidot(data.is_wikidot);
+                if (username === usernameInput.value.trim()) setWikidot(data.is_wikidot);
             })
             .catch(function () {
-                setWikidot(false);
+                if (username === usernameInput.value.trim()) setWikidot(false);
             });
     }
 

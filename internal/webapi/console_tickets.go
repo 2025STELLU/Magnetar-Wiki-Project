@@ -10,12 +10,9 @@ import (
 	"time"
 
 	"github.com/2025STELLU/MagnetarWiki/internal/auth"
-	"github.com/2025STELLU/MagnetarWiki/internal/csrf"
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
-	"github.com/2025STELLU/MagnetarWiki/internal/repo"
-	"github.com/2025STELLU/MagnetarWiki/internal/site"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikijson"
 )
 
@@ -77,27 +74,6 @@ func ticketScreenName(kind string) string {
 	return "tickets"
 }
 
-// ticketsAllowed mirrors Console.allowed: login + the kind's permission.
-func (h *ConsoleTickets) ticketsAllowed(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer, kind string) bool {
-	ctx := r.Context()
-	user := auth.FromContext(ctx)
-	if user == nil {
-		writeJSON(w, http.StatusUnauthorized, field("error", loc.T("api-login-required")))
-		return false
-	}
-	subject, err := repo.NewPerms(ctx, h.deps.DB).Subject(user, time.Now())
-	if err != nil {
-		h.deps.log().Error("resolve permissions", "user", user.ID, "err", err)
-		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
-		return false
-	}
-	if !perms.Resolve(subject, nil).Has(ticketPerm(kind)) {
-		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
-		return false
-	}
-	return true
-}
-
 // apiTicketKind maps the console tab to the stored ticket kind.
 func apiTicketKind(tab string) (string, bool) {
 	switch tab {
@@ -143,7 +119,7 @@ func (h *ConsoleTickets) list(w http.ResponseWriter, r *http.Request, loc *i18n.
 	q := r.URL.Query()
 	kind, ok := apiTicketKind(q.Get("type"))
 	if !ok {
-		// 鉴权先行：未登录一律 401，不因参数问题泄露接口存在性
+		// Check sign-in before reporting an invalid ticket kind.
 		if auth.FromContext(r.Context()) == nil {
 			writeJSON(w, http.StatusUnauthorized, field("error", loc.T("api-login-required")))
 			return
@@ -151,7 +127,7 @@ func (h *ConsoleTickets) list(w http.ResponseWriter, r *http.Request, loc *i18n.
 		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
 		return
 	}
-	if !h.ticketsAllowed(w, r, loc, kind) {
+	if !h.deps.consoleAllowed(w, r, loc, ticketPerm(kind)) {
 		return
 	}
 	status := apiTicketStatus(q.Get("status"))
@@ -245,7 +221,7 @@ func (h *ConsoleTickets) detail(w http.ResponseWriter, r *http.Request, loc *i18
 		writeJSON(w, http.StatusNotFound, field("error", loc.T("api-page-not-found")))
 		return
 	}
-	if !h.ticketsAllowed(w, r, loc, row.Kind) {
+	if !h.deps.consoleAllowed(w, r, loc, ticketPerm(row.Kind)) {
 		return
 	}
 	body, err := wikijson.Marshal(wikijson.Object{{Key: "ticket", Value: ticketDetailJSON(row)}})
@@ -255,19 +231,6 @@ func (h *ConsoleTickets) detail(w http.ResponseWriter, r *http.Request, loc *i18
 		return
 	}
 	writeJSON(w, http.StatusOK, body)
-}
-
-func (h *ConsoleTickets) checkCSRF(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) bool {
-	current := site.FromContext(r.Context())
-	if current == nil {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-page-not-found")))
-		return false
-	}
-	if err := csrf.Verify(r, []string{current.Domain, current.MediaDomain}); err != nil {
-		refuseCSRF(w, r, loc)
-		return false
-	}
-	return true
 }
 
 func readTicketBody(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer, v any) bool {
@@ -319,7 +282,7 @@ type replyTicketBody struct {
 // reply records an admin reply without changing the ticket status.
 func (h *ConsoleTickets) reply(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
 	ctx := r.Context()
-	if !h.checkCSRF(w, r, loc) {
+	if consoleWriteSite(w, r, loc) == nil {
 		return
 	}
 	var body replyTicketBody
@@ -332,7 +295,7 @@ func (h *ConsoleTickets) reply(w http.ResponseWriter, r *http.Request, loc *i18n
 		writeJSON(w, http.StatusNotFound, field("error", loc.T("api-page-not-found")))
 		return
 	}
-	if !h.ticketsAllowed(w, r, loc, row.Kind) {
+	if !h.deps.consoleAllowed(w, r, loc, ticketPerm(row.Kind)) {
 		return
 	}
 	message := strings.TrimSpace(body.Message)
@@ -357,16 +320,16 @@ func (h *ConsoleTickets) reply(w http.ResponseWriter, r *http.Request, loc *i18n
 }
 
 type handleTicketBody struct {
-	ID           int64  `json:"id"`
-	Action       string `json:"action"`
-	Note         string `json:"note"`
-	GrantedRole  *int64 `json:"granted_role_id"`
+	ID          int64  `json:"id"`
+	Action      string `json:"action"`
+	Note        string `json:"note"`
+	GrantedRole *int64 `json:"granted_role_id"`
 }
 
 // handle moves a ticket/application to approved, rejected or closed.
 func (h *ConsoleTickets) handle(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
 	ctx := r.Context()
-	if !h.checkCSRF(w, r, loc) {
+	if consoleWriteSite(w, r, loc) == nil {
 		return
 	}
 	var body handleTicketBody
@@ -391,7 +354,8 @@ func (h *ConsoleTickets) handle(w http.ResponseWriter, r *http.Request, loc *i18
 		writeJSON(w, http.StatusNotFound, field("error", loc.T("api-page-not-found")))
 		return
 	}
-	if !h.ticketsAllowed(w, r, loc, row.Kind) {
+	granted, ok := h.deps.consoleGrants(w, r, loc, nil, ticketPerm(row.Kind))
+	if !ok {
 		return
 	}
 	mine := auth.FromContext(ctx)
@@ -403,16 +367,9 @@ func (h *ConsoleTickets) handle(w http.ResponseWriter, r *http.Request, loc *i18
 	// and only admins with ManagePermissions may pick one. Otherwise the
 	// stored grant (if any) is preserved, like the old admin screen.
 	role := row.GrantedID
-	if body.Action == "approve" && row.Kind == db.MembershipApplyKind && body.GrantedRole != nil && *body.GrantedRole > 0 {
-		subject, err := repo.NewPerms(ctx, h.deps.DB).Subject(mine, time.Now())
-		if err != nil {
-			h.deps.log().Error("resolve permissions", "user", mine.ID, "err", err)
-			writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
-			return
-		}
-		if perms.Resolve(subject, nil).Has(perms.ManagePermissions) {
-			role = body.GrantedRole
-		}
+	if body.Action == "approve" && row.Kind == db.MembershipApplyKind &&
+		body.GrantedRole != nil && *body.GrantedRole > 0 && granted.Has(perms.ManagePermissions) {
+		role = body.GrantedRole
 	}
 	note := strings.TrimSpace(body.Note)
 	if len(note) > 2000 {

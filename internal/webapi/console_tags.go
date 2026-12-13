@@ -6,15 +6,10 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
-	"time"
 
-	"github.com/2025STELLU/MagnetarWiki/internal/auth"
-	"github.com/2025STELLU/MagnetarWiki/internal/csrf"
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
-	"github.com/2025STELLU/MagnetarWiki/internal/repo"
-	"github.com/2025STELLU/MagnetarWiki/internal/site"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikijson"
 )
 
@@ -56,42 +51,8 @@ func (h *ConsoleTags) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// allowed mirrors Console.allowed: signed in + holds ManageTags.
-func (h *ConsoleTags) allowed(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) bool {
-	ctx := r.Context()
-	user := auth.FromContext(ctx)
-	if user == nil {
-		writeJSON(w, http.StatusUnauthorized, field("error", loc.T("api-login-required")))
-		return false
-	}
-	subject, err := repo.NewPerms(ctx, h.deps.DB).Subject(user, time.Now())
-	if err != nil {
-		h.deps.log().Error("resolve permissions", "user", user.ID, "err", err)
-		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
-		return false
-	}
-	if !perms.Resolve(subject, nil).Has(perms.ManageTags) {
-		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
-		return false
-	}
-	return true
-}
-
-func (h *ConsoleTags) checkCSRF(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) bool {
-	current := site.FromContext(r.Context())
-	if current == nil {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-page-not-found")))
-		return false
-	}
-	if err := csrf.Verify(r, []string{current.Domain, current.MediaDomain}); err != nil {
-		refuseCSRF(w, r, loc)
-		return false
-	}
-	return true
-}
-
 func (h *ConsoleTags) list(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.allowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageTags) {
 		return
 	}
 	ctx := r.Context()
@@ -160,10 +121,10 @@ type tagSaveBody struct {
 }
 
 func (h *ConsoleTags) saveTag(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.checkCSRF(w, r, loc) {
+	if consoleWriteSite(w, r, loc) == nil {
 		return
 	}
-	if !h.allowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageTags) {
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, maxParsed))
@@ -227,10 +188,10 @@ type tagDeleteBody struct {
 }
 
 func (h *ConsoleTags) deleteTag(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.checkCSRF(w, r, loc) {
+	if consoleWriteSite(w, r, loc) == nil {
 		return
 	}
-	if !h.allowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageTags) {
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, maxParsed))
@@ -261,18 +222,18 @@ func (h *ConsoleTags) deleteTag(w http.ResponseWriter, r *http.Request, loc *i18
 var tagCategorySlugRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 type tagCategorySaveBody struct {
-	ID          *int64  `json:"id"`
-	Name        string  `json:"name"`
-	Slug        string  `json:"slug"`
-	Description string  `json:"description"`
-	Priority    *int    `json:"priority"`
+	ID          *int64 `json:"id"`
+	Name        string `json:"name"`
+	Slug        string `json:"slug"`
+	Description string `json:"description"`
+	Priority    *int   `json:"priority"`
 }
 
 func (h *ConsoleTags) saveCategory(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.checkCSRF(w, r, loc) {
+	if consoleWriteSite(w, r, loc) == nil {
 		return
 	}
-	if !h.allowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageTags) {
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, maxParsed))
@@ -323,10 +284,10 @@ func (h *ConsoleTags) saveCategory(w http.ResponseWriter, r *http.Request, loc *
 }
 
 func (h *ConsoleTags) deleteCategory(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.checkCSRF(w, r, loc) {
+	if consoleWriteSite(w, r, loc) == nil {
 		return
 	}
-	if !h.allowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageTags) {
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, maxParsed))

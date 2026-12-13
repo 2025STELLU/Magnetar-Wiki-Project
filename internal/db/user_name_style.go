@@ -80,13 +80,13 @@ func (s NameStyle) IsEmpty() bool {
 
 var qNameStyleGet = register("NameStyleGet", `
 SELECT font_family, color, gradient_from, gradient_to, gradient_direction
-FROM magnetar_user_name_styles WHERE user_id = $1`)
+FROM magnetar_user_name_styles WHERE site_id = $1 AND user_id = $2`)
 
 var qNameStyleUpsert = register("NameStyleUpsert", `
 INSERT INTO magnetar_user_name_styles
-    (user_id, font_family, color, gradient_from, gradient_to, gradient_direction, updated_by, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, now())
-ON CONFLICT (user_id) DO UPDATE SET
+    (site_id, user_id, font_family, color, gradient_from, gradient_to, gradient_direction, updated_by, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
+ON CONFLICT (site_id, user_id) DO UPDATE SET
     font_family = EXCLUDED.font_family,
     color = EXCLUDED.color,
     gradient_from = EXCLUDED.gradient_from,
@@ -96,12 +96,12 @@ ON CONFLICT (user_id) DO UPDATE SET
     updated_at = now()`)
 
 var qNameStyleDelete = register("NameStyleDelete", `
-DELETE FROM magnetar_user_name_styles WHERE user_id = $1`)
+DELETE FROM magnetar_user_name_styles WHERE site_id = $1 AND user_id = $2`)
 
 // GetNameStyle returns the user's name style, or nil when none is set.
-func (d *DB) GetNameStyle(ctx context.Context, userID int64) (*NameStyle, error) {
+func (d *DB) GetNameStyle(ctx context.Context, siteID, userID int64) (*NameStyle, error) {
 	var s NameStyle
-	err := d.pool.QueryRow(ctx, qNameStyleGet, userID).Scan(
+	err := d.pool.QueryRow(ctx, qNameStyleGet, siteID, userID).Scan(
 		&s.FontFamily, &s.Color, &s.GradientFrom, &s.GradientTo, &s.GradientDirection)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -117,13 +117,16 @@ func (d *DB) GetNameStyle(ctx context.Context, userID int64) (*NameStyle, error)
 
 // SetNameStyle stores an admin-assigned style. A fully empty style deletes
 // the row instead, so "no styling" and "never styled" look the same.
-func (d *DB) SetNameStyle(ctx context.Context, userID int64, style NameStyle, updatedBy int64) error {
+func (d *DB) SetNameStyle(ctx context.Context, siteID, userID int64, style NameStyle, updatedBy int64) error {
+	if siteID <= 0 {
+		return errors.New("set name style: missing site")
+	}
 	style.FontFamily = SanitizeFontFamily(style.FontFamily)
 	if err := ValidateNameStyle(style); err != nil {
 		return err
 	}
 	if style.IsEmpty() {
-		if _, err := d.pool.Exec(ctx, qNameStyleDelete, userID); err != nil {
+		if _, err := d.pool.Exec(ctx, qNameStyleDelete, siteID, userID); err != nil {
 			return fmt.Errorf("delete name style: %w", err)
 		}
 		return nil
@@ -132,7 +135,7 @@ func (d *DB) SetNameStyle(ctx context.Context, userID int64, style NameStyle, up
 	if updatedBy != 0 {
 		by = &updatedBy
 	}
-	if _, err := d.pool.Exec(ctx, qNameStyleUpsert, userID,
+	if _, err := d.pool.Exec(ctx, qNameStyleUpsert, siteID, userID,
 		style.FontFamily, style.Color, style.GradientFrom, style.GradientTo,
 		style.GradientDirection, by); err != nil {
 		return fmt.Errorf("set name style: %w", err)
@@ -140,23 +143,28 @@ func (d *DB) SetNameStyle(ctx context.Context, userID int64, style NameStyle, up
 	return nil
 }
 
-// FillNameStyles loads name styles for a batch of users in one query.
-func (d *DB) FillNameStyles(ctx context.Context, users []*User) error {
+var qNameStyles = register("NameStyles", `
+SELECT user_id, font_family, color, gradient_from, gradient_to, gradient_direction
+FROM magnetar_user_name_styles WHERE site_id = $1 AND user_id = ANY($2)`)
+
+// FillNameStyles replaces any styles loaded for a different site.
+func (d *DB) FillNameStyles(ctx context.Context, siteID int64, users []*User) error {
 	ids := make([]int64, 0, len(users))
-	byID := make(map[int64]*User, len(users))
+	styles := make(map[int64]*NameStyle, len(users))
 	for _, u := range users {
-		if u == nil || u.NameStyle != nil {
+		if u == nil {
 			continue
 		}
-		ids = append(ids, u.ID)
-		byID[u.ID] = u
+		u.NameStyle = nil
+		if _, seen := styles[u.ID]; !seen {
+			ids = append(ids, u.ID)
+			styles[u.ID] = nil
+		}
 	}
-	if len(ids) == 0 {
+	if len(ids) == 0 || siteID <= 0 {
 		return nil
 	}
-	rows, err := d.pool.Query(ctx, `
-SELECT user_id, font_family, color, gradient_from, gradient_to, gradient_direction
-FROM magnetar_user_name_styles WHERE user_id = ANY($1)`, ids)
+	rows, err := d.pool.Query(ctx, qNameStyles, siteID, ids)
 	if err != nil {
 		return fmt.Errorf("fill name styles: %w", err)
 	}
@@ -167,13 +175,17 @@ FROM magnetar_user_name_styles WHERE user_id = ANY($1)`, ids)
 		if err := rows.Scan(&id, &s.FontFamily, &s.Color, &s.GradientFrom, &s.GradientTo, &s.GradientDirection); err != nil {
 			return fmt.Errorf("fill name styles: scan: %w", err)
 		}
-		if s.IsEmpty() {
-			continue
-		}
-		if u, ok := byID[id]; ok {
-			cp := s
-			u.NameStyle = &cp
+		if !s.IsEmpty() {
+			styles[id] = &s
 		}
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, u := range users {
+		if u != nil {
+			u.NameStyle = styles[u.ID]
+		}
+	}
+	return nil
 }

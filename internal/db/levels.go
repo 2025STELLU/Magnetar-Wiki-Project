@@ -167,7 +167,7 @@ func (d *DB) seedLevelConfig(ctx context.Context, tx pgx.Tx, siteID int64) error
 
 var qLedgerAward = register("LedgerAward", `
 INSERT INTO magnetar_xp_ledger (user_id, day, source, ref_id, amount)
-VALUES ($1, CURRENT_DATE, $2, $3, $4)
+VALUES ($1, COALESCE($5::text::date, CURRENT_DATE), $2, $3, $4)
 ON CONFLICT DO NOTHING
 RETURNING true`)
 
@@ -185,6 +185,17 @@ UPDATE web_user SET level = $2 WHERE id = $1`)
 // idempotent, so a failed award never leaves a half-applied state and the
 // underlying content write must not treat an XP error as fatal.
 func (d *DB) AwardXP(ctx context.Context, siteID, userID int64, amount int, source, refID string) (leveledUp bool, newLevel int, err error) {
+	return d.awardXP(ctx, siteID, userID, amount, source, refID, nil)
+}
+
+// AwardDailyLoginXP uses the same site calendar date for reporting and dedup.
+// Login never grants a role; the next site-scoped award reconciles it.
+func (d *DB) AwardDailyLoginXP(ctx context.Context, userID int64, day string) error {
+	_, _, err := d.awardXP(ctx, 0, userID, XPDailyLogin, XPSourceDailyLogin, "day:"+day, &day)
+	return err
+}
+
+func (d *DB) awardXP(ctx context.Context, siteID, userID int64, amount int, source, refID string, day *string) (leveledUp bool, newLevel int, err error) {
 	if amount <= 0 {
 		return false, 0, fmt.Errorf("award xp: amount must be positive, got %d", amount)
 	}
@@ -200,7 +211,7 @@ func (d *DB) AwardXP(ctx context.Context, siteID, userID int64, amount int, sour
 	}
 
 	var awarded bool
-	if err := d.pool.QueryRow(ctx, qLedgerAward, userID, source, refID, amount).Scan(&awarded); err != nil {
+	if err := d.pool.QueryRow(ctx, qLedgerAward, userID, source, refID, amount, day).Scan(&awarded); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false, 0, nil // already awarded
 		}

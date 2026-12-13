@@ -40,6 +40,19 @@ type Site struct {
 	TimeZone    string
 }
 
+type siteContextKey struct{}
+
+// WithSiteContext keeps the resolved site available to user lookups without
+// making the database package depend on the HTTP site middleware.
+func WithSiteContext(ctx context.Context, s *Site) context.Context {
+	return context.WithValue(ctx, siteContextKey{}, s)
+}
+
+func SiteFromContext(ctx context.Context) *Site {
+	s, _ := ctx.Value(siteContextKey{}).(*Site)
+	return s
+}
+
 var qSiteByHost = register("SiteByHost", `
 SELECT id, slug, title, headline, domain, media_domain, home_page, COALESCE(icon, ''), active_theme_id,
        system_theme_id, COALESCE(auth_icon, ''), footer_license, signup_notice, password_help,

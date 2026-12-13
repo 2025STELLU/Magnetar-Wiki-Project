@@ -9,12 +9,9 @@ import (
 	"time"
 
 	"github.com/2025STELLU/MagnetarWiki/internal/auth"
-	"github.com/2025STELLU/MagnetarWiki/internal/csrf"
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
-	"github.com/2025STELLU/MagnetarWiki/internal/repo"
-	"github.com/2025STELLU/MagnetarWiki/internal/site"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikijson"
 )
 
@@ -55,27 +52,6 @@ func (h *ConsoleReports) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// reportsAllowed mirrors Console.allowed: login + the named permission.
-func (h *ConsoleReports) reportsAllowed(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) bool {
-	ctx := r.Context()
-	user := auth.FromContext(ctx)
-	if user == nil {
-		writeJSON(w, http.StatusUnauthorized, field("error", loc.T("api-login-required")))
-		return false
-	}
-	subject, err := repo.NewPerms(ctx, h.deps.DB).Subject(user, time.Now())
-	if err != nil {
-		h.deps.log().Error("resolve permissions", "user", user.ID, "err", err)
-		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
-		return false
-	}
-	if !perms.Resolve(subject, nil).Has(perms.ViewUserReports) {
-		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
-		return false
-	}
-	return true
-}
-
 // apiStatus maps the console tab to the stored report status.
 // "all" (and anything unknown) means no filter.
 func apiStatus(tab string) string {
@@ -110,7 +86,7 @@ func reportListJSON(rows []db.ReportRow, total int) wikijson.Object {
 }
 
 func (h *ConsoleReports) list(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.reportsAllowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ViewUserReports) {
 		return
 	}
 	q := r.URL.Query()
@@ -183,7 +159,7 @@ func reportDetailJSON(r db.ReportRow) wikijson.Object {
 }
 
 func (h *ConsoleReports) detail(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.reportsAllowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ViewUserReports) {
 		return
 	}
 	id, err := strconv.ParseInt(r.URL.Query().Get("id"), 10, 64)
@@ -214,16 +190,10 @@ type handleReportBody struct {
 
 func (h *ConsoleReports) handle(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
 	ctx := r.Context()
-	current := site.FromContext(ctx)
-	if current == nil {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-page-not-found")))
+	if consoleWriteSite(w, r, loc) == nil {
 		return
 	}
-	if err := csrf.Verify(r, []string{current.Domain, current.MediaDomain}); err != nil {
-		refuseCSRF(w, r, loc)
-		return
-	}
-	if !h.reportsAllowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ViewUserReports) {
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, maxParsed))

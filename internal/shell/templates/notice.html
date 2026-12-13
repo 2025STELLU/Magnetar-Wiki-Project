@@ -1,10 +1,8 @@
 {{define "notice.html"}}
-<div class="wikit-scope">
-  <div class="auth-shell">
+<div class="wikit-scope mw-account">
+  <main class="auth-shell">
     <div class="auth-column">
-      <div class="auth-mark">
-        {{if .AuthIcon}}<img src="{{esc .AuthIcon}}" alt="{{esc .SiteTitle}}">{{else}}<img src="{{.Asset "images/wikitHana.png"}}" alt="ProjectWikit">{{end}}
-      </div>
+      {{template "account_brand" .}}
       <div class="auth-heading">
         <h1 class="h1">{{esc .Heading}}</h1>
       </div>
@@ -15,6 +13,6 @@
       </div>
       {{end}}
     </div>
-  </div>
+  </main>
 </div>
 {{end}}

@@ -1,0 +1,182 @@
+/* MagnetarWiki · inline article tools */
+#action-area > .mw-tool-panel {
+  --panel-tint: color-mix(in srgb, var(--mw-accent) 6%, var(--mw-surface));
+  box-sizing: border-box;
+  margin-block: 16px 6px;
+  padding: clamp(14px, 2.2vw, 24px);
+  border: 1px solid var(--mw-border);
+  border-radius: var(--mw-radius);
+  background: var(--mw-surface);
+  background: linear-gradient(var(--panel-tint), var(--mw-surface) 90px);
+  color: var(--mw-text);
+  font: 15px/1.65 var(--mw-font);
+  overflow-wrap: anywhere;
+  box-shadow: 0 5px 16px #102c5509;
+}
+#action-area > .mw-tool-panel .action-area-close + h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+  min-height: 36px;
+  font-size: clamp(18px, 2vw, 21px);
+  letter-spacing: .025em;
+}
+#action-area > .mw-tool-panel .action-area-close + h1::before {
+  content: "";
+  flex: none;
+  width: 4px;
+  height: 1em;
+  border-radius: 3px;
+  background: var(--mw-accent);
+}
+#action-area > .mw-tool-panel :is(#who-rated-page-area, #revision-list) h2,
+#action-area > .mw-tool-panel[data-tool="backlinks"] h2 { font-size: 1.05em; margin-block: 18px 6px }
+#action-area > .mw-tool-panel :is(.buttons, .form-actions) {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+#action-area > .mw-tool-panel :is(.action-area-close, .buttons .btn, .w-rating-clear-rating-button, .w-upload-btn, .page-files .btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  max-width: 100%;
+  margin: 0;
+  box-sizing: border-box;
+  padding: 6px 13px;
+  border: 1px solid var(--mw-border);
+  background: var(--mw-surface);
+  border-radius: 9px;
+  color: var(--mw-text);
+  font: 500 14px/1.4 var(--mw-font);
+  cursor: pointer;
+  text-decoration: none;
+}
+#action-area > .mw-tool-panel .action-area-close { float: right; gap: 6px; margin-left: 8px }
+#action-area > .mw-tool-panel .action-area-close::before { content: "×"; font-size: 18px; line-height: 1 }
+#action-area > .mw-tool-panel .buttons .btn-primary { background: var(--mw-accent); color: var(--mw-accent-text); border-color: transparent }
+#action-area > .mw-tool-panel :is(.action-area-close, .buttons .btn, .w-rating-clear-rating-button, .w-upload-btn, .page-files .btn):enabled:hover,
+#action-area > .mw-tool-panel a:is(.action-area-close, .w-upload-btn, .page-files .btn):hover {
+  border-color: var(--mw-accent);
+  background: var(--mw-soft);
+  color: var(--mw-accent);
+}
+#action-area > .mw-tool-panel .buttons :disabled { opacity: .58; cursor: not-allowed }
+#action-area > .mw-tool-panel table.form { width: 100%; margin: 10px 0; border: 0 }
+#action-area > .mw-tool-panel table.form td { padding: 5px; border: none; background: transparent }
+#action-area > .mw-tool-panel table.form td:first-child { color: var(--mw-muted) }
+#action-area > .mw-tool-panel :is(table.form input.text, table.form select, #source-code textarea) {
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  background: var(--mw-surface);
+  border: 1px solid var(--mw-border);
+  border-radius: 9px;
+  color: var(--mw-text);
+}
+#action-area > .mw-tool-panel #source-code textarea { width: 100%; line-height: 1.55; font-family: ui-monospace, monospace; resize: vertical }
+
+/* Rating and favourites */
+#action-area > .mw-tool-panel[data-tool="rating"] .action-area-close + h1 + span > br,
+#action-area > .mw-tool-panel .article-rating-widgets-area > div > br { display: none }
+#action-area > .mw-tool-panel .article-rating-widgets-area { gap: 18px 32px; align-items: flex-start; margin-top: 12px }
+#action-area > .mw-tool-panel .article-rating-widgets-area > div:first-child { min-width: 0; display: grid; gap: 10px }
+#action-area > .mw-tool-panel .page-rate-widget-box { display: flex; flex-wrap: wrap; gap: 5px }
+#action-area > .mw-tool-panel .page-rate-widget-box :is(.rate-points,a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: var(--mw-soft);
+  color: var(--mw-accent);
+  min-width: 38px;
+  min-height: 38px;
+  font-weight: 650;
+}
+#action-area > .mw-tool-panel .page-rate-widget-box :is(.rate-points,a:hover) { color: var(--mw-accent-text); background: var(--mw-accent) }
+#action-area > .mw-tool-panel .page-rate-widget-box a { font-size: 18px }
+#action-area > .mw-tool-panel .w-rating-clear-rating-button { width: auto; justify-self: start; font-size: 13px }
+#action-area > .mw-tool-panel .w-rate-dist { flex: 1 1 230px; display: grid; gap: 6px; font: 600 14px/1.5 var(--mw-font); font-variant-numeric: tabular-nums }
+#action-area > .mw-tool-panel .w-rate-row { grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px }
+#action-area > .mw-tool-panel .w-rate-bar { width: auto; height: 8px; background: var(--mw-bg); box-shadow: inset 0 0 0 1px var(--mw-border) }
+#action-area > .mw-tool-panel .w-bar-fill { background: var(--mw-accent); transform-origin: left }
+#action-area > .mw-tool-panel .w-rate-row:last-child:not(:has(.w-afterstar)) .w-bar-fill { background: var(--mw-muted) }
+#action-area > .mw-tool-panel .w-rate-stat { gap: 6px; text-align: right; color: var(--mw-muted) }
+#action-area > .mw-tool-panel .w-rate-stat > div { min-width: 4ch; width: auto; padding: 0 }
+#action-area > .mw-tool-panel .w-stars-rate-module { margin: 0 }
+#action-area > .mw-tool-panel .w-stars-rate-module :is(.w-stars-rate-rating,.w-stars-rate-votes,.w-stars-rate-number) {
+  clip-path: none;
+  color: var(--mw-text);
+  background: var(--mw-soft);
+  margin: 0;
+  border-radius: 8px;
+}
+#action-area > .mw-tool-panel .w-stars-rate-module .w-stars-rate-control { border-radius: 7px; box-shadow: none; border-color: var(--mw-border) }
+#action-area > .mw-tool-panel .w-favourite-star { display: inline-grid; place-items: center; background: var(--mw-soft); width: 48px; height: 48px; border-radius: 13px; vertical-align: middle }
+#action-area > .mw-tool-panel .w-favourite-star .fas { color: #c27a08 }
+#action-area > .mw-tool-panel .w-favourite-count { margin-left: 8px; font-weight: 600 }
+
+/* Revisions and attachments */
+#action-area > .mw-tool-panel[data-tool="files"] > div { min-height: 0 }
+#action-area > .mw-tool-panel #revision-list,
+#action-area > .mw-tool-panel .w-files-area { overflow-x: auto; overscroll-behavior-inline: contain; padding: 4px }
+#action-area > .mw-tool-panel #revision-list .buttons { margin: 0 0 12px; justify-content: flex-start }
+#action-area > .mw-tool-panel :is(table.page-history,table.page-files) {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  min-width: 34rem;
+  font-size: 14px;
+  border: 1px solid var(--mw-border);
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 0;
+}
+#action-area > .mw-tool-panel :is(table.page-history,table.page-files) :is(th,td) {
+  background: var(--mw-surface);
+  color: var(--mw-text);
+  border: 0;
+  border-bottom: 1px solid var(--mw-border);
+  padding: 9px 10px;
+}
+#action-area > .mw-tool-panel table.page-history tr:first-child td,
+#action-area > .mw-tool-panel table.page-files th { background: var(--mw-soft); font-weight: 650 }
+#action-area > .mw-tool-panel :is(.page-history,.page-files) tr:hover td { background: var(--panel-tint) }
+#action-area > .mw-tool-panel .page-history tr td .action { display: inline-block; color: var(--mw-accent); border-color: var(--mw-border); border-radius: 5px; padding: 1px 6px }
+#action-area > .mw-tool-panel .w-upload-files .w-upload-control {
+  border: 1px dashed var(--mw-accent);
+  padding: 18px;
+  background: var(--panel-tint);
+  color: var(--mw-accent);
+  box-shadow: none;
+  border-radius: 12px;
+}
+#action-area > .mw-tool-panel .w-upload-control:focus-within { outline: 2px solid var(--mw-accent); outline-offset: 2px }
+#action-area > .mw-tool-panel .w-upload-files .w-upload-info { flex-wrap: wrap; gap: 6px }
+@media (max-width: 560px) {
+  #action-area > .mw-tool-panel table.form { table-layout: fixed }
+  #action-area > .mw-tool-panel table.form tr > td:first-child:not(:only-child) { width: 27%; white-space: normal }
+  #action-area > .mw-tool-panel .buttons .btn { flex: 1 1 auto; min-height: 42px }
+  #action-area > .mw-tool-panel .article-rating-widgets-area { flex-direction: column; align-items: stretch }
+  #action-area > .mw-tool-panel .w-rate-dist { flex-basis: auto }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #action-area > .mw-tool-panel { animation: mw-panel-enter 180ms ease-out }
+  #action-area > .mw-tool-panel .w-bar-fill { animation: mw-bar-grow 320ms ease-out }
+  #action-area > .mw-tool-panel :is(.btn, .w-favourite-star, .w-rate-module a, .w-rating-clear-rating-button) {
+    transition: background-color 140ms, color 140ms, border-color 140ms, transform 140ms;
+  }
+  #action-area > .mw-tool-panel .w-favourite-star:hover { transform: translateY(-2px) rotate(-6deg) }
+}
+@keyframes mw-panel-enter { from { opacity: 0; transform: translateY(7px) } }
+@keyframes mw-bar-grow { from { transform: scaleX(0) } }

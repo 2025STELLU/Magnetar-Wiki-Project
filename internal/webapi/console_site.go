@@ -1,18 +1,17 @@
 package webapi
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/2025STELLU/MagnetarWiki/internal/auth"
-	"github.com/2025STELLU/MagnetarWiki/internal/csrf"
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
-	"github.com/2025STELLU/MagnetarWiki/internal/repo"
 	"github.com/2025STELLU/MagnetarWiki/internal/site"
 	"github.com/2025STELLU/MagnetarWiki/internal/timezone"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikijson"
@@ -49,30 +48,6 @@ func (h *ConsoleSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// allowed mirrors Console.allowed: signed in + holds every named permission.
-func (h *ConsoleSite) allowed(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer, wanted ...string) bool {
-	ctx := r.Context()
-	user := auth.FromContext(ctx)
-	if user == nil {
-		writeJSON(w, http.StatusUnauthorized, field("error", loc.T("api-login-required")))
-		return false
-	}
-	subject, err := repo.NewPerms(ctx, h.deps.DB).Subject(user, time.Now())
-	if err != nil {
-		h.deps.log().Error("resolve permissions", "user", user.ID, "err", err)
-		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
-		return false
-	}
-	held := perms.Resolve(subject, nil)
-	for _, name := range wanted {
-		if !held.Has(name) {
-			writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
-			return false
-		}
-	}
-	return true
-}
-
 var (
 	siteSlugPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
@@ -83,26 +58,52 @@ var (
 
 // siteSettingsBody is the JSON shape the console form sends and receives.
 type siteSettingsBody struct {
-	Slug            string  `json:"slug"`
-	Title           string  `json:"title"`
-	Headline        string  `json:"headline"`
-	Domain          string  `json:"domain"`
-	MediaDomain     string  `json:"media_domain"`
-	HomePage        string  `json:"home_page"`
-	FooterLicense   string  `json:"footer_license"`
-	SignupNotice    string  `json:"signup_notice"`
-	PasswordHelp    string  `json:"password_help"`
-	EmailPolicy     string  `json:"email_policy"`
-	Language        string  `json:"language"`
-	TimeZone        string  `json:"time_zone"`
-	ThemeID         *int64  `json:"theme_id"`
-	SystemThemeID   *int64  `json:"system_theme_id"`
-	RatingMode      string  `json:"rating_mode"`
-	CreateTags      string  `json:"create_tags"`
+	Slug           string          `json:"slug"`
+	Title          string          `json:"title"`
+	Headline       string          `json:"headline"`
+	Domain         string          `json:"domain"`
+	MediaDomain    string          `json:"media_domain"`
+	HomePage       string          `json:"home_page"`
+	FooterLicense  string          `json:"footer_license"`
+	SignupNotice   string          `json:"signup_notice"`
+	PasswordHelp   string          `json:"password_help"`
+	EmailPolicy    string          `json:"email_policy"`
+	Language       string          `json:"language"`
+	TimeZone       string          `json:"time_zone"`
+	ThemeID        *int64          `json:"theme_id"`
+	SystemThemeID  *int64          `json:"system_theme_id"`
+	RatingMode     string          `json:"rating_mode"`
+	CreateTags     string          `json:"create_tags"`
+	DefaultRoleID  json.RawMessage `json:"default_role_id,omitempty"`
+	VerifiedRoleID json.RawMessage `json:"verified_role_id,omitempty"`
+}
+
+func (h *ConsoleSite) autoRoles(ctx context.Context, siteID int64) ([]db.RoleChoice, error) {
+	actor := auth.FromContext(ctx)
+	var rank int
+	if !actor.IsSuperuser {
+		var err error
+		rank, err = h.deps.DB.OperationIndex(ctx, siteID, actor.ID)
+		if err != nil {
+			return nil, err
+		}
+	}
+	rows, err := h.deps.DB.SiteAutoRoles(ctx, siteID)
+	if err != nil {
+		return nil, err
+	}
+	choices := rows[:0]
+	for _, role := range rows {
+		if assignableConsoleRole(role.Slug, role.Index, rank, actor.IsSuperuser) {
+			choices = append(choices, role)
+		}
+	}
+	return choices, nil
 }
 
 func (h *ConsoleSite) getSettings(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.allowed(w, r, loc, perms.ManageSite) {
+	granted, ok := h.deps.consoleGrants(w, r, loc, nil, perms.ManageSite)
+	if !ok {
 		return
 	}
 	ctx := r.Context()
@@ -122,6 +123,25 @@ func (h *ConsoleSite) getSettings(w http.ResponseWriter, r *http.Request, loc *i
 		h.deps.log().Error("site themes", "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
 		return
+	}
+
+	var roleSettings any
+	if granted.Has(perms.ManagePermissions) {
+		choices, err := h.autoRoles(ctx, current.ID)
+		if err != nil {
+			h.deps.log().Error("site automatic roles", "err", err)
+			writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
+			return
+		}
+		options := make(wikijson.Array, 0, len(choices))
+		for _, role := range choices {
+			options = append(options, wikijson.Object{{Key: "id", Value: role.ID}, {Key: "name", Value: role.Label()}})
+		}
+		roleSettings = wikijson.Object{
+			{Key: "default_role_id", Value: int64OrNull(current.DefaultRoleID)},
+			{Key: "verified_role_id", Value: int64OrNull(current.VerifiedRoleID)},
+			{Key: "choices", Value: options},
+		}
 	}
 
 	themeList := make(wikijson.Array, 0, len(themes))
@@ -161,6 +181,7 @@ func (h *ConsoleSite) getSettings(w http.ResponseWriter, r *http.Request, loc *i
 			{Key: "rating_mode", Value: settings.RatingMode},
 			{Key: "create_tags", Value: settings.CreateTags},
 		}},
+		{Key: "roles", Value: roleSettings},
 		{Key: "themes", Value: themeList},
 		{Key: "languages", Value: langList},
 		{Key: "rating_modes", Value: siteRatingModes},
@@ -184,26 +205,27 @@ func int64OrNull(v *int64) any {
 
 func (h *ConsoleSite) saveSettings(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
 	ctx := r.Context()
-	current := site.FromContext(ctx)
+	current := consoleWriteSite(w, r, loc)
 	if current == nil {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-page-not-found")))
 		return
 	}
-	if err := csrf.Verify(r, []string{current.Domain, current.MediaDomain}); err != nil {
-		refuseCSRF(w, r, loc)
-		return
-	}
-	if !h.allowed(w, r, loc, perms.ManageSite) {
+	granted, ok := h.deps.consoleGrants(w, r, loc, nil, perms.ManageSite)
+	if !ok {
 		return
 	}
 
 	var body siteSettingsBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-invalid-request")))
+		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
+		return
+	}
+	changes := db.ConsoleSiteEdit{Actor: auth.FromContext(ctx), Default: body.DefaultRoleID != nil, Verified: body.VerifiedRoleID != nil}
+	if (changes.Default || changes.Verified) && !granted.Has(perms.ManagePermissions) {
+		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
 		return
 	}
 	if problem := checkConsoleSite(h.deps.Bundle, body); problem != "" {
-		writeJSON(w, http.StatusBadRequest, field("error", problem))
+		writeJSON(w, http.StatusBadRequest, field("error", loc.T(problem)))
 		return
 	}
 
@@ -227,19 +249,27 @@ func (h *ConsoleSite) saveSettings(w http.ResponseWriter, r *http.Request, loc *
 		RatingMode: body.RatingMode,
 		CreateTags: body.CreateTags,
 	}
-	// Role-related site fields (default/verified roles, membership password)
-	// stay in the old /-/admin for now; the console only touches the rest.
-	if err := h.deps.DB.SaveSite(ctx, &next, settings, false); err != nil {
+	// Decode into fresh pointers; the site context may share its snapshot across requests.
+	next.DefaultRoleID, next.VerifiedRoleID = nil, nil
+	if (changes.Default && json.Unmarshal(body.DefaultRoleID, &next.DefaultRoleID) != nil) ||
+		(changes.Verified && json.Unmarshal(body.VerifiedRoleID, &next.VerifiedRoleID) != nil) {
+		writeJSON(w, http.StatusBadRequest, field("error", loc.T("console.site-bad-role")))
+		return
+	}
+	if err := h.deps.DB.SaveConsoleSite(ctx, &next, settings, changes); err != nil {
+		if errors.Is(err, db.ErrNotFound) {
+			writeJSON(w, http.StatusBadRequest, field("error", loc.T("console.site-bad-role")))
+			return
+		}
 		h.deps.log().Error("save site settings", "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
 		return
 	}
-	logAdminAction(ctx, h.deps, db.AdminChanged, "site", siteID(ctx), next.Title)
 
 	resp := wikijson.Object{{Key: "ok", Value: true}}
 	if next.Domain != current.Domain || next.MediaDomain != current.MediaDomain {
 		resp = append(resp, wikijson.Field{Key: "warning",
-			Value: "域名已修改为 " + next.Domain + "，请确认 DNS 解析已生效，否则站点可能无法访问。"})
+			Value: loc.T("console.site-domain-changed", "domain", next.Domain)})
 	}
 	out, err := wikijson.Marshal(resp)
 	if err != nil {
@@ -250,25 +280,25 @@ func (h *ConsoleSite) saveSettings(w http.ResponseWriter, r *http.Request, loc *
 	writeJSON(w, http.StatusOK, out)
 }
 
-// checkConsoleSite mirrors the old admin's checkSite validation.
+// checkConsoleSite returns the first validation error key, or an empty string.
 func checkConsoleSite(bundle *i18n.Bundle, b siteSettingsBody) string {
 	switch {
 	case !siteSlugPattern.MatchString(strings.TrimSpace(b.Slug)):
-		return "站点标识格式不正确（只允许字母、数字、下划线和连字符）"
+		return "console.site-bad-slug"
 	case strings.TrimSpace(b.Title) == "":
-		return "站点标题不能为空"
+		return "console.site-no-title"
 	case !site.ValidHost(strings.TrimSpace(b.Domain)) || !site.ValidHost(strings.TrimSpace(b.MediaDomain)):
-		return "域名格式不正确"
+		return "console.site-bad-domain"
 	case strings.TrimSpace(b.HomePage) == "":
-		return "首页页面名不能为空"
+		return "console.site-no-home"
 	case !contains(siteEmailPolicy, b.EmailPolicy):
-		return "邮箱策略取值不正确"
+		return "console.site-bad-policy"
 	case !bundle.Has(b.Language):
-		return "语言取值不正确"
+		return "console.site-bad-language"
 	case !timezone.Valid(strings.TrimSpace(b.TimeZone)):
-		return "时区取值不正确"
+		return "console.site-bad-time-zone"
 	case !contains(siteRatingModes, b.RatingMode) || !contains(siteTagModes, b.CreateTags):
-		return "功能开关取值不正确"
+		return "console.site-bad-mode"
 	}
 	return ""
 }

@@ -36,51 +36,51 @@ import (
 )
 
 type pageStack struct {
-	articles      http.Handler
-	code          http.Handler
-	html          http.Handler
-	theme         http.Handler
-	moduleAPI     http.Handler
-	preview       http.Handler
-	profile       http.Handler
-	profileForm   http.Handler
-	reactivePages http.Handler
-	notifyAPI     http.Handler
-	subscribeAPI  http.Handler
-	messageAPI    http.Handler
-	userAPI       http.Handler
-	adminAPI      http.Handler
-	consoleAPI    http.Handler
-	consoleRolesAPI http.Handler
-	consoleSiteAPI  http.Handler
-	consoleReportsAPI http.Handler
-	consolePagesAPI http.Handler
-	consoleTagsAPI http.Handler
-	consolePageCatsAPI http.Handler
-	consoleForumAPI http.Handler
+	articles             http.Handler
+	code                 http.Handler
+	html                 http.Handler
+	theme                http.Handler
+	moduleAPI            http.Handler
+	preview              http.Handler
+	profile              http.Handler
+	profileForm          http.Handler
+	reactivePages        http.Handler
+	notifyAPI            http.Handler
+	subscribeAPI         http.Handler
+	messageAPI           http.Handler
+	userAPI              http.Handler
+	adminAPI             http.Handler
+	consoleAPI           http.Handler
+	consoleRolesAPI      http.Handler
+	consoleSiteAPI       http.Handler
+	consoleReportsAPI    http.Handler
+	consolePagesAPI      http.Handler
+	consoleTagsAPI       http.Handler
+	consolePageCatsAPI   http.Handler
+	consoleForumAPI      http.Handler
 	consoleForumPostsAPI http.Handler
-	consoleTicketsAPI http.Handler
-	consoleInvitesAPI http.Handler
-	consoleAdminLogAPI http.Handler
-	consoleThemesAPI http.Handler
-	checkinAPI    http.Handler
-	login         http.Handler
-	logout        http.Handler
-	signup        http.Handler
-	accept        http.Handler
-	reset         http.Handler
-	tickets       http.Handler
-	emailLinks    http.Handler
-	settings      http.Handler
-	adminPages    http.Handler
-	allArticles   http.Handler
-	favesAPI      http.Handler
-	ownRowsAPI    http.Handler
-	articleAPI    http.Handler
-	fileAPI       http.Handler
-	systemMissing http.Handler
-	unresolved    http.Handler
-	close         func()
+	consoleTicketsAPI    http.Handler
+	consoleInvitesAPI    http.Handler
+	consoleAdminLogAPI   http.Handler
+	consoleThemesAPI     http.Handler
+	checkinAPI           http.Handler
+	login                http.Handler
+	logout               http.Handler
+	signup               http.Handler
+	accept               http.Handler
+	reset                http.Handler
+	tickets              http.Handler
+	emailLinks           http.Handler
+	settings             http.Handler
+	adminPages           http.Handler
+	allArticles          http.Handler
+	favesAPI             http.Handler
+	ownRowsAPI           http.Handler
+	articleAPI           http.Handler
+	fileAPI              http.Handler
+	systemMissing        http.Handler
+	unresolved           http.Handler
+	close                func()
 }
 
 type limits struct {
@@ -121,50 +121,50 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	}
 
 	stack := &pageStack{
-		articles:      pages,
-		code:          localitem.NewCode(items),
-		html:          localitem.NewHTML(items),
-		theme:         localitem.NewTheme(items),
-		moduleAPI:     webapi.New(api, next),
-		preview:       webapi.NewPreview(api),
-		articleAPI:    webapi.NewArticles(api, next),
-		allArticles:   webapi.NewAllArticles(api, next),
-		fileAPI:       webapi.NewFileItems(api, next),
-		profile:       userpage.New(profiles),
-		profileForm:   userpage.NewEdit(profiles),
-		reactivePages: userpage.NewReactive(profiles),
-		notifyAPI:     webapi.NewNotifications(api, next),
-		subscribeAPI:  webapi.NewSubscriptions(api, next),
-		messageAPI:    webapi.NewMessages(api, next),
-		userAPI:       webapi.NewUsers(api, next),
-		adminAPI:      webapi.NewAdmin(api, next),
-		consoleAPI:    webapi.NewConsole(api, next),
-		consoleRolesAPI: webapi.NewConsoleRoles(api, next),
-		consoleSiteAPI:  webapi.NewConsoleSite(api, next),
-		consoleReportsAPI: webapi.NewConsoleReports(api, next),
-		consolePagesAPI: webapi.NewConsolePages(api, next),
-		consoleTagsAPI: webapi.NewConsoleTags(api, next),
-		consolePageCatsAPI: webapi.NewConsolePageCats(api, next),
-		consoleForumAPI: webapi.NewConsoleForum(api, next),
+		articles:             pages,
+		code:                 localitem.NewCode(items),
+		html:                 localitem.NewHTML(items),
+		theme:                localitem.NewTheme(items),
+		moduleAPI:            webapi.New(api, next),
+		preview:              webapi.NewPreview(api),
+		articleAPI:           webapi.NewArticles(api, next),
+		allArticles:          webapi.NewAllArticles(api, next),
+		fileAPI:              webapi.NewFileItems(api, next),
+		profile:              userpage.New(profiles),
+		profileForm:          userpage.NewEdit(profiles),
+		reactivePages:        userpage.NewReactive(profiles),
+		notifyAPI:            webapi.NewNotifications(api, next),
+		subscribeAPI:         webapi.NewSubscriptions(api, next),
+		messageAPI:           webapi.NewMessages(api, next),
+		userAPI:              webapi.NewUsers(api, next),
+		adminAPI:             webapi.NewAdmin(api, next),
+		consoleAPI:           webapi.NewConsole(api, next),
+		consoleRolesAPI:      webapi.NewConsoleRoles(api, next),
+		consoleSiteAPI:       webapi.NewConsoleSite(api, next),
+		consoleReportsAPI:    webapi.NewConsoleReports(api, next),
+		consolePagesAPI:      webapi.NewConsolePages(api, next),
+		consoleTagsAPI:       webapi.NewConsoleTags(api, next),
+		consolePageCatsAPI:   webapi.NewConsolePageCats(api, next),
+		consoleForumAPI:      webapi.NewConsoleForum(api, next),
 		consoleForumPostsAPI: webapi.NewConsoleForumPosts(api, next),
-		consoleTicketsAPI: webapi.NewConsoleTickets(api, next),
-		consoleInvitesAPI: webapi.NewConsoleInvites(api, next),
-		consoleAdminLogAPI: webapi.NewConsoleAdminLog(api, next),
-		consoleThemesAPI: webapi.NewConsoleThemes(api, next),
-		checkinAPI:    webapi.NewCheckin(api, next),
-		login:         next,
-		logout:        next,
-		signup:        next,
-		accept:        next,
-		reset:         next,
-		tickets:       next,
-		emailLinks:    next,
-		settings:      next,
-		adminPages:    next,
-		favesAPI:      webapi.NewFavourites(api, next),
-		ownRowsAPI:    webapi.NewOwnRows(api, next),
-		close:         closeEngine,
-		unresolved:    site.NewUnresolved(bundle, static.NewAssets(assets)),
+		consoleTicketsAPI:    webapi.NewConsoleTickets(api, next),
+		consoleInvitesAPI:    webapi.NewConsoleInvites(api, next),
+		consoleAdminLogAPI:   webapi.NewConsoleAdminLog(api, next),
+		consoleThemesAPI:     webapi.NewConsoleThemes(api, next),
+		checkinAPI:           webapi.NewCheckin(api, next),
+		login:                next,
+		logout:               next,
+		signup:               next,
+		accept:               next,
+		reset:                next,
+		tickets:              next,
+		emailLinks:           next,
+		settings:             next,
+		adminPages:           next,
+		favesAPI:             webapi.NewFavourites(api, next),
+		ownRowsAPI:           webapi.NewOwnRows(api, next),
+		close:                closeEngine,
+		unresolved:           site.NewUnresolved(bundle, static.NewAssets(assets)),
 	}
 	store := session.New(secret)
 	verifier, err := claimVerifier(conn, p, cfg.Wikidot, bundle, log)

@@ -90,9 +90,9 @@ jobs:
 
       - uses: actions/upload-artifact@v6
         with:
-          name: pwikit-${{ matrix.platform }}
+          name: magnetar-${{ matrix.platform }}
           path: |
-            dist/pwikit-*
+            dist/magnetar-*
             dist/libftml_capi-*
           if-no-files-found: error
           retention-days: 14
@@ -161,7 +161,7 @@ jobs:
 
       - uses: actions/download-artifact@v7
         with:
-          pattern: pwikit-*
+          pattern: magnetar-*
           path: dist
           merge-multiple: true
 

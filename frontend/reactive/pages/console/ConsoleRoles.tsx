@@ -2,11 +2,14 @@ import * as React from 'react'
 import { useEffect, useState } from 'react'
 import {
   ConsoleRole,
+  ConsoleRoleCategory,
   deleteRole,
+  deleteRoleCategory,
   listPermissions,
   listRoles,
   PermissionInfo,
   saveRole,
+  saveRoleCategory,
 } from '~api/console-roles'
 import useConstCallback from '~util/const-callback'
 import { t } from '~util/i18n'
@@ -27,12 +30,18 @@ const groupLabel = (g: string) => t(`console.roles.group_${g}`)
 
 const ConsoleRoles: React.FC = () => {
   const [roles, setRoles] = useState<ConsoleRole[]>([])
+  const [categories, setCategories] = useState<ConsoleRoleCategory[]>([])
+  const [categoryId, setCategoryId] = useState<number | null>(null)
+  const [editingCategory, setEditingCategory] = useState<number | null>(null)
+  const [categoryName, setCategoryName] = useState('')
+  const [mayGrant, setMayGrant] = useState(false)
   const [permissions, setPermissions] = useState<PermissionInfo[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedId, setSelectedId] = useState<number | 'new' | null>(null)
   const [slug, setSlug] = useState('')
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
+  const [permissionsEdited, setPermissionsEdited] = useState(false)
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const [denied, setDenied] = useState<Set<string>>(new Set())
   const [saving, setSaving] = useState(false)
@@ -43,6 +52,8 @@ const ConsoleRoles: React.FC = () => {
     try {
       const [r, p] = await Promise.all([listRoles(), listPermissions()])
       setRoles(r.roles)
+      setCategories(r.categories)
+      setMayGrant(r.may_grant)
       setPermissions(p.permissions)
     } catch {
       setNotice({ kind: 'error', text: t('console.roles.load_failed') })
@@ -59,20 +70,26 @@ const ConsoleRoles: React.FC = () => {
     selectedId === 'new' ? null : roles.find(r => r.id === selectedId) || null
 
   const pick = useConstCallback((r: ConsoleRole) => {
+    if (saving) return
     setSelectedId(r.id)
+    setCategoryId(r.category_id)
     setSlug(r.slug)
     setName(r.name)
     setDescription(r.description)
+    setPermissionsEdited(false)
     setChecked(new Set(r.permissions))
     setDenied(new Set(r.deny || []))
     setNotice(null)
   })
 
   const startNew = useConstCallback(() => {
+    if (saving) return
     setSelectedId('new')
+    setCategoryId(null)
     setSlug('')
     setName('')
     setDescription('')
+    setPermissionsEdited(false)
     setChecked(new Set())
     setDenied(new Set())
     setNotice(null)
@@ -80,6 +97,7 @@ const ConsoleRoles: React.FC = () => {
 
   // 三态循环：未设置 → 允许 → 拒绝 → 未设置。拒绝优先于允许。
   const togglePerm = useConstCallback((key: string) => {
+    setPermissionsEdited(true)
     if (denied.has(key)) {
       setDenied(prev => {
         const next = new Set(prev)
@@ -101,7 +119,7 @@ const ConsoleRoles: React.FC = () => {
 
   const onSave = useConstCallback(async () => {
     if (saving) return
-    if (!/^[a-z0-9_]+$/.test(slug.trim())) {
+    if (slug.trim() !== selected?.slug && !/^[a-z0-9_]+$/.test(slug.trim())) {
       setNotice({ kind: 'error', text: t('console.roles.bad_slug') })
       return
     }
@@ -113,11 +131,11 @@ const ConsoleRoles: React.FC = () => {
     try {
       await saveRole({
         id: selectedId === 'new' ? undefined : (selectedId as number),
+        category_id: categoryId,
         slug: slug.trim(),
         name: name.trim(),
         description: description.trim(),
-        permissions: [...checked],
-        deny: [...denied],
+        ...(mayGrant && permissionsEdited ? { permissions: [...checked], deny: [...denied] } : {}),
       })
       setNotice({ kind: 'ok', text: t('console.roles.saved') })
       await reload()
@@ -145,6 +163,32 @@ const ConsoleRoles: React.FC = () => {
     }
   })
 
+  const onCategoryWrite = useConstCallback(async (remove: boolean) => {
+    if (saving || (remove && editingCategory == null)) return
+    if (!remove && !categoryName.trim()) {
+      setNotice({ kind: 'error', text: t('console.roles.category_name_required') })
+      return
+    }
+    if (remove && !window.confirm(t('console.roles.delete_category_confirm'))) return
+    setSaving(true)
+    try {
+      if (remove && editingCategory != null) {
+        await deleteRoleCategory(editingCategory)
+        if (categoryId === editingCategory) setCategoryId(null)
+      } else {
+        await saveRoleCategory({ id: editingCategory ?? undefined, name: categoryName.trim() })
+      }
+      setEditingCategory(null)
+      setCategoryName('')
+      setNotice({ kind: 'ok', text: t(remove ? 'console.roles.deleted' : 'console.roles.saved') })
+      await reload()
+    } catch {
+      setNotice({ kind: 'error', text: t(remove ? 'console.roles.delete_failed' : 'console.roles.save_failed') })
+    } finally {
+      setSaving(false)
+    }
+  })
+
   const levelRoles = roles.filter(r => r.is_level_role).sort((a, b) => a.level - b.level)
   const otherRoles = roles.filter(r => !r.is_level_role)
 
@@ -154,6 +198,7 @@ const ConsoleRoles: React.FC = () => {
   })).filter(g => g.items.length > 0)
 
   const isLevelRole = !!selected?.is_level_role
+  const locked = isLevelRole || !!selected?.is_builtin
 
   return (
     <>
@@ -164,11 +209,50 @@ const ConsoleRoles: React.FC = () => {
       {loading ? (
         <Styled.Loading>{t('console.roles.loading')}</Styled.Loading>
       ) : (
-        <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start' }}>
-          <div style={{ minWidth: 240, flexShrink: 0 }}>
+        <Styled.Split>
+          <div style={{ minWidth: 0 }}>
             <Styled.Button onClick={startNew} style={{ marginBottom: 12 }}>
               {t('console.roles.new_role')}
             </Styled.Button>
+            <Styled.Field>
+              <Styled.Label htmlFor="role-category-editor">{t('console.roles.categories_title')}</Styled.Label>
+              <Styled.Input
+                as="select"
+                id="role-category-editor"
+                value={editingCategory ?? ''}
+                disabled={saving}
+                onChange={e => {
+                  const cat = categories.find(c => c.id === Number(e.target.value))
+                  setEditingCategory(cat?.id ?? null)
+                  setCategoryName(cat?.name ?? '')
+                  setNotice(null)
+                }}
+              >
+                <option value="">{t('console.roles.new_category')}</option>
+                {categories.map(c => (
+                  <option key={c.id} value={c.id}>
+                    {t('console.roles.category_count', { name: c.name, count: c.roles })}
+                  </option>
+                ))}
+              </Styled.Input>
+              <Styled.Input
+                value={categoryName}
+                placeholder={t('console.roles.category_name')}
+                aria-label={t('console.roles.category_name')}
+                onChange={e => setCategoryName(e.target.value)}
+                disabled={saving}
+              />
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                <Styled.Button onClick={() => onCategoryWrite(false)} disabled={saving || !categoryName.trim()}>
+                  {t(editingCategory == null ? 'console.roles.new_category' : 'console.roles.rename_category')}
+                </Styled.Button>
+                {editingCategory != null && (
+                  <Styled.Button onClick={() => onCategoryWrite(true)} disabled={saving}>
+                    {t('console.roles.delete')}
+                  </Styled.Button>
+                )}
+              </div>
+            </Styled.Field>
             <Styled.Label>{t('console.roles.level_roles')}</Styled.Label>
             <Styled.Table>
               <tbody>
@@ -182,8 +266,8 @@ const ConsoleRoles: React.FC = () => {
                     }}
                   >
                     <td>
-                      <strong>Lv{r.level}</strong>
-                      <span style={{ marginLeft: 8, color: '#888' }}>{r.name}</span>
+                      <Styled.RowButton type="button"><strong>Lv{r.level}</strong></Styled.RowButton>
+                      <span style={{ marginLeft: 8, color: 'var(--muted)' }}>{r.name}</span>
                     </td>
                   </tr>
                 ))}
@@ -202,8 +286,8 @@ const ConsoleRoles: React.FC = () => {
                     }}
                   >
                     <td>
-                      <strong>{r.slug}</strong>
-                      <span style={{ marginLeft: 8, color: '#888' }}>{r.name}</span>
+                      <Styled.RowButton type="button"><strong>{r.slug}</strong></Styled.RowButton>
+                      <span style={{ marginLeft: 8, color: 'var(--muted)' }}>{r.name}</span>
                     </td>
                   </tr>
                 ))}
@@ -226,8 +310,8 @@ const ConsoleRoles: React.FC = () => {
                   <Styled.Label>{t('console.roles.slug_label')}</Styled.Label>
                   <Styled.Input
                     value={slug}
-                    disabled={isLevelRole}
-                    placeholder="my_role"
+                    disabled={saving || locked}
+                    placeholder={t('console.roles.slug_example')}
                     onChange={e => setSlug(e.target.value)}
                   />
                   {isLevelRole && <Styled.Desc>{t('console.roles.level_slug_locked')}</Styled.Desc>}
@@ -243,7 +327,23 @@ const ConsoleRoles: React.FC = () => {
                   <Styled.Input value={description} onChange={e => setDescription(e.target.value)} />
                 </Styled.Field>
 
-                <Styled.Desc style={{ marginBottom: 8 }}>{t('console.roles.tristate_hint')}</Styled.Desc>
+                <Styled.Field>
+                  <Styled.Label htmlFor="role-category">{t('console.roles.category_label')}</Styled.Label>
+                  <Styled.Input
+                    as="select"
+                    id="role-category"
+                    value={categoryId ?? ''}
+                    onChange={e => setCategoryId(e.target.value ? Number(e.target.value) : null)}
+                    disabled={saving}
+                  >
+                    <option value="">{t('console.roles.no_category')}</option>
+                    {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </Styled.Input>
+                </Styled.Field>
+
+                <Styled.Desc style={{ marginBottom: 8 }}>
+                  {t(mayGrant ? 'console.roles.tristate_hint' : 'console.roles.permissions_read_only')}
+                </Styled.Desc>
 
                 {grouped.map(g => (
                   <div key={g.group} style={{ marginBottom: 16 }}>
@@ -259,6 +359,7 @@ const ConsoleRoles: React.FC = () => {
                           >
                             <button
                               type="button"
+                              disabled={saving || !mayGrant}
                               onClick={() => togglePerm(p.key)}
                               title={t(`console.roles.state_${st}`)}
                               style={{
@@ -286,9 +387,9 @@ const ConsoleRoles: React.FC = () => {
                   {selectedId !== 'new' && (
                     <Styled.Button
                       onClick={onDelete}
-                      disabled={saving || isLevelRole}
+                      disabled={saving || locked}
                       title={isLevelRole ? t('console.roles.level_delete_locked') : undefined}
-                      style={{ background: isLevelRole ? '#ccc' : '#a33' }}
+                      style={{ background: locked ? '#ccc' : '#a33' }}
                     >
                       {t('console.roles.delete')}
                     </Styled.Button>
@@ -297,7 +398,7 @@ const ConsoleRoles: React.FC = () => {
               </>
             )}
           </div>
-        </div>
+        </Styled.Split>
       )}
     </>
   )

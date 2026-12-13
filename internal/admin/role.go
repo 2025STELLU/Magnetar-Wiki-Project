@@ -312,10 +312,11 @@ func (h *Handler) roleCategories(w http.ResponseWriter, r *http.Request, loc *i1
 		if row.ID == 0 {
 			did = db.AdminCreated
 		}
-		if err := h.deps.DB.SaveRoleCategory(ctx, siteID(ctx), row); err != nil {
+		savedID, err := h.deps.DB.SaveRoleCategoryID(ctx, siteID(ctx), row)
+		if err != nil {
 			return err
 		}
-		h.noteID(r, did, roleCategorySlug, row.ID, row.Name)
+		h.noteID(r, did, roleCategorySlug, savedID, row.Name)
 		redirect(w, Prefix+roleCategorySlug+"/")
 		return nil
 	}

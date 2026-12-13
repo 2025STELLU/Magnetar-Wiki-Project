@@ -24,6 +24,7 @@ var perSiteTables = []string{
 	"web_userreport",
 	"web_userticket",
 	"magnetar_admin_log",
+	"magnetar_user_name_styles",
 	"web_externallink",
 }
 

@@ -6548,7 +6548,7 @@ SELECT pg_catalog.setval('public.web_rolepermissionsoverride_restrictions_id_seq
 
 SELECT pg_catalog.setval('public.web_settings_id_seq', 82, true);
 
-SELECT pg_catalog.setval('public.web_site_id_seq', 1, false);
+SELECT pg_catalog.setval('public.web_site_id_seq', 1, true);
 
 SELECT pg_catalog.setval('public.web_tag_id_seq', 6, true);
 

@@ -28,7 +28,7 @@ import (
 const (
 	defaultDir = "internal/pgbundle/archive"
 	mavenBase  = "https://repo1.maven.org/maven2/io/zonky/test/postgres"
-	linuxBase  = "https://github.com/kakushi-w/magnetar-postgres/releases/download"
+	linuxBase  = "https://github.com/kakushi-w/pwikit-postgres/releases/download"
 	linuxBuild = "2"
 )
 

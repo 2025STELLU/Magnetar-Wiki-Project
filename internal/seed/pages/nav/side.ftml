@@ -1,5 +1,6 @@
-++ 存在的页面：
+++ 浏览站点
 
-[[module listpages category="*" separate="False" prependLine="|| **标题** || **名称** ||"]]
-|| %%title_linked%% || %%fullname%% ||
-[[/module]]
+* [[[main|首页]]]
+* [[[search:site|搜索站点]]]
+* [[[forum:start|论坛]]]
+* [[[forum:recent-posts|最新讨论]]]

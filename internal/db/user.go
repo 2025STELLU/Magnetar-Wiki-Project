@@ -42,7 +42,7 @@ type User struct {
 	Level int
 
 	// MagnetarWiki: admin-assigned username styling. Nil means no styling.
-	// Filled by scanUser; list queries can use FillNameStyles instead.
+	// Set only for the current site.
 	NameStyle *NameStyle
 }
 
@@ -94,17 +94,31 @@ func firstNonEmpty(values ...string) string {
 
 const userColumns = `id, type, username, wikidot_username, display_name, avatar, is_active, inactive_until, is_superuser, is_forum_active, forum_inactive_until, can_send_direct_messages, email_verified_at, language, direct_messages_until, xp, level`
 
+// The left join keeps account and style lookups to one round trip.
+// A context without a site binds SQL NULL and never selects a style.
+const styledUserColumns = userColumns + `, COALESCE(ns.font_family, ''), COALESCE(ns.color, ''),
+    COALESCE(ns.gradient_from, ''), COALESCE(ns.gradient_to, ''), COALESCE(ns.gradient_direction, '')`
+const styledUserFrom = `FROM web_user
+LEFT JOIN magnetar_user_name_styles ns ON ns.user_id = web_user.id AND ns.site_id = $1`
+
+func styleSiteID(ctx context.Context) any {
+	if s := SiteFromContext(ctx); s != nil && s.ID > 0 {
+		return s.ID
+	}
+	return nil
+}
+
 var qUserByName = register("UserByName", `
-SELECT `+userColumns+`
-FROM web_user
-WHERE username = $1 OR wikidot_username = $1
+SELECT `+styledUserColumns+`
+`+styledUserFrom+`
+WHERE username = $2 OR wikidot_username = $2
 ORDER BY id
 LIMIT 1`)
 
 var qUserByWikidotName = register("UserByWikidotName", `
-SELECT `+userColumns+`
-FROM web_user
-WHERE type = 'wikidot' AND wikidot_username = $1
+SELECT `+styledUserColumns+`
+`+styledUserFrom+`
+WHERE type = 'wikidot' AND wikidot_username = $2
 ORDER BY id
 LIMIT 1`)
 
@@ -115,9 +129,9 @@ func (d *DB) UserByName(ctx context.Context, canonical string) (*User, error) {
 }
 
 var qUserByUsername = register("UserByUsername", `
-SELECT `+userColumns+`
-FROM web_user
-WHERE username = $1
+SELECT `+styledUserColumns+`
+`+styledUserFrom+`
+WHERE username = $2
 ORDER BY id
 LIMIT 1`)
 
@@ -128,14 +142,14 @@ func (d *DB) UserByUsername(ctx context.Context, name string) (*User, error) {
 }
 
 var qUserByID = register("UserByID", `
-SELECT `+userColumns+`
-FROM web_user
-WHERE id = $1`)
+SELECT `+styledUserColumns+`
+`+styledUserFrom+`
+WHERE id = $2`)
 
 func (d *DB) UserByID(ctx context.Context, id int64) (*User, error) {
 	var u User
-	dest, finish := userDest(&u)
-	err := d.pool.QueryRow(ctx, qUserByID, id).Scan(dest...)
+	dest, finish := styledUserDest(&u)
+	err := d.pool.QueryRow(ctx, qUserByID, styleSiteID(ctx), id).Scan(dest...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -143,14 +157,13 @@ func (d *DB) UserByID(ctx context.Context, id int64) (*User, error) {
 		return nil, fmt.Errorf("lookup user %d: %w", id, err)
 	}
 	finish()
-	d.fillNameStyle(ctx, &u)
 	return &u, nil
 }
 
 var qUserByDisplayName = register("UserByDisplayName", `
-SELECT `+userColumns+`
-FROM web_user
-WHERE lower(display_name) = lower($1)
+SELECT `+styledUserColumns+`
+`+styledUserFrom+`
+WHERE lower(display_name) = lower($2)
 ORDER BY id
 LIMIT 1`)
 
@@ -219,8 +232,8 @@ func (d *DB) SearchUsers(ctx context.Context, q string, limit int) ([]UserSearch
 
 func (d *DB) scanUser(ctx context.Context, sql, canonical string) (*User, error) {
 	var u User
-	dest, finish := userDest(&u)
-	err := d.pool.QueryRow(ctx, sql, canonical).Scan(dest...)
+	dest, finish := styledUserDest(&u)
+	err := d.pool.QueryRow(ctx, sql, styleSiteID(ctx), canonical).Scan(dest...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -228,15 +241,17 @@ func (d *DB) scanUser(ctx context.Context, sql, canonical string) (*User, error)
 		return nil, fmt.Errorf("lookup user %q: %w", canonical, err)
 	}
 	finish()
-	d.fillNameStyle(ctx, &u)
 	return &u, nil
 }
 
-// fillNameStyle attaches the admin-assigned username styling, if any.
-// A missing row is not an error; styling is optional.
-func (d *DB) fillNameStyle(ctx context.Context, u *User) {
-	if style, serr := d.GetNameStyle(ctx, u.ID); serr == nil {
-		u.NameStyle = style
+func styledUserDest(u *User) ([]any, func()) {
+	dest, finish := userDest(u)
+	var style NameStyle
+	return append(dest, &style.FontFamily, &style.Color, &style.GradientFrom, &style.GradientTo, &style.GradientDirection), func() {
+		finish()
+		if !style.IsEmpty() {
+			u.NameStyle = &style
+		}
 	}
 }
 
@@ -265,9 +280,9 @@ func deref(s *string) string {
 }
 
 var qUserForSession = register("UserForSession", `
-SELECT `+userColumns+`, password
-FROM web_user
-WHERE id = $1`)
+SELECT `+styledUserColumns+`, password
+`+styledUserFrom+`
+WHERE id = $2`)
 
 // UserForSession returns the password hash alongside the user because the
 // session carries a hash of it; a session opened under an older password has to
@@ -277,8 +292,8 @@ func (d *DB) UserForSession(ctx context.Context, id int64) (*User, string, error
 		u        User
 		password string
 	)
-	dest, finish := userDest(&u)
-	err := d.pool.QueryRow(ctx, qUserForSession, id).Scan(append(dest, &password)...)
+	dest, finish := styledUserDest(&u)
+	err := d.pool.QueryRow(ctx, qUserForSession, styleSiteID(ctx), id).Scan(append(dest, &password)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, "", ErrNotFound
 	}
@@ -286,7 +301,6 @@ func (d *DB) UserForSession(ctx context.Context, id int64) (*User, string, error
 		return nil, "", fmt.Errorf("lookup user %d: %w", id, err)
 	}
 	finish()
-	d.fillNameStyle(ctx, &u)
 	return &u, password, nil
 }
 
@@ -311,12 +325,12 @@ func (d *DB) UsernamesLower(ctx context.Context) (map[string]bool, error) {
 }
 
 var qAllUsers = register("AllUsers", `
-SELECT `+userColumns+`
-FROM web_user
+SELECT `+styledUserColumns+`
+`+styledUserFrom+`
 ORDER BY id`)
 
 func (d *DB) AllUsers(ctx context.Context) ([]User, error) {
-	rows, err := d.pool.Query(ctx, qAllUsers)
+	rows, err := d.pool.Query(ctx, qAllUsers, styleSiteID(ctx))
 	if err != nil {
 		return nil, fmt.Errorf("list users: %w", err)
 	}
@@ -325,7 +339,7 @@ func (d *DB) AllUsers(ctx context.Context) ([]User, error) {
 	var out []User
 	for rows.Next() {
 		var u User
-		dest, finish := userDest(&u)
+		dest, finish := styledUserDest(&u)
 		if err := rows.Scan(dest...); err != nil {
 			return nil, fmt.Errorf("scan user: %w", err)
 		}
@@ -339,18 +353,18 @@ func (d *DB) AllUsers(ctx context.Context) ([]User, error) {
 }
 
 var qUserByAnyName = register("UserByAnyName", `
-SELECT `+userColumns+`
-FROM web_user
-WHERE upper(username) = upper($1)
-	OR upper(wikidot_username) = upper($1)
-	OR upper(display_name) = upper($2)
+SELECT `+styledUserColumns+`
+`+styledUserFrom+`
+WHERE upper(username) = upper($2)
+	OR upper(wikidot_username) = upper($2)
+	OR upper(display_name) = upper($3)
 ORDER BY id
 LIMIT 1`)
 
 func (d *DB) UserByAnyName(ctx context.Context, canonical, raw string) (*User, error) {
 	var u User
-	dest, finish := userDest(&u)
-	err := d.pool.QueryRow(ctx, qUserByAnyName, canonical, raw).Scan(dest...)
+	dest, finish := styledUserDest(&u)
+	err := d.pool.QueryRow(ctx, qUserByAnyName, styleSiteID(ctx), canonical, raw).Scan(dest...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -358,7 +372,6 @@ func (d *DB) UserByAnyName(ctx context.Context, canonical, raw string) (*User, e
 		return nil, fmt.Errorf("look up user %q: %w", raw, err)
 	}
 	finish()
-	d.fillNameStyle(ctx, &u)
 	return &u, nil
 }
 
@@ -405,9 +418,9 @@ func (d *DB) SetLastLogin(ctx context.Context, id int64, at time.Time) error {
 }
 
 var qBotByAPIKey = register("BotByAPIKey", `
-SELECT `+userColumns+`
-FROM web_user
-WHERE type = 'bot' AND api_key = $1`)
+SELECT `+styledUserColumns+`
+`+styledUserFrom+`
+WHERE type = 'bot' AND api_key = $2`)
 
 func (d *DB) BotByAPIKey(ctx context.Context, key string) (*User, error) {
 	return d.scanUser(ctx, qBotByAPIKey, key)

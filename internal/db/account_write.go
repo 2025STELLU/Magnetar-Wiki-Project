@@ -106,9 +106,9 @@ func (d *DB) GrantRole(ctx context.Context, siteID, userID, roleID int64) error 
 }
 
 var qUserByEmail = register("UserByEmail", `
-SELECT `+userColumns+`
-FROM web_user
-WHERE lower(email) = lower($1) AND email <> ''
+SELECT `+styledUserColumns+`
+`+styledUserFrom+`
+WHERE lower(email) = lower($2) AND email <> ''
 ORDER BY id
 LIMIT 1`)
 
@@ -118,9 +118,9 @@ func (d *DB) UserByEmail(ctx context.Context, email string) (*User, error) {
 
 // Only a verified address is trusted with a way into the account.
 var qUserByVerifiedEmail = register("UserByVerifiedEmail", `
-SELECT `+userColumns+`
-FROM web_user
-WHERE lower(email) = lower($1) AND email <> '' AND email_verified_at IS NOT NULL
+SELECT `+styledUserColumns+`
+`+styledUserFrom+`
+WHERE lower(email) = lower($2) AND email <> '' AND email_verified_at IS NOT NULL
 ORDER BY id
 LIMIT 1`)
 

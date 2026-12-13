@@ -1,20 +1,18 @@
 {{define "login.html"}}
-<div class="wikit-scope">
-  <div class="auth-shell">
+<div class="wikit-scope mw-account">
+  <main class="auth-shell">
     <form method="POST" class="auth-column">
       <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
 
-      <div class="auth-mark">
-        {{if .AuthIcon}}<img src="{{esc .AuthIcon}}" alt="{{esc .SiteTitle}}">{{else}}<img src="{{.Asset "images/wikitHana.png"}}" alt="ProjectWikit">{{end}}
-      </div>
+      {{template "account_brand" .}}
 
       <div class="auth-heading">
         <h1 class="h1">{{.T "login.title"}}</h1>
       </div>
 
       {{if .Error}}
-      <div class="error-inline">
-        <span class="marker">ERR</span>
+      <div class="error-inline" role="alert">
+        <span class="marker" aria-hidden="true">!</span>
         <span>{{esc .Error}}</span>
       </div>
       {{end}}
@@ -22,7 +20,7 @@
       <div class="form-block">
         <div class="form-row">
           <label class="label" for="id_username">{{.T "login.username"}}</label>
-          <input type="text" name="username" id="id_username" value="{{esc .Username}}" autocomplete="username" autocapitalize="none" maxlength="150" required autofocus placeholder="username">
+          <input type="text" name="username" id="id_username" value="{{esc .Username}}" autocomplete="username" autocapitalize="none" maxlength="150" required autofocus spellcheck="false">
         </div>
         <div class="form-row">
           <label class="label" for="id_password">{{.T "login.password"}}</label>
@@ -41,6 +39,6 @@
       </div>
 
     </form>
-  </div>
+  </main>
 </div>
 {{end}}

@@ -10,10 +10,9 @@ import (
 )
 
 // Daily check-in. One check-in per calendar day (site timezone when the
-// caller passes it, server local time otherwise — the daily login XP still
-// uses server local) pays XPCheckin; every 7th consecutive day pays a
-// streak bonus on top. magnetar_checkins tracks the streak; the XP ledger
-// stays the anti-farming dedup, so a retried check-in can never double-pay.
+// caller passes it, server local time otherwise) pays XPCheckin; every
+// 7th consecutive day pays a streak bonus on top. magnetar_checkins tracks
+// the streak; the XP ledger prevents a retried check-in from paying twice.
 
 const (
 	XPCheckin            = 2
@@ -33,11 +32,11 @@ type CheckinStatus struct {
 }
 
 type checkinRow struct {
-	last       time.Time
-	streak     int
-	total      int
-	found      bool
-	checkedIn  bool
+	last      time.Time
+	streak    int
+	total     int
+	found     bool
+	checkedIn bool
 }
 
 var qCheckinGet = register("CheckinGet", `
@@ -133,8 +132,8 @@ func (d *DB) DoCheckin(ctx context.Context, userID int64, loc ...*time.Location)
 	if _, err := tx.Exec(ctx, qCheckinUpsert, userID, today, newStreak, newTotal); err != nil {
 		return CheckinStatus{}, 0, fmt.Errorf("do checkin: upsert: %w", err)
 	}
-	// No site context here, same as the daily login XP: the level role is
-	// reconciled on the next site-scoped award.
+	// Like login XP, check-in XP leaves role reconciliation to the next
+	// site-scoped award.
 	if _, _, err := d.AwardXP(ctx, 0, userID, XPCheckin, XPSourceCheckin, "day:"+today); err != nil {
 		return CheckinStatus{}, 0, fmt.Errorf("do checkin: award xp: %w", err)
 	}

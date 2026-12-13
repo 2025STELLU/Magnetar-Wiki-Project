@@ -3,17 +3,16 @@ package webapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/2025STELLU/MagnetarWiki/internal/auth"
-	"github.com/2025STELLU/MagnetarWiki/internal/csrf"
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
-	"github.com/2025STELLU/MagnetarWiki/internal/repo"
 	"github.com/2025STELLU/MagnetarWiki/internal/site"
+	"github.com/2025STELLU/MagnetarWiki/internal/static"
 	"github.com/2025STELLU/MagnetarWiki/internal/update"
 	"github.com/2025STELLU/MagnetarWiki/internal/version"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikijson"
@@ -52,30 +51,6 @@ func (h *ConsoleThemes) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// allowed mirrors Console.allowed: signed in + holds every named permission.
-func (h *ConsoleThemes) allowed(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer, wanted ...string) bool {
-	ctx := r.Context()
-	user := auth.FromContext(ctx)
-	if user == nil {
-		writeJSON(w, http.StatusUnauthorized, field("error", loc.T("api-login-required")))
-		return false
-	}
-	subject, err := repo.NewPerms(ctx, h.deps.DB).Subject(user, time.Now())
-	if err != nil {
-		h.deps.log().Error("resolve permissions", "user", user.ID, "err", err)
-		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
-		return false
-	}
-	held := perms.Resolve(subject, nil)
-	for _, name := range wanted {
-		if !held.Has(name) {
-			writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
-			return false
-		}
-	}
-	return true
-}
-
 // superuser mirrors the old /-/admin update page: system updates are
 // superuser-only, never delegated through roles.
 func (h *ConsoleThemes) superuser(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) bool {
@@ -91,8 +66,19 @@ func (h *ConsoleThemes) superuser(w http.ResponseWriter, r *http.Request, loc *i
 	return true
 }
 
+func presetKey(th db.ThemeRow) string {
+	if th.Mode == db.ThemeExternal {
+		for _, p := range static.ThemePresets {
+			if th.ExternalURL == static.PresetURL(p.Key) {
+				return p.Key
+			}
+		}
+	}
+	return ""
+}
+
 func (h *ConsoleThemes) getList(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.allowed(w, r, loc, perms.ManageSite) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageSite) {
 		return
 	}
 	ctx := r.Context()
@@ -114,6 +100,7 @@ func (h *ConsoleThemes) getList(w http.ResponseWriter, r *http.Request, loc *i18
 			{Key: "id", Value: th.ID},
 			{Key: "name", Value: th.Name},
 			{Key: "slug", Value: th.Slug},
+			{Key: "preset", Value: presetKey(th)},
 			{Key: "active", Value: current.ThemeID != nil && *current.ThemeID == th.ID},
 		})
 	}
@@ -149,50 +136,50 @@ func (h *ConsoleThemes) updateInfo(ctx context.Context) wikijson.Object {
 }
 
 type activateThemeBody struct {
-	ID int64 `json:"id"`
+	ID     int64  `json:"id"`
+	Preset string `json:"preset"`
 }
 
 func (h *ConsoleThemes) postActivate(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
 	ctx := r.Context()
-	current := site.FromContext(ctx)
+	current := consoleWriteSite(w, r, loc)
 	if current == nil {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-page-not-found")))
 		return
 	}
-	if err := csrf.Verify(r, []string{current.Domain, current.MediaDomain}); err != nil {
-		refuseCSRF(w, r, loc)
-		return
-	}
-	if !h.allowed(w, r, loc, perms.ManageSite) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageSite) {
 		return
 	}
 
 	var body activateThemeBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.ID <= 0 {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-invalid-request")))
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil ||
+		(body.ID <= 0 && body.Preset == "") || (body.ID != 0 && body.Preset != "") {
+		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
 		return
 	}
-	// The theme must belong to this site; Theme returns ErrNotFound otherwise.
-	theme, err := h.deps.DB.Theme(ctx, current.ID, body.ID)
+	var name, url string
+	if body.Preset != "" {
+		for _, p := range static.ThemePresets {
+			if p.Key == body.Preset {
+				name, url = loc.T(p.Name), static.PresetURL(p.Key)
+				break
+			}
+		}
+		if url == "" {
+			writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
+			return
+		}
+	}
+	id, name, err := h.deps.DB.ActivateTheme(ctx, current.ID, body.ID, name, url)
+	if errors.Is(err, db.ErrNotFound) {
+		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
+		return
+	}
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-invalid-request")))
-		return
-	}
-	settings, err := h.deps.DB.SiteSettings(ctx, current.ID)
-	if err != nil {
-		h.deps.log().Error("load site settings", "err", err)
-		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
-		return
-	}
-	next := *current
-	next.ThemeID = &body.ID
-	// Role-related site fields stay untouched; withRoles=false like console_site.
-	if err := h.deps.DB.SaveSite(ctx, &next, settings, false); err != nil {
 		h.deps.log().Error("activate theme", "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
 		return
 	}
-	logAdminAction(ctx, h.deps, db.AdminChanged, "themes", body.ID, theme.Name)
+	logAdminAction(ctx, h.deps, db.AdminChanged, "themes", id, name)
 	out, err := wikijson.Marshal(wikijson.Object{{Key: "ok", Value: true}})
 	if err != nil {
 		h.deps.log().Error("marshal activate result", "err", err)
@@ -204,13 +191,7 @@ func (h *ConsoleThemes) postActivate(w http.ResponseWriter, r *http.Request, loc
 
 func (h *ConsoleThemes) postCheckUpdate(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
 	ctx := r.Context()
-	current := site.FromContext(ctx)
-	if current == nil {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-page-not-found")))
-		return
-	}
-	if err := csrf.Verify(r, []string{current.Domain, current.MediaDomain}); err != nil {
-		refuseCSRF(w, r, loc)
+	if consoleWriteSite(w, r, loc) == nil {
 		return
 	}
 	if !h.superuser(w, r, loc) {

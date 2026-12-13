@@ -195,6 +195,9 @@ func forumStartRow(env module.Env, category db.ForumCategory) (forumStartCategor
 func forumStartHTML(env module.Env, sections []forumStartSection, crumb *db.ForumSection, hidden, hideURL, showURL string) string {
 	var b strings.Builder
 	b.WriteString(`<div class="forum-start-box">` + "\n" + ind12)
+	if crumb == nil && len(sections) == 0 {
+		b.WriteString(`<p class="mw-forum-empty" role="status">` + env.Text("module-forumstart-empty") + `</p>`)
+	}
 	if crumb != nil {
 		b.WriteString("\n" + ind16 + `<div class="forum-breadcrumbs">` +
 			"\n" + ind20 + `<a href="/forum/start">` + env.Text("module-forum-title") + `</a>` +

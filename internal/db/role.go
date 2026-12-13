@@ -130,16 +130,21 @@ func (d *DB) RolesByUsers(ctx context.Context, siteID int64, userIDs []int64) (m
 }
 
 var qAllRoles = register("AllRoles", `
-SELECT id, slug, name FROM web_role WHERE site_id = $1 ORDER BY index, id`)
+SELECT id, slug, name, index FROM web_role WHERE site_id = $1 ORDER BY index, id`)
 
 type RoleChoice struct {
-	ID   int64
-	Slug string
-	Name string
+	ID    int64
+	Slug  string
+	Name  string
+	Index int
 }
 
 func (d *DB) AllRoles(ctx context.Context, siteID int64) ([]RoleChoice, error) {
-	rows, err := d.pool.Query(ctx, qAllRoles, siteID)
+	return d.roleChoices(ctx, qAllRoles, siteID)
+}
+
+func (d *DB) roleChoices(ctx context.Context, query string, args ...any) ([]RoleChoice, error) {
+	rows, err := d.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list roles: %w", err)
 	}
@@ -148,7 +153,7 @@ func (d *DB) AllRoles(ctx context.Context, siteID int64) ([]RoleChoice, error) {
 	var out []RoleChoice
 	for rows.Next() {
 		var c RoleChoice
-		if err := rows.Scan(&c.ID, &c.Slug, &c.Name); err != nil {
+		if err := rows.Scan(&c.ID, &c.Slug, &c.Name, &c.Index); err != nil {
 			return nil, err
 		}
 		out = append(out, c)

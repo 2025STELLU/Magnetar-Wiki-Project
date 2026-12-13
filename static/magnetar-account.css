@@ -1,0 +1,181 @@
+/* MagnetarWiki · Accounts and identity */
+.mw-account, .mw-account .app-shell {
+  --ink: var(--mw-text, #192740);
+  --muted: var(--mw-muted, #52617b);
+  --paper: var(--mw-surface, #fff);
+  --rule: var(--mw-border, #d5dde9);
+  --well: var(--mw-bg, #f4f6fa);
+  --signal: var(--mw-accent, #3758c6);
+  --quiet: var(--rule);
+  --ledger: var(--ink);
+  --rad: var(--mw-radius, 14px);
+  --font-sans: var(--mw-font, system-ui, "Microsoft YaHei", sans-serif);
+  font-family: var(--font-sans);
+  background: var(--well);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.mw-account .auth-shell {
+  padding: clamp(24px, 7vh, 84px) 16px;
+  min-height: 100svh;
+  background: radial-gradient(ellipse at 50% 0%, var(--mw-soft, #e8eeff), transparent 70%);
+}
+.mw-account .auth-column, .mw-account .app-shell .app-main {
+  border-radius: var(--rad);
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  box-shadow: 0 14px 52px -20px rgb(20 44 104 / .2);
+  padding: clamp(20px, 4vw, 36px);
+  min-width: 0;
+}
+.mw-account .auth-column {
+  max-width: 440px;
+  margin: auto;
+  gap: 20px;
+}
+.mw-account .auth-mark {
+  display: flex;
+  flex-direction: row;
+  width: fit-content;
+  max-width: 100%;
+  color: var(--signal);
+  font-weight: 650;
+  text-decoration: none;
+}
+.mw-account .auth-mark img { width: 36px; height: 36px; object-fit: contain; }
+.mw-account .mw-star { flex-shrink: 0; }
+.mw-account .auth-heading { align-items: flex-start; text-align: start; }
+.mw-account .auth-heading .h1 { font-size: 26px; font-weight: 650; line-height: 1.3; }
+.mw-account .meta, .mw-account .link-muted { font: 14px/1.65 var(--font-sans); }
+.mw-account .link-muted { color: var(--signal); }
+.mw-account .action-row, .mw-account .action-inline { gap: 8px; flex-wrap: wrap; }
+.mw-account .action-row .meta:empty { display: none; }
+.mw-account .error-inline {
+  font: 14px/1.55 var(--font-sans);
+  color: #972630;
+  background: #fff1f2;
+  border: 1px solid #f5bdc1;
+  border-radius: 8px;
+}
+.mw-account .form-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+.mw-account .form-row,
+.mw-account .form-row + .form-row {
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: var(--paper);
+  min-width: 0;
+}
+.mw-account .form-row:focus-within,
+.mw-account .app-shell .form-row:focus-within {
+  border-color: var(--signal);
+  background: var(--paper);
+  box-shadow: 0 0 0 3px var(--mw-soft, #e8eeff);
+}
+body.wikit-page .system-content .content .mw-account form label.label {
+  font: 600 13px/1.5 var(--font-sans);
+  color: var(--muted);
+  letter-spacing: 0;
+  text-transform: none;
+}
+body.wikit-page .system-content .content .mw-account .form-row :is(input, textarea, select) {
+  min-width: 0;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.55;
+  accent-color: var(--signal);
+}
+.mw-account .form-row :is(input, textarea)::placeholder { color: var(--muted); opacity: .82; }
+.mw-account .form-row input[type=checkbox] { width: auto; }
+.mw-account .form-row select { background: var(--paper); }
+.mw-account .mw-secret { display: flex; gap: 8px; align-items: center; }
+body.wikit-page .system-content .content .mw-account button.mw-reveal {
+  cursor: pointer;
+  color: var(--muted);
+  flex: 0 0 40px;
+  height: 40px;
+  margin: -7px -6px -7px 0;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+}
+body.wikit-page .system-content .content .mw-account button.mw-reveal:is(:hover,[aria-pressed=true]) {
+  color: var(--signal);
+  background: var(--mw-soft, #e8eeff);
+}
+body.wikit-page .system-content .content .mw-account :is(.auth-column,.app-shell) :is(.btn-primary,.btn-ghost) {
+  background: var(--signal);
+  color: var(--mw-accent-text, #fff);
+  border: 1px solid var(--signal);
+  border-radius: 10px;
+  font: 600 15px/1.5 var(--font-sans);
+  padding: 11px 15px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+body.wikit-page .system-content .content .mw-account :is(.auth-column,.app-shell) .btn-ghost {
+  padding: 8px 12px;
+  color: var(--signal);
+  border-color: var(--rule);
+  background: var(--paper);
+}
+body.wikit-page .system-content .content .mw-account :is(.auth-column,.app-shell) :is(.btn-primary,.btn-ghost):disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+.mw-account :is(a,button,select,input[type=file],input[type=checkbox]):focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 3px;
+}
+.mw-account .app-shell .app-main {
+  flex: none;
+  width: calc(100% - 32px);
+  margin: 24px auto;
+}
+.mw-account .app-header .mw-star { width: 26px; height: 26px; }
+.mw-account .app-shell .app-header { background: var(--signal); color: var(--mw-accent-text, #fff); }
+.mw-account .app-shell .app-header :is(.brand,.path,.path b,.go-home,.go-home:hover) { color: inherit; }
+.mw-account .app-shell :is(.app-nav,.feed li,.form-block) { background: var(--paper); }
+.mw-account .app-shell .profile-tabs { overflow: auto; }
+.mw-account .app-shell .profile-tabs a { white-space: nowrap; }
+.mw-account .app-shell .profile-head .avatar-big, .mw-account .app-shell .avatar-row .avatar-now { border-radius: 50%; }
+.mw-account .app-shell .profile-head .actions { flex-wrap: wrap; }
+.mw-account .app-shell :is(.feed li,.empty) { border-radius: 10px; }
+.mw-account .app-shell :is(.profile-form,.avatar-pick,.profile-head .id,.feed .what-line,.post-body) { min-width: 0; }
+.mw-account .app-shell .post-body { overflow: auto; }
+.mw-account .app-shell .avatar-pick { flex-wrap: wrap; }
+.mw-account .app-shell .avatar-pick input { max-width: 100%; }
+.mw-account #wikidot-section .form-row { margin-bottom: 10px; }
+@media (max-width: 540px) {
+  .mw-account .app-shell .app-main { width: calc(100% - 16px); padding: 18px 14px; margin: 12px auto; }
+  .mw-account .app-shell .app-header { gap: 8px; padding: 12px; }
+  .mw-account .app-shell .app-nav { padding-inline: 8px; }
+  .mw-account .app-shell .profile-head { grid-template-columns: auto minmax(0,1fr); gap: 12px; }
+  .mw-account .app-shell .profile-head .actions { grid-column: 1 / -1; }
+  .mw-account .app-shell .feed li { grid-template-columns: minmax(0,1fr); }
+  .mw-account .app-shell .feed li > * { grid-column: 1; grid-row: auto; text-align: start; }
+  .mw-account .app-shell .dl { grid-template-columns: 80px minmax(0,1fr); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mw-account :is(.auth-column,.app-main) { animation: mw-account-open .26s ease-out; }
+  .mw-account :is(.form-row,.btn-primary,.btn-ghost,.mw-reveal,.app-nav a,.profile-tabs a) {
+    transition: transform .16s ease, background-color .16s ease, box-shadow .16s ease, border-color .16s ease;
+  }
+  .mw-account :is(.btn-primary,.btn-ghost):not(:disabled):hover {
+    transform: translateY(-1px);
+    box-shadow: 0 5px 12px rgb(24 49 101 / .18);
+  }
+  .mw-account .auth-mark:hover .mw-star { animation: mw-account-orbit .5s ease; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mw-account :is(.form-row,.btn-primary,.btn-ghost) { transition: none; transform: none; }
+}
+@keyframes mw-account-open { from { opacity: 0; transform: translateY(8px); } }
+@keyframes mw-account-orbit { to { transform: rotate(180deg); } }

@@ -87,12 +87,15 @@ func (d *DB) SaveTheme(ctx context.Context, siteID int64, t ThemeRow) (int64, er
 		}
 		return id, nil
 	}
-	_, err := d.pool.Exec(ctx, qUpdateTheme, t.ID, t.Name, t.Slug, t.Mode, t.CSS, t.ExternalURL, at, siteID)
+	tag, err := d.pool.Exec(ctx, qUpdateTheme, t.ID, t.Name, t.Slug, t.Mode, t.CSS, t.ExternalURL, at, siteID)
 	if themeSlugTaken(err) {
 		return 0, ErrThemeSlugTaken
 	}
 	if err != nil {
 		return 0, fmt.Errorf("update theme %d: %w", t.ID, err)
+	}
+	if tag.RowsAffected() != 1 {
+		return 0, ErrNotFound
 	}
 	return t.ID, nil
 }
@@ -101,7 +104,8 @@ var qDeleteTheme = register("DeleteTheme", `DELETE FROM web_theme WHERE id = $1 
 
 var qDetachTheme = register("DetachTheme", `UPDATE web_site SET
 	active_theme_id = CASE WHEN active_theme_id = $1 THEN NULL ELSE active_theme_id END,
-	system_theme_id = CASE WHEN system_theme_id = $1 THEN NULL ELSE system_theme_id END`)
+	system_theme_id = CASE WHEN system_theme_id = $1 THEN NULL ELSE system_theme_id END
+WHERE id = $2 AND (active_theme_id = $1 OR system_theme_id = $1)`)
 
 var qDetachCategoryTheme = register("DetachCategoryTheme", `UPDATE web_category SET theme_id = NULL WHERE theme_id = $1 AND site_id = $2`)
 
@@ -112,14 +116,18 @@ func (d *DB) DeleteTheme(ctx context.Context, siteID, id int64) error {
 	}
 	defer tx.Rollback(context.WithoutCancel(ctx))
 
-	if _, err := tx.Exec(ctx, qDetachTheme, id); err != nil {
+	if _, err := tx.Exec(ctx, qDetachTheme, id, siteID); err != nil {
 		return fmt.Errorf("detach theme %d: %w", id, err)
 	}
 	if _, err := tx.Exec(ctx, qDetachCategoryTheme, id, siteID); err != nil {
 		return fmt.Errorf("detach theme %d from categories: %w", id, err)
 	}
-	if _, err := tx.Exec(ctx, qDeleteTheme, id, siteID); err != nil {
+	tag, err := tx.Exec(ctx, qDeleteTheme, id, siteID)
+	if err != nil {
 		return fmt.Errorf("delete theme %d: %w", id, err)
+	}
+	if tag.RowsAffected() != 1 {
+		return ErrNotFound
 	}
 	return tx.Commit(ctx)
 }

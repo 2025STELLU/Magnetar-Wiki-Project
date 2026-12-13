@@ -1,6 +1,6 @@
 {
   "name": "magnetar-frontend",
-  "version": "1.0.0",
+  "version": "0.1.0-1-fix2",
   "description": "JS scripts",
   "main": "index.js",
   "license": "AGPL-3.0-or-later",

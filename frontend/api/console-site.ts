@@ -17,6 +17,8 @@ export interface SiteSettingsData {
   system_theme_id: number | null
   rating_mode: string
   create_tags: string
+  default_role_id?: number | null
+  verified_role_id?: number | null
 }
 
 export interface ThemeOption {
@@ -31,7 +33,13 @@ export interface LanguageOption {
 }
 
 export interface SiteSettingsResponse {
-  site: SiteSettingsData
+  site: Omit<SiteSettingsData, 'rating_mode' | 'create_tags' | 'default_role_id' | 'verified_role_id'>
+  settings: Pick<SiteSettingsData, 'rating_mode' | 'create_tags'>
+  roles: {
+    default_role_id: number | null
+    verified_role_id: number | null
+    choices: { id: number; name: string }[]
+  } | null
   themes: ThemeOption[]
   languages: LanguageOption[]
   rating_modes: string[]

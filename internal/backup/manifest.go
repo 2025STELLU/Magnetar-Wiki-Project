@@ -40,7 +40,7 @@ type Files struct {
 type Manifest struct {
 	Format     int       `json:"format"`
 	CreatedAt  time.Time `json:"created_at"`
-	Magnetar     string    `json:"pwikit_version"` // kept for ProjectWikit backup compat
+	Magnetar   string    `json:"pwikit_version"` // kept for ProjectWikit backup compat
 	PGVersion  int       `json:"pg_version"`
 	Migrations []string  `json:"migrations"`
 	// Site is empty for a whole instance and the slug when one site was taken

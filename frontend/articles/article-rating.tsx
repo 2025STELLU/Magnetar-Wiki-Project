@@ -183,17 +183,17 @@ const ArticleRating: React.FC<Props> = ({ pageId, rating: originalRating, canEdi
           {t('articles.rating.updown-label')}<span className="number prw54353">{rating >= 0 ? `+${rating}` : rating}</span>
         </span>
         <span className="rateup btn btn-default">
-          <a title={t('articles.rating.like')} href="#">
+          <a aria-label={t('articles.rating.like')} title={t('articles.rating.like')} href="#">
             +
           </a>
         </span>
         <span className="ratedown btn btn-default">
-          <a title={t('articles.rating.dislike')} href="#">
+          <a aria-label={t('articles.rating.dislike')} title={t('articles.rating.dislike')} href="#">
             -
           </a>
         </span>
         <span className="cancel btn btn-default">
-          <a title={t('articles.rating.cancel-vote')} href="#">
+          <a aria-label={t('articles.rating.cancel-vote')} title={t('articles.rating.cancel-vote')} href="#">
             X
           </a>
         </span>
@@ -242,7 +242,7 @@ const ArticleRating: React.FC<Props> = ({ pageId, rating: originalRating, canEdi
       <div className="w-rate-dist">
         {!!(votesCount && votesCount.length)}
         {votesCount.map((stat, i) => (
-          <div className="w-rate-row">
+          <div className="w-rate-row" key={i}>
             <div className="w-rate-num">{i ? '-' : '+'}</div>
             <div className="w-rate-bar">
               <div className="w-bar-fill" style={{ width: `${maxCount > 0 ? (votesCount[1 - i] * 100) / votes.length : 0}%` }}></div>

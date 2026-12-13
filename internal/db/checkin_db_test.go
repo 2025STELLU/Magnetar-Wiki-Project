@@ -239,28 +239,29 @@ func TestSetGetNameStyle(t *testing.T) {
 	}
 	migrateLevelTestDB(t, dsn)
 	d := newTestDB(t)
-	ctx := context.Background()
+	siteID := scratchSite(t, d)
+	ctx := WithSiteContext(context.Background(), &Site{ID: siteID})
 	userID := checkinTestUser(t, d, "namestyle")
 	adminID := checkinTestUser(t, d, "styleadmin")
 
-	if got, err := d.GetNameStyle(ctx, userID); err != nil || got != nil {
+	if got, err := d.GetNameStyle(ctx, siteID, userID); err != nil || got != nil {
 		t.Fatalf("GetNameStyle() fresh = (%v, %v), want (nil, nil)", got, err)
 	}
 	style := NameStyle{
 		FontFamily: "Noto Serif", Color: "#a1b2c3",
 		GradientFrom: "#ffffff", GradientTo: "#000000", GradientDirection: "to right",
 	}
-	if err := d.SetNameStyle(ctx, userID, style, adminID); err != nil {
+	if err := d.SetNameStyle(ctx, siteID, userID, style, adminID); err != nil {
 		t.Fatalf("SetNameStyle() err = %v, want nil", err)
 	}
-	got, err := d.GetNameStyle(ctx, userID)
+	got, err := d.GetNameStyle(ctx, siteID, userID)
 	if err != nil {
 		t.Fatalf("GetNameStyle() err = %v, want nil", err)
 	}
 	if got == nil || *got != style {
 		t.Errorf("GetNameStyle() = %+v, want %+v", got, style)
 	}
-	// scanUser fills the style on the user struct.
+	// A user lookup includes only the current site’s style.
 	u, err := d.UserByID(ctx, userID)
 	if err != nil {
 		t.Fatalf("UserByID() err = %v, want nil", err)
@@ -268,15 +269,69 @@ func TestSetGetNameStyle(t *testing.T) {
 	if u.NameStyle == nil || *u.NameStyle != style {
 		t.Errorf("UserByID().NameStyle = %+v, want %+v", u.NameStyle, style)
 	}
+	otherID := scratchSite(t, d)
+	otherCtx := WithSiteContext(ctx, &Site{ID: otherID})
+	for _, c := range []context.Context{context.Background(), otherCtx} {
+		got, err := d.UserByID(c, userID)
+		if err != nil || got.NameStyle != nil {
+			t.Fatalf("unexpected style outside the site: user = %+v, err = %v", got, err)
+		}
+	}
+	other := NameStyle{Color: "#abc"}
+	if err := d.SetNameStyle(otherCtx, otherID, userID, other, adminID); err != nil {
+		t.Fatal(err)
+	}
+	second, err := d.UserByName(otherCtx, u.Username)
+	if err != nil || second.NameStyle == nil || *second.NameStyle != other {
+		t.Fatalf("UserByName on second site = %+v, err = %v", second, err)
+	}
+	session, _, err := d.UserForSession(ctx, userID)
+	if err != nil || session.NameStyle == nil || *session.NameStyle != style {
+		t.Fatalf("session user = %+v, err = %v", session, err)
+	}
+	found, err := d.UserByAnyName(otherCtx, u.Username, u.Username)
+	if err != nil || found.NameStyle == nil || *found.NameStyle != other {
+		t.Fatalf("user lookup = %+v, err = %v", found, err)
+	}
+	users, err := d.AllUsers(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var matches int
+	for _, listed := range users {
+		if listed.ID != userID {
+			continue
+		}
+		matches++
+		if listed.NameStyle == nil || *listed.NameStyle != style {
+			t.Fatalf("user list style = %+v, want %+v", listed.NameStyle, style)
+		}
+	}
+	if matches != 1 {
+		t.Fatalf("user list matches = %d, want 1", matches)
+	}
+	batch := []*User{u, nil, second}
+	if err := d.FillNameStyles(otherCtx, otherID, batch); err != nil {
+		t.Fatal(err)
+	}
+	if u.NameStyle == nil || second.NameStyle == nil || *u.NameStyle != other || *second.NameStyle != other {
+		t.Fatalf("batch styles = %+v, %+v, want second site", u.NameStyle, second.NameStyle)
+	}
 	// All-empty clears the row.
-	if err := d.SetNameStyle(ctx, userID, NameStyle{}, adminID); err != nil {
+	if err := d.SetNameStyle(ctx, siteID, userID, NameStyle{}, adminID); err != nil {
 		t.Fatalf("SetNameStyle() clear err = %v, want nil", err)
 	}
-	if got, err := d.GetNameStyle(ctx, userID); err != nil || got != nil {
+	if got, err := d.GetNameStyle(ctx, siteID, userID); err != nil || got != nil {
 		t.Errorf("GetNameStyle() after clear = (%v, %v), want (nil, nil)", got, err)
 	}
+	if err := d.FillNameStyles(ctx, siteID, batch); err != nil || u.NameStyle != nil || second.NameStyle != nil {
+		t.Fatalf("batch retained stale style: %+v, %+v, err = %v", u.NameStyle, second.NameStyle, err)
+	}
+	if got, err := d.GetNameStyle(otherCtx, otherID, userID); err != nil || got == nil || *got != other {
+		t.Fatalf("clear affected other site: got = %+v, err = %v", got, err)
+	}
 	// Invalid input is rejected before touching the DB.
-	if err := d.SetNameStyle(ctx, userID, NameStyle{Color: "bogus"}, adminID); err == nil {
+	if err := d.SetNameStyle(ctx, siteID, userID, NameStyle{Color: "bogus"}, adminID); err == nil {
 		t.Errorf("SetNameStyle() bad color err = nil, want error")
 	}
 }

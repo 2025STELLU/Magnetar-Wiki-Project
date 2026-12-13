@@ -104,7 +104,7 @@ func stage(ctx context.Context, conn *pgx.Conn, opts CreateOptions) (staging, Ma
 	m := Manifest{
 		Format:    Format,
 		CreatedAt: time.Now().UTC(),
-		Magnetar:    version.String(),
+		Magnetar:  version.String(),
 		Site:      opts.Site,
 		Tables:    map[string]Table{},
 		Files:     Files{Entries: map[string]string{}},

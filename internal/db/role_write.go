@@ -132,6 +132,8 @@ func (d *DB) PermissionCatalog(ctx context.Context) ([]string, error) {
 }
 
 var (
+	qRoleCategoryForAssignment = register("RoleCategoryForAssignment", `SELECT id FROM web_rolecategory WHERE id = $1 AND site_id = $2 FOR KEY SHARE`)
+
 	qInsertRole = register("InsertRole", `
 INSERT INTO web_role (slug, name, short_name, category_id, index, is_staff, group_votes,
 	votes_title, inline_visual_mode, profile_visual_mode, color, icon, badge_text, badge_bg,
@@ -167,6 +169,16 @@ func (d *DB) SaveRole(ctx context.Context, siteID int64, r RoleRow, withGrants b
 	}
 	defer tx.Rollback(context.WithoutCancel(ctx))
 
+	if r.CategoryID != nil {
+		var id int64
+		err := tx.QueryRow(ctx, qRoleCategoryForAssignment, *r.CategoryID, siteID).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, ErrNotFound
+		}
+		if err != nil {
+			return 0, fmt.Errorf("check role category %d: %w", *r.CategoryID, err)
+		}
+	}
 	args := []any{r.Slug, r.Name, r.ShortName, r.CategoryID, r.Index, r.IsStaff, r.GroupVotes,
 		r.VotesTitle, r.InlineVisualMode, r.ProfileVisualMode, r.Color, r.Icon,
 		r.BadgeText, r.BadgeBg, r.BadgeTextColor, r.BadgeShowBorder}
@@ -174,8 +186,10 @@ func (d *DB) SaveRole(ctx context.Context, siteID int64, r RoleRow, withGrants b
 		if err := tx.QueryRow(ctx, qInsertRole, append(args, siteID)...).Scan(&r.ID); err != nil {
 			return 0, fmt.Errorf("create role %q: %w", r.Slug, err)
 		}
-	} else if _, err := tx.Exec(ctx, qUpdateRole, append(append([]any{r.ID}, args...), siteID)...); err != nil {
+	} else if tag, err := tx.Exec(ctx, qUpdateRole, append(append([]any{r.ID}, args...), siteID)...); err != nil {
 		return 0, fmt.Errorf("update role %d: %w", r.ID, err)
+	} else if tag.RowsAffected() == 0 {
+		return 0, ErrNotFound
 	}
 
 	if withGrants {
@@ -199,20 +213,36 @@ func (d *DB) SaveRole(ctx context.Context, siteID int64, r RoleRow, withGrants b
 	return r.ID, tx.Commit(ctx)
 }
 
+var qLockRoleForDeletion = register("LockRoleForDeletion", `SELECT id FROM web_role WHERE id = $1 AND site_id = $2 FOR UPDATE`)
 var qDeleteRole = register("DeleteRole", `DELETE FROM web_role WHERE id = $1 AND site_id = $2`)
 
 var roleDependents = []string{
 	register("DropRoleGrants", `DELETE FROM web_role_permissions WHERE role_id = $1`),
 	register("DropRoleRestrictions", `DELETE FROM web_role_restrictions WHERE role_id = $1`),
 	register("DropRoleHolders", `DELETE FROM web_user_roles WHERE role_id = $1`),
+	register("DropRoleOverrideGrants", `DELETE FROM web_rolepermissionsoverride_permissions
+		WHERE rolepermissionsoverride_id IN (SELECT id FROM web_rolepermissionsoverride WHERE role_id = $1)`),
+	register("DropRoleOverrideDenies", `DELETE FROM web_rolepermissionsoverride_restrictions
+		WHERE rolepermissionsoverride_id IN (SELECT id FROM web_rolepermissionsoverride WHERE role_id = $1)`),
 	register("DropRoleOverrides", `DELETE FROM web_rolepermissionsoverride WHERE role_id = $1`),
-	register("ClearRoleVotes", `UPDATE web_vote SET role_id = NULL WHERE role_id = $1`),
-	register("ClearRoleTickets", `UPDATE web_userticket SET granted_role_id = NULL WHERE granted_role_id = $1`),
+}
+
+// Leave foreign site references untouched. If any exist, the foreign keys
+// reject the deletion and roll back all changes in this transaction.
+var siteRoleDependents = []string{
+	register("DropRoleCategoryLinks", `DELETE FROM web_category_permissions_override l
+		USING web_category c, web_rolepermissionsoverride o
+		WHERE c.id = l.category_id AND c.site_id = $2
+		  AND o.id = l.rolepermissionsoverride_id AND o.role_id = $1`),
+	register("ClearRoleVotes", `UPDATE web_vote v SET role_id = NULL FROM web_article a
+		WHERE v.role_id = $1 AND v.article_id = a.id AND a.site_id = $2`),
+	register("ClearRoleTickets", `UPDATE web_userticket SET granted_role_id = NULL WHERE granted_role_id = $1 AND site_id = $2`),
 	register("ClearRoleOnSite", `UPDATE web_site SET
 		default_role_id = CASE WHEN default_role_id = $1 THEN NULL ELSE default_role_id END,
 		verified_role_id = CASE WHEN verified_role_id = $1 THEN NULL ELSE verified_role_id END,
 		membership_password_role_id = CASE WHEN membership_password_role_id = $1
-			THEN NULL ELSE membership_password_role_id END`),
+			THEN NULL ELSE membership_password_role_id END
+		WHERE id = $2 AND $1 IN (default_role_id, verified_role_id, membership_password_role_id)`),
 }
 
 func (d *DB) DeleteRole(ctx context.Context, siteID, id int64) error {
@@ -222,6 +252,17 @@ func (d *DB) DeleteRole(ctx context.Context, siteID, id int64) error {
 	}
 	defer tx.Rollback(context.WithoutCancel(ctx))
 
+	var locked int64
+	if err := tx.QueryRow(ctx, qLockRoleForDeletion, id, siteID).Scan(&locked); errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	} else if err != nil {
+		return fmt.Errorf("lock role %d: %w", id, err)
+	}
+	for _, statement := range siteRoleDependents {
+		if _, err := tx.Exec(ctx, statement, id, siteID); err != nil {
+			return fmt.Errorf("detach role %d on site %d: %w", id, siteID, err)
+		}
+	}
 	for _, statement := range roleDependents {
 		if _, err := tx.Exec(ctx, statement, id); err != nil {
 			return fmt.Errorf("detach role %d: %w", id, err)
@@ -252,7 +293,7 @@ type RoleCategoryRow struct {
 }
 
 var qRoleCategories = register("RoleCategories", `
-SELECT c.id, c.name, (SELECT count(*) FROM web_role r WHERE r.category_id = c.id)
+SELECT c.id, c.name, (SELECT count(*) FROM web_role r WHERE r.category_id = c.id AND r.site_id = c.site_id)
 FROM web_rolecategory c WHERE c.site_id = $1 ORDER BY c.name, c.id`)
 
 func (d *DB) RoleCategories(ctx context.Context, siteID int64) ([]RoleCategoryRow, error) {
@@ -280,20 +321,26 @@ var (
 )
 
 func (d *DB) SaveRoleCategory(ctx context.Context, siteID int64, c RoleCategoryRow) error {
-	if c.ID == 0 {
-		var id int64
-		if err := d.pool.QueryRow(ctx, qInsertRoleCategory, c.Name, siteID).Scan(&id); err != nil {
-			return fmt.Errorf("create role category %q: %w", c.Name, err)
-		}
-		return nil
-	}
-	if _, err := d.pool.Exec(ctx, qUpdateRoleCategory, c.ID, c.Name, siteID); err != nil {
-		return fmt.Errorf("update role category %d: %w", c.ID, err)
-	}
-	return nil
+	_, err := d.SaveRoleCategoryID(ctx, siteID, c)
+	return err
 }
 
-var qDetachRoleCategory = register("DetachRoleCategory", `UPDATE web_role SET category_id = NULL WHERE category_id = $1`)
+// SaveRoleCategoryID returns the actual target for the admin log on creation.
+func (d *DB) SaveRoleCategoryID(ctx context.Context, siteID int64, c RoleCategoryRow) (int64, error) {
+	if c.ID == 0 {
+		if err := d.pool.QueryRow(ctx, qInsertRoleCategory, c.Name, siteID).Scan(&c.ID); err != nil {
+			return 0, fmt.Errorf("create role category %q: %w", c.Name, err)
+		}
+	} else if tag, err := d.pool.Exec(ctx, qUpdateRoleCategory, c.ID, c.Name, siteID); err != nil {
+		return 0, fmt.Errorf("update role category %d: %w", c.ID, err)
+	} else if tag.RowsAffected() == 0 {
+		return 0, ErrNotFound
+	}
+	return c.ID, nil
+}
+
+var qLockRoleCategory = register("LockRoleCategory", `SELECT id FROM web_rolecategory WHERE id = $1 AND site_id = $2 FOR UPDATE`)
+var qDetachRoleCategory = register("DetachRoleCategory", `UPDATE web_role SET category_id = NULL WHERE category_id = $1 AND site_id = $2`)
 
 func (d *DB) DeleteRoleCategory(ctx context.Context, siteID, id int64) error {
 	tx, err := d.pool.Begin(ctx)
@@ -302,7 +349,14 @@ func (d *DB) DeleteRoleCategory(ctx context.Context, siteID, id int64) error {
 	}
 	defer tx.Rollback(context.WithoutCancel(ctx))
 
-	if _, err := tx.Exec(ctx, qDetachRoleCategory, id); err != nil {
+	// Serialize removal with assignments before detaching any roles.
+	var locked int64
+	if err := tx.QueryRow(ctx, qLockRoleCategory, id, siteID).Scan(&locked); errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	} else if err != nil {
+		return fmt.Errorf("lock role category %d: %w", id, err)
+	}
+	if _, err := tx.Exec(ctx, qDetachRoleCategory, id, siteID); err != nil {
 		return fmt.Errorf("detach role category %d: %w", id, err)
 	}
 	if _, err := tx.Exec(ctx, qDeleteRoleCategory, id, siteID); err != nil {

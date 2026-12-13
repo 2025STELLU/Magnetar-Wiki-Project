@@ -1,16 +1,34 @@
+import { t } from './i18n'
+
+// Only enhance trusted account controls, never fields in article content.
 export function makePasswordToggle() {
-  const togglePassword = document.querySelector('#togglePassword')
-  if (togglePassword !== null) {
-    const password = document.querySelector('#id_password')
-    if (!password) {
-      return
+  document.querySelectorAll<HTMLInputElement>('body.wikit-page .mw-account .form-row input[type="password"]').forEach(input => {
+    if (input.closest('.mw-secret')) return
+    const wrap = document.createElement('div')
+    wrap.className = 'mw-secret'
+    const toggle = document.createElement('button')
+    toggle.className = 'mw-reveal'
+    toggle.type = 'button'
+    toggle.setAttribute('aria-controls', input.id)
+    toggle.setAttribute('aria-pressed', 'false')
+    toggle.setAttribute('aria-label', t('account.show-password'))
+    toggle.title = t('account.show-password')
+    const icon = document.createElement('i')
+    icon.className = 'fas fa-eye'
+    icon.setAttribute('aria-hidden', 'true')
+    toggle.append(icon)
+    const mask = (visible: boolean) => {
+      input.type = visible ? 'text' : 'password'
+      toggle.setAttribute('aria-pressed', String(visible))
+      toggle.title = t(visible ? 'account.hide-password' : 'account.show-password')
+      icon.className = 'fas ' + (visible ? 'fa-eye-slash' : 'fa-eye')
     }
-    togglePassword.addEventListener('click', function () {
-      // toggle the type attribute
-      password.setAttribute('type', password.getAttribute('type') === 'password' ? 'text' : 'password')
-      // toggle the icon
-      this.classList.toggle('fa-eye')
-      this.classList.toggle('fa-eye-slash')
-    })
-  }
+    toggle.addEventListener('click', () => mask(input.type === 'password'))
+    input.form?.addEventListener('submit', () => mask(false))
+    window.addEventListener('pagehide', () => mask(false))
+    input.spellcheck = false
+    input.autocapitalize = 'none'
+    input.before(wrap)
+    wrap.append(input, toggle)
+  })
 }

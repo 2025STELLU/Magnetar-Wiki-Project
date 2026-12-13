@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import styled, { css } from 'styled-components'
 
-export const Container = styled.div`
+export const Container = styled.nav`
   border-bottom: 1px solid ${({ theme }) => theme.windowStrong};
   padding: 0 24px;
   display: flex;
@@ -11,6 +11,7 @@ export const Container = styled.div`
   background: ${({ theme }) => theme.windowPadding};
   overflow-x: auto;
   overflow-y: hidden;
+  @media (max-width: 540px) { padding-inline: 8px; }
 `
 
 const linkStyle = css`

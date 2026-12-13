@@ -170,11 +170,9 @@ func (d Deps) signIn(ctx context.Context, w http.ResponseWriter, r *http.Request
 	if err := d.DB.SetLastLogin(ctx, user.ID, now); err != nil {
 		return err
 	}
-	// Daily login XP. No site context here, so no level role is granted;
-	// the role is reconciled on the next site-scoped XP award.
-	// The date in the ref makes it once per day.
-	_, _, _ = d.DB.AwardXP(ctx, 0, user.ID, db.XPDailyLogin, db.XPSourceDailyLogin,
-		"day:"+now.Format("2006-01-02"))
+	if err := d.DB.AwardDailyLoginXP(ctx, user.ID, dailyLoginDate(ctx, now)); err != nil {
+		d.logger().Warn("award daily login XP", "user", user.ID, "err", err)
+	}
 	if err := d.DB.SeenAddress(ctx, user.ID, d.clientIP(r), now); err != nil {
 		return err
 	}
@@ -184,6 +182,10 @@ func (d Deps) signIn(ctx context.Context, w http.ResponseWriter, r *http.Request
 		HttpOnly: true, Secure: d.Trust.Scheme(r) == "https", SameSite: http.SameSiteLaxMode,
 	})
 	return nil
+}
+
+func dailyLoginDate(ctx context.Context, now time.Time) string {
+	return now.In(site.Zone(ctx)).Format(time.DateOnly)
 }
 
 type LogoutHandler struct {

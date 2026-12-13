@@ -1,18 +1,19 @@
-# Installs a ProjectWikit release on Windows.
+# Installs a MagnetarWiki release on Windows.
 #
-#   irm https://github.com/WikitTeam/ProjectWikit/releases/latest/download/install.ps1 | iex
+#   irm https://github.com/2025STELLU/Magnetar-Wiki-Project/releases/latest/download/install.ps1 | iex
 #   irm <mirror>/latest/download/install.ps1 | iex
 #
 # Piped into iex, the script takes its options from environment variables:
-# PWIKIT_VERSION, PWIKIT_DIR, PWIKIT_MIRROR and PWIKIT_NO_PATH. Saved to a file,
-# it also takes them as parameters:
+# MAGNETAR_VERSION, MAGNETAR_DIR, MAGNETAR_MIRROR and MAGNETAR_NO_PATH.
+# MAGNETAR_RELEASES_URL overrides the release source. Legacy PWIKIT_* names
+# remain fallbacks. Saved to a file, the script also takes parameters:
 #
-#   .\install.ps1 -Version v1.0.0 -Dir D:\pwikit -Mirror <url> -NoPath
+#   .\install.ps1 -Version v1.0.0 -Dir D:\magnetar -Mirror <url> -NoPath
 param(
-    [string]$Version = $env:PWIKIT_VERSION,
-    [string]$Dir = $env:PWIKIT_DIR,
-    [string]$Mirror = $env:PWIKIT_MIRROR,
-    [switch]$NoPath = [bool]$env:PWIKIT_NO_PATH
+    [string]$Version = $(if ($env:MAGNETAR_VERSION) { $env:MAGNETAR_VERSION } else { $env:PWIKIT_VERSION }),
+    [string]$Dir = $(if ($env:MAGNETAR_DIR) { $env:MAGNETAR_DIR } else { $env:PWIKIT_DIR }),
+    [string]$Mirror = $(if ($env:MAGNETAR_MIRROR) { $env:MAGNETAR_MIRROR } else { $env:PWIKIT_MIRROR }),
+    [switch]$NoPath = [bool]$(if ($env:MAGNETAR_NO_PATH) { $env:MAGNETAR_NO_PATH } else { $env:PWIKIT_NO_PATH })
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,7 +29,15 @@ function Fail([string]$Message) {
 # script downloads from that mirror without trying GitHub first.
 $ServedBy = ''
 
-$Releases = if ($env:PWIKIT_RELEASES_URL) { $env:PWIKIT_RELEASES_URL } elseif ($ServedBy) { $ServedBy } else { 'https://github.com/WikitTeam/ProjectWikit/releases' }
+$Releases = if ($env:MAGNETAR_RELEASES_URL) {
+    $env:MAGNETAR_RELEASES_URL
+} elseif ($env:PWIKIT_RELEASES_URL) {
+    $env:PWIKIT_RELEASES_URL
+} elseif ($ServedBy) {
+    $ServedBy
+} else {
+    'https://github.com/2025STELLU/Magnetar-Wiki-Project/releases'
+}
 $Releases = $Releases.TrimEnd('/')
 if (-not $Mirror) { $Mirror = $ServedBy }
 if ($Mirror) { $Mirror = $Mirror.TrimEnd('/') }
@@ -43,8 +52,8 @@ if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64' -and $env:PROCESSOR_ARCHITEW6432 -ne
     }
 }
 
-if (Test-Path (Join-Path $Dir 'pwikit.exe')) {
-    Fail "$Dir already holds pwikit; update it with: $Dir\pwikit.exe update"
+if (Test-Path (Join-Path $Dir 'magnetar.exe')) {
+    Fail "$Dir already holds magnetar; update it with: $Dir\magnetar.exe update"
 }
 if ((Test-Path $Dir) -and (Get-ChildItem -Force $Dir | Select-Object -First 1)) {
     Fail "$Dir is not empty; run this from an empty directory, or pass -Dir with a new or empty one"
@@ -61,7 +70,7 @@ function Get-ReleaseFile([string]$Path, [string]$OutFile) {
     Invoke-WebRequest -UseBasicParsing -TimeoutSec 600 -Uri "$Mirror/$Path" -OutFile $OutFile
 }
 
-$work = Join-Path ([IO.Path]::GetTempPath()) ("pwikit-install-" + [Guid]::NewGuid().ToString('N'))
+$work = Join-Path ([IO.Path]::GetTempPath()) ("magnetar-install-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work | Out-Null
 try {
     $platform = 'windows-amd64'
@@ -76,7 +85,7 @@ try {
         $want = $entry.sha256
     } else {
         if (-not $Version.StartsWith('v')) { $Version = "v$Version" }
-        $file = "pwikit-$Version-$platform.zip"
+        $file = "magnetar-$Version-$platform.zip"
         try { Get-ReleaseFile "download/$Version/SHA256SUMS" (Join-Path $work 'SHA256SUMS') }
         catch { Fail "could not fetch the checksums of $Version; does that release exist?" }
         $want = $null
@@ -87,7 +96,7 @@ try {
         if (-not $want) { Fail "release $Version has no package for $platform" }
     }
 
-    Write-Host "Downloading pwikit $Version for $platform"
+    Write-Host "Downloading magnetar $Version for $platform"
     $archive = Join-Path $work $file
     try { Get-ReleaseFile "download/$Version/$file" $archive }
     catch { Fail "could not download $file" }
@@ -98,38 +107,38 @@ try {
 
     $unpacked = Join-Path $work 'unpacked'
     Expand-Archive -Path $archive -DestinationPath $unpacked
-    $top = Join-Path $unpacked "pwikit-$Version-$platform"
-    if (-not (Test-Path (Join-Path $top 'pwikit.exe'))) { Fail "$file does not hold pwikit.exe" }
+    $top = Join-Path $unpacked "magnetar-$Version-$platform"
+    if (-not (Test-Path (Join-Path $top 'magnetar.exe'))) { Fail "$file does not hold magnetar.exe" }
 
     New-Item -ItemType Directory -Force -Path $Dir | Out-Null
-    Copy-Item (Join-Path $top 'pwikit.exe') $Dir
+    Copy-Item (Join-Path $top 'magnetar.exe') $Dir
     foreach ($doc in 'LICENSE', 'NOTICE') {
         if (Test-Path (Join-Path $top $doc)) { Copy-Item (Join-Path $top $doc) $Dir }
     }
-    Write-Host "Installed pwikit $Version into $Dir"
+    Write-Host "Installed magnetar $Version into $Dir"
 
     if ($Mirror) {
         $saved = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
-        & (Join-Path $Dir 'pwikit.exe') update mirror -data-dir $Dir $Mirror *> $null
+        & (Join-Path $Dir 'magnetar.exe') update mirror -data-dir $Dir $Mirror *> $null
         $ErrorActionPreference = $saved
         if ($LASTEXITCODE -ne 0) {
-            Write-Host "Could not write the mirror into $Dir\pwikit.toml; set it later with: $Dir\pwikit.exe update mirror $Mirror"
+            Write-Host "Could not write the mirror into $Dir\magnetar.toml; set it later with: $Dir\magnetar.exe update mirror $Mirror"
         }
     }
 
     if (-not $NoPath) {
-        & (Join-Path $Dir 'pwikit.exe') path install
+        & (Join-Path $Dir 'magnetar.exe') path install
         if ($LASTEXITCODE -ne 0) {
-            Write-Host "pwikit is installed, but could not be made runnable by name; run $Dir\pwikit.exe path install later"
+            Write-Host "magnetar is installed, but could not be made runnable by name; run $Dir\magnetar.exe path install later"
         }
     }
 
     Write-Host ''
     Write-Host 'Next, create the site from that directory:'
     Write-Host "  cd $Dir"
-    Write-Host '  .\pwikit.exe createsite -slug main -title "My Wiki" -headline "A wiki" -domain wiki.example.org -media-domain files.example.org'
-    Write-Host 'Then follow the quick start: https://github.com/WikitTeam/ProjectWikit/blob/main/quickstart.md'
+    Write-Host '  .\magnetar.exe createsite -slug main -title "My Wiki" -headline "A wiki" -domain wiki.example.org -media-domain files.example.org'
+    Write-Host 'See the README: https://github.com/2025STELLU/Magnetar-Wiki-Project/blob/main/README.md'
 } finally {
     Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
 }

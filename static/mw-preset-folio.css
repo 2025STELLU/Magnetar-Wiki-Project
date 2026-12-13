@@ -1,0 +1,20 @@
+/* magnetar:reader */
+/* MagnetarWiki · 书页 */
+:root {
+  color-scheme: light;
+  --mw-bg: #f3ede2;
+  --mw-surface: #fffbf2;
+  --mw-text: #392b23;
+  --mw-muted: #71594a;
+  --mw-border: #d7c6ae;
+  --mw-accent: #934124;
+  --mw-accent-text: #ffffff;
+  --mw-soft: #f4e4d4;
+  --mw-radius: 5px;
+  --mw-font: Georgia, "Songti SC", "Noto Serif CJK SC", SimSun, serif;
+}
+
+#page-content p {
+  line-height: 1.95;
+  letter-spacing: 0.015em;
+}

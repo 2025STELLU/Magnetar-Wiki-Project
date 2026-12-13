@@ -1,14 +1,18 @@
 package webapi
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/2025STELLU/MagnetarWiki/internal/auth"
 	"github.com/2025STELLU/MagnetarWiki/internal/csrf"
+	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
+	"github.com/2025STELLU/MagnetarWiki/internal/media"
 	"github.com/2025STELLU/MagnetarWiki/internal/paths"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
 	"github.com/2025STELLU/MagnetarWiki/internal/repo"
@@ -44,24 +48,40 @@ func (h *Articles) remove(r *http.Request, loc *i18n.Localizer, name string) (st
 		return "", 0, errForbidden
 	}
 
-	if err := h.deps.DB.DeleteArticle(ctx, siteID(ctx), article.ID, article.FullName()); err != nil {
+	if err := h.deps.deleteArticle(ctx, article); err != nil {
+		if errors.Is(err, db.ErrNotFound) {
+			return "", 0, errNotFound
+		}
 		return "", 0, err
 	}
 	if err := h.seen(r, user); err != nil {
 		return "", 0, err
 	}
-	h.dropMedia(article.MediaName)
 	return field("status", "ok"), http.StatusOK, nil
 }
 
-// The rows are already gone, so a directory that will not go is logged and left
-// rather than failing a delete the reader has been told succeeded.
-func (h *Articles) dropMedia(mediaName string) {
-	if h.deps.Files == "" || mediaName == "" {
+func (d Deps) deleteArticle(ctx context.Context, article *db.Article) error {
+	if err := d.DB.DeleteArticle(ctx, siteID(ctx), article.ID, article.FullName()); err != nil {
+		return err
+	}
+	d.dropMedia(article.MediaName)
+	return nil
+}
+
+// Only remove files after commit. A cleanup failure cannot undo the deletion.
+func (d Deps) dropMedia(mediaName string) {
+	if d.Files == "" || mediaName == "" {
 		return
 	}
-	dir := filepath.Join(h.deps.Files, "media", mediaName)
-	if err := paths.In(h.deps.Files).RemoveAll(dir); err != nil {
-		h.deps.log().Error("remove article media", "dir", dir, "err", err)
+	if mediaName == "." || !filepath.IsLocal(mediaName) || strings.ContainsAny(mediaName, `/\`) {
+		d.log().Error("invalid article media directory", "name", mediaName)
+		return
+	}
+	name := media.QuoteName(mediaName)
+	for _, tree := range []string{"media", "resized"} {
+		dir := filepath.Join(d.Files, tree, name)
+		if err := paths.In(d.Files).RemoveAll(dir); err != nil {
+			d.log().Error("remove article media", "dir", dir, "err", err)
+		}
 	}
 }

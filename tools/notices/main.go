@@ -24,7 +24,7 @@ var texts embed.FS
 
 const (
 	mainModule = "github.com/2025STELLU/MagnetarWiki"
-	sourceBase = "https://github.com/2025STELLU/MagnetarWiki/tree/"
+	sourceBase = "https://github.com/2025STELLU/Magnetar-Wiki-Project/tree/"
 	rule       = "================================================================================"
 )
 
@@ -124,6 +124,18 @@ func run(args []string) error {
 	for _, e := range npmEntries {
 		w.entry(e)
 	}
+
+	monaco := filepath.Join("frontend", "node_modules", "monaco-editor")
+	w.section("Monaco editor and assets loaded on demand")
+	e := entry{title: "Monaco Editor (https://github.com/microsoft/monaco-editor)", declared: "MIT"}
+	for _, name := range []string{"LICENSE", "ThirdPartyNotices.txt"} {
+		body, err := os.ReadFile(filepath.Join(monaco, name))
+		if err != nil {
+			return err
+		}
+		e.texts = append(e.texts, text{name: name, body: string(body)})
+	}
+	w.entry(e)
 
 	if err := w.manual("Fonts, icons and images", "static.txt"); err != nil {
 		return err

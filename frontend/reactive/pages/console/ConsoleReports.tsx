@@ -138,7 +138,7 @@ const ConsoleReports: React.FC = () => {
                   onClick={() => pickReport(r.id)}
                   style={{ cursor: 'pointer', background: selectedId === r.id ? '#f0f6ff' : undefined }}
                 >
-                  <td>{r.reporter || '—'}</td>
+                  <td><Styled.RowButton type="button">{r.reporter || '—'}</Styled.RowButton></td>
                   <td>{r.reported || '—'}</td>
                   <td style={{ maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {r.reason}

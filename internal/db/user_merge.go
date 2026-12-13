@@ -21,9 +21,9 @@ var ErrMergeSame = errors.New("the two accounts are the same account")
 var ErrMergeTwoWikidot = errors.New("both accounts carry a Wikidot identity")
 
 var qUserByWikidotAlias = register("UserByWikidotAlias", `
-SELECT `+userColumns+`
-FROM web_user
-WHERE lower(wikidot_username) = lower($1)
+SELECT `+styledUserColumns+`
+`+styledUserFrom+`
+WHERE lower(wikidot_username) = lower($2)
 ORDER BY id
 LIMIT 1`)
 

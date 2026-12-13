@@ -47,9 +47,9 @@ WITH s AS (SELECT id FROM web_site WHERE slug = $1),
              WHERE category_id IN (SELECT id FROM cat))
 `
 
-// peopleQuery gathers every account the exported rows point at. Nothing decides
-// up front who counts; the references decide, which is why no key can dangle.
-const peopleQuery = scopeCTE + `,
+// Styles can be inherited from the old global table. They must not bring
+// accounts into an export that the site's own references do not include.
+const scopeWithPeople = scopeCTE + `,
      who AS (
        SELECT user_id AS id FROM web_article_authors WHERE article_id IN (SELECT id FROM art)
        UNION SELECT user_id FROM web_articlefavourite WHERE article_id IN (SELECT id FROM art)
@@ -73,10 +73,18 @@ const peopleQuery = scopeCTE + `,
        UNION SELECT reviewed_by_id FROM web_userticket WHERE site_id = (SELECT id FROM s)
        UNION SELECT user_id FROM magnetar_admin_log WHERE site_id = (SELECT id FROM s)
      )
-SELECT id FROM who WHERE id IS NOT NULL`
+`
+
+const peopleQuery = scopeWithPeople + `SELECT id FROM who WHERE id IS NOT NULL`
 
 // A column that names something staying behind cannot travel as it is.
 var swaps = map[string]map[string]string{
+	"magnetar_member_sanction": {
+		"set_by_id": `CASE WHEN t.set_by_id IN (SELECT id FROM who) THEN t.set_by_id END`,
+	},
+	"magnetar_user_name_styles": {
+		"updated_by": `CASE WHEN t.updated_by IN (SELECT id FROM who) THEN t.updated_by END`,
+	},
 	"web_externallink": {
 		"to_site_id": `CASE WHEN t.to_site_id = (SELECT id FROM s) THEN t.to_site_id END`,
 	},
@@ -119,12 +127,18 @@ var rules = map[string]rule{
 	"web_forumpostversion": {owned, `post_id IN (SELECT id FROM pst)`, ""},
 	"web_forumpostlike":    {owned, `post_id IN (SELECT id FROM pst)`, ""},
 
-	"web_invitelink":   {owned, `site_id = (SELECT id FROM s)`, ""},
-	"web_userreport":   {owned, `site_id = (SELECT id FROM s)`, ""},
-	"web_userticket":   {owned, `site_id = (SELECT id FROM s)`, ""},
+	"web_invitelink":     {owned, `site_id = (SELECT id FROM s)`, ""},
+	"web_userreport":     {owned, `site_id = (SELECT id FROM s)`, ""},
+	"web_userticket":     {owned, `site_id = (SELECT id FROM s)`, ""},
 	"magnetar_admin_log": {owned, `site_id = (SELECT id FROM s)`, ""},
 
-	"magnetar_member_sanction": {owned, `site_id = (SELECT id FROM s)`, ""},
+	"magnetar_level_config":            {owned, `site_id = (SELECT id FROM s)`, ""},
+	"magnetar_user_name_styles":        {owned, `site_id = (SELECT id FROM s) AND user_id IN (SELECT id FROM who)`, ""},
+	"magnetar_user_name_styles_legacy": {left, "", "unassigned legacy styles do not belong to a site"},
+	"magnetar_checkins":                {left, "", "check-ins follow the account across sites"},
+	"magnetar_xp_ledger":               {left, "", "the award history spans all sites"},
+
+	"magnetar_member_sanction": {owned, `site_id = (SELECT id FROM s) AND user_id IN (SELECT id FROM who)`, ""},
 
 	// A subscription can hang off an article or off a forum thread, and the
 	// thread need not belong to an article.
@@ -146,10 +160,10 @@ var rules = map[string]rule{
 
 	"web_directmessage":                         {left, "", "private mail belongs to the two people, not to a site"},
 	"web_directmessageblock":                    {left, "", "a block follows the person across every site"},
-	"magnetar_message_clear":                      {left, "", "what someone hid from their own inbox follows them across every site"},
+	"magnetar_message_clear":                    {left, "", "what someone hid from their own inbox follows them across every site"},
 	"web_usernotification":                      {left, "", "a notice can point at a page on a site that is staying"},
 	"web_usernotificationmapping":               {left, "", "it hangs off a notice that is staying"},
-	"magnetar_user_address":                       {left, "", "sign-in addresses are what the operator watches, not site content"},
+	"magnetar_user_address":                     {left, "", "sign-in addresses are what the operator watches, not site content"},
 	"web_usedtoken":                             {left, "", "a spent token is worth nothing anywhere"},
 	"web_actionlogentry":                        {left, "", "nothing writes it any more"},
 	"django_session":                            {left, "", "a session belongs to the server it was opened on"},
@@ -159,8 +173,8 @@ var rules = map[string]rule{
 	"web_user_groups":                           {left, "", "roles took over from groups"},
 	"web_user_user_permissions":                 {left, "", "roles took over from per-account rights"},
 	"dynamic_preferences_globalpreferencemodel": {left, "", "it belongs to the instance"},
-	"magnetar_update":                             {left, "", "it tracks the release the instance runs, not a site"},
-	"magnetar_claim_code":                         {left, "", "a pending claim code is spent within minutes and tied to no site"},
+	"magnetar_update":                           {left, "", "it tracks the release the instance runs, not a site"},
+	"magnetar_claim_code":                       {left, "", "a pending claim code is spent within minutes and tied to no site"},
 }
 
 // An empty return means the table does not travel.
@@ -185,7 +199,11 @@ func SiteExportQuery(ctx context.Context, conn *pgx.Conn, table string, keepPass
 		if err != nil {
 			return "", err
 		}
-		return scopeCTE + `SELECT ` + columns + ` FROM ` + QuoteName(table) + ` t WHERE ` + r.where, nil
+		scope := scopeCTE
+		if table == "magnetar_user_name_styles" || table == "magnetar_member_sanction" {
+			scope = scopeWithPeople
+		}
+		return scope + `SELECT ` + columns + ` FROM ` + QuoteName(table) + ` t WHERE ` + r.where, nil
 	}
 }
 

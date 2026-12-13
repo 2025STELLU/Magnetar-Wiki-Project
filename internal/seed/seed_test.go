@@ -3,6 +3,7 @@ package seed
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -91,6 +92,22 @@ func TestSplitPutsUncategorisedPagesInTheDefaultCategory(t *testing.T) {
 		category, name := split(full)
 		if category != want[0] || name != want[1] {
 			t.Errorf("split(%q) = %q, %q, want %q, %q", full, category, name, want[0], want[1])
+		}
+	}
+}
+
+func TestStarterNavigationLinksToSeededPages(t *testing.T) {
+	for _, path := range []string{"main.ftml", "nav/top-impl.ftml", "nav/side.ftml"} {
+		source, err := pages.ReadFile("pages/" + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, link := range strings.Split(string(source), "[[[")[1:] {
+			token, _, closed := strings.Cut(link, "]]]")
+			name, _, _ := strings.Cut(token, "|")
+			if !closed || !slices.Contains(Names(), name) {
+				t.Errorf("%s links to an invalid seed page %q", path, name)
+			}
 		}
 	}
 }

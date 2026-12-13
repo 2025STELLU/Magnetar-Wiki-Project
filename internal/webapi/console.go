@@ -6,15 +6,11 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/2025STELLU/MagnetarWiki/internal/auth"
-	"github.com/2025STELLU/MagnetarWiki/internal/csrf"
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
-	"github.com/2025STELLU/MagnetarWiki/internal/repo"
-	"github.com/2025STELLU/MagnetarWiki/internal/site"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikijson"
 )
 
@@ -48,6 +44,10 @@ func (h *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.levels(w, r, loc)
 	case head == "levels" && rest == "levels" && r.Method == http.MethodPost:
 		h.saveLevels(w, r, loc)
+	case rest == "users/detail" && r.Method == http.MethodGet:
+		h.memberDetail(w, r, loc)
+	case rest == "users/update" && r.Method == http.MethodPost:
+		h.updateMember(w, r, loc)
 	case head == "users" && rest == "users/search" && r.Method == http.MethodGet:
 		h.searchUsers(w, r, loc)
 	case head == "users" && rest == "users/style" && r.Method == http.MethodGet:
@@ -59,33 +59,8 @@ func (h *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// allowed mirrors Admin.allowed: the caller must be signed in and hold every
-// named permission, otherwise a JSON error is written and the call stops.
-func (h *Console) allowed(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer, wanted ...string) bool {
-	ctx := r.Context()
-	user := auth.FromContext(ctx)
-	if user == nil {
-		writeJSON(w, http.StatusUnauthorized, field("error", loc.T("api-login-required")))
-		return false
-	}
-	subject, err := repo.NewPerms(ctx, h.deps.DB).Subject(user, time.Now())
-	if err != nil {
-		h.deps.log().Error("resolve permissions", "user", user.ID, "err", err)
-		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
-		return false
-	}
-	held := perms.Resolve(subject, nil)
-	for _, name := range wanted {
-		if !held.Has(name) {
-			writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
-			return false
-		}
-	}
-	return true
-}
-
 func (h *Console) overview(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.allowed(w, r, loc, perms.ManageSite) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageSite) {
 		return
 	}
 	stats, err := h.deps.DB.ConsoleOverview(r.Context(), siteID(r.Context()))
@@ -109,7 +84,7 @@ func (h *Console) overview(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 }
 
 func (h *Console) levels(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.allowed(w, r, loc, perms.ManageRoles) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageRoles) {
 		return
 	}
 	ctx := r.Context()
@@ -149,16 +124,11 @@ type levelConfigBody struct {
 
 func (h *Console) saveLevels(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
 	ctx := r.Context()
-	current := site.FromContext(ctx)
+	current := consoleWriteSite(w, r, loc)
 	if current == nil {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-page-not-found")))
 		return
 	}
-	if err := csrf.Verify(r, []string{current.Domain, current.MediaDomain}); err != nil {
-		refuseCSRF(w, r, loc)
-		return
-	}
-	if !h.allowed(w, r, loc, perms.ManageRoles) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageRoles) {
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, maxParsed))
@@ -177,19 +147,20 @@ func (h *Console) saveLevels(w http.ResponseWriter, r *http.Request, loc *i18n.L
 	}
 	var thresholds [db.MaxLevel]int64
 	copy(thresholds[:], body.Thresholds)
-	if err := h.deps.DB.SaveLevelConfig(ctx, siteID(ctx), thresholds, body.Prefix); err != nil {
+	if err := h.deps.DB.SaveLevelConfig(ctx, current.ID, thresholds, body.Prefix); err != nil {
 		// SaveLevelConfig rejects empty prefixes and non-increasing
 		// thresholds, so a failure here is a bad request, not a crash.
 		h.deps.log().Error("save console level config", "err", err)
 		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
 		return
 	}
+	logAdminAction(ctx, h.deps, db.AdminChanged, "levels", current.ID, body.Prefix)
 	writeJSON(w, http.StatusOK, field("ok", "true"))
 }
 
 // searchUsers finds users by a name substring for the console user manager.
 func (h *Console) searchUsers(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.allowed(w, r, loc, perms.ManageUsers) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageUsers) {
 		return
 	}
 	q := r.URL.Query().Get("q")
@@ -223,7 +194,7 @@ func (h *Console) searchUsers(w http.ResponseWriter, r *http.Request, loc *i18n.
 
 // getUserStyle reads one user's admin-assigned name style.
 func (h *Console) getUserStyle(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.allowed(w, r, loc, perms.ManageUsers) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageUsers) {
 		return
 	}
 	var userID int64
@@ -231,7 +202,12 @@ func (h *Console) getUserStyle(w http.ResponseWriter, r *http.Request, loc *i18n
 		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
 		return
 	}
-	style, err := h.deps.DB.GetNameStyle(r.Context(), userID)
+	sid := siteID(r.Context())
+	if sid <= 0 {
+		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-page-not-found")))
+		return
+	}
+	style, err := h.deps.DB.GetNameStyle(r.Context(), sid, userID)
 	if err != nil {
 		h.deps.log().Error("console get user style", "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
@@ -269,16 +245,11 @@ type userStyleBody struct {
 // clears it.
 func (h *Console) setUserStyle(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
 	ctx := r.Context()
-	current := site.FromContext(ctx)
+	current := consoleWriteSite(w, r, loc)
 	if current == nil {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-page-not-found")))
 		return
 	}
-	if err := csrf.Verify(r, []string{current.Domain, current.MediaDomain}); err != nil {
-		refuseCSRF(w, r, loc)
-		return
-	}
-	if !h.allowed(w, r, loc, perms.ManageUsers) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageUsers) {
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, maxParsed))
@@ -315,11 +286,12 @@ func (h *Console) setUserStyle(w http.ResponseWriter, r *http.Request, loc *i18n
 	if user := auth.FromContext(ctx); user != nil {
 		updatedBy = user.ID
 	}
-	if err := h.deps.DB.SetNameStyle(ctx, body.UserID, style, updatedBy); err != nil {
+	if err := h.deps.DB.SetNameStyle(ctx, current.ID, body.UserID, style, updatedBy); err != nil {
 		h.deps.log().Error("console set user style", "err", err)
 		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
 		return
 	}
+	logAdminAction(ctx, h.deps, db.AdminChanged, "user-style", body.UserID, "")
 	bodyOut, err := wikijson.Marshal(wikijson.Object{{Key: "ok", Value: true}})
 	if err != nil {
 		h.deps.log().Error("marshal console set user style", "err", err)

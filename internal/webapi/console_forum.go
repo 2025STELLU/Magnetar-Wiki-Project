@@ -6,15 +6,10 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 
-	"github.com/2025STELLU/MagnetarWiki/internal/auth"
-	"github.com/2025STELLU/MagnetarWiki/internal/csrf"
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
-	"github.com/2025STELLU/MagnetarWiki/internal/repo"
-	"github.com/2025STELLU/MagnetarWiki/internal/site"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikijson"
 )
 
@@ -57,42 +52,8 @@ func (h *ConsoleForum) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// allowed mirrors Console.allowed: signed in + holds ManageForum.
-func (h *ConsoleForum) allowed(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) bool {
-	ctx := r.Context()
-	user := auth.FromContext(ctx)
-	if user == nil {
-		writeJSON(w, http.StatusUnauthorized, field("error", loc.T("api-login-required")))
-		return false
-	}
-	subject, err := repo.NewPerms(ctx, h.deps.DB).Subject(user, time.Now())
-	if err != nil {
-		h.deps.log().Error("resolve permissions", "user", user.ID, "err", err)
-		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
-		return false
-	}
-	if !perms.Resolve(subject, nil).Has(perms.ManageForum) {
-		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
-		return false
-	}
-	return true
-}
-
-func (h *ConsoleForum) checkCSRF(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) bool {
-	current := site.FromContext(r.Context())
-	if current == nil {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-page-not-found")))
-		return false
-	}
-	if err := csrf.Verify(r, []string{current.Domain, current.MediaDomain}); err != nil {
-		refuseCSRF(w, r, loc)
-		return false
-	}
-	return true
-}
-
 func (h *ConsoleForum) list(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.allowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageForum) {
 		return
 	}
 	ctx := r.Context()
@@ -150,10 +111,10 @@ type forumSectionSaveBody struct {
 }
 
 func (h *ConsoleForum) saveSection(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.checkCSRF(w, r, loc) {
+	if consoleWriteSite(w, r, loc) == nil {
 		return
 	}
-	if !h.allowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageForum) {
 		return
 	}
 	var body forumSectionSaveBody
@@ -206,10 +167,10 @@ type forumDeleteBody struct {
 }
 
 func (h *ConsoleForum) deleteSection(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.checkCSRF(w, r, loc) {
+	if consoleWriteSite(w, r, loc) == nil {
 		return
 	}
-	if !h.allowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageForum) {
 		return
 	}
 	var body forumDeleteBody
@@ -240,10 +201,10 @@ type forumCategorySaveBody struct {
 }
 
 func (h *ConsoleForum) saveCategory(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.checkCSRF(w, r, loc) {
+	if consoleWriteSite(w, r, loc) == nil {
 		return
 	}
-	if !h.allowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageForum) {
 		return
 	}
 	var body forumCategorySaveBody
@@ -295,10 +256,10 @@ func (h *ConsoleForum) saveCategory(w http.ResponseWriter, r *http.Request, loc 
 }
 
 func (h *ConsoleForum) deleteCategory(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.checkCSRF(w, r, loc) {
+	if consoleWriteSite(w, r, loc) == nil {
 		return
 	}
-	if !h.allowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageForum) {
 		return
 	}
 	var body forumDeleteBody

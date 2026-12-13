@@ -1,18 +1,18 @@
 {{define "profile_edit.html"}}
-<div class="wikit-scope">
+<div class="wikit-scope mw-account">
   <div class="app-shell">
 
     <header class="app-header">
       <a href="/" class="brand">
-        {{if .AuthIcon}}<img src="{{esc .AuthIcon}}" alt="ProjectWikit">{{else}}<img src="{{.Asset "images/wikitHana.png"}}" alt="ProjectWikit">{{end}}
-        <span class="wordmark">ProjectWikit</span>
+        {{if .AuthIcon}}<img src="{{esc .AuthIcon}}" alt="">{{else}}{{template "mw_star" .}}{{end}}
+        <span class="wordmark">MagnetarWiki</span>
       </a>
       <span class="divider"></span>
       <span class="path"><b>{{.T "profile.user"}}</b><span class="sep">/</span>{{esc .DisplayName}}</span>
       <div class="spacer"></div>
       <a class="go-home" href="/">{{.T "nav.back-to-site"}}</a>
     </header>
-    {{with .Nav}}<nav class="app-nav">{{range .}}<a href="{{esc .URL}}"{{if .Active}} class="active"{{end}}>{{esc .Label}}</a>{{end}}</nav>{{end}}
+    {{with .Nav}}<nav class="app-nav" aria-label="{{$.T "profile.personal"}}">{{range .}}<a href="{{esc .URL}}"{{if .Active}} class="active"{{end}}>{{esc .Label}}</a>{{end}}</nav>{{end}}
 
     <main class="app-main">
 
@@ -21,12 +21,12 @@
         <h1 class="h1">{{.T "settings.title"}}</h1>
       </div>
 
-      <nav class="profile-tabs">
+      <nav class="profile-tabs" aria-label="{{.T "profile.user"}}">
         {{range .Tabs}}<a href="{{esc .URL}}"{{if .Active}} class="active"{{end}}>{{esc .Label}}</a>{{end}}
       </nav>
 
       {{if .Said}}
-      <div class="action-inline"><span class="dot"></span><span class="meta">{{.T (printf "settings.%s" .Said)}}</span></div>
+      <div class="action-inline" role="status"><span class="dot"></span><span class="meta">{{.T (printf "settings.%s" .Said)}}</span></div>
       {{end}}
 
       {{if eq .Tab "email"}}
@@ -43,7 +43,7 @@
           </div>
           <div class="form-row">
             <label class="label" for="id_email">{{.T "profile.email-new"}}</label>
-            <input type="email" name="email" id="id_email" value="{{esc .Email}}" maxlength="254" required>
+            <input type="email" name="email" id="id_email" autocomplete="email" value="{{esc .Email}}" maxlength="254" required>
           </div>
           <div class="form-row">
             <label class="label" for="id_email_password">{{.T "profile.email-password"}}<span class="hint">{{.T "profile.email-password-hint"}}</span></label>
@@ -90,13 +90,13 @@
         <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
 
         {{if .Error}}
-        <div class="error-inline">
-          <span class="marker">ERR</span>
+        <div class="error-inline" role="alert">
+          <span class="marker" aria-hidden="true">!</span>
           <span>{{esc .Error}}</span>
         </div>
         {{end}}
         {{if .Saved}}
-        <div class="action-inline"><span class="dot"></span><span class="meta">{{.T "profile.saved"}}</span></div>
+        <div class="action-inline" role="status"><span class="dot"></span><span class="meta">{{.T "profile.saved"}}</span></div>
         {{end}}
 
         <div class="form-block">
@@ -109,7 +109,7 @@
             <textarea name="bio" id="id_bio" rows="6">{{esc .Bio}}</textarea>
           </div>
           <div class="form-row avatar-row">
-            <span class="label">{{.T "profile.avatar"}}</span>
+            <label class="label" for="id_avatar">{{.T "profile.avatar"}}</label>
             <div class="avatar-pick">
               <span class="avatar-now">{{if .Avatar}}<img src="{{esc .Avatar}}" alt="{{esc .DisplayName}}">{{else}}{{esc .Initial}}{{end}}</span>
               <input type="file" name="avatar" id="id_avatar" accept="image/png,image/jpeg,image/gif,image/webp">

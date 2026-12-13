@@ -1,0 +1,133 @@
+/* MagnetarWiki · 文章操作栏与页脚 */
+.mw-reader #page-options-container:has(> #page-options-bottom) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .7rem 1rem;
+  margin-top: 1.8rem;
+  border-top: 1px solid var(--mw-border);
+  padding-top: 1rem;
+}
+.mw-reader #page-options-container:has(> #page-options-bottom) > :not(#page-info, .page-watch-options) {
+  flex: 1 0 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.mw-reader #page-options-container:has(> #page-options-bottom) > #page-info {
+  flex: 1 1 18rem;
+  margin: 0;
+  border: 0;
+  padding: .25rem 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.mw-reader #page-options-container > .page-watch-options {
+  font-size: .84rem;
+  text-align: start;
+}
+.mw-reader #page-options-container > .page-watch-options:empty { display: none }
+.mw-reader #page-options-container > .page-options-bottom {
+  margin: 0;
+  text-align: start;
+  gap: .4rem;
+}
+.mw-reader #page-options-container > #page-options-bottom-2 {
+  background: var(--mw-bg);
+  padding: .5rem;
+  border-radius: var(--mw-radius);
+  border-inline-start: 3px solid var(--mw-accent);
+}
+.mw-reader #page-options-container > :is(.page-watch-options,.page-options-bottom) > a,
+.mw-reader #footer > #mw-top {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  box-sizing: border-box;
+  min-height: 38px;
+  max-width: 100%;
+  padding: .42rem .72rem;
+  font-weight: 550;
+  line-height: 1.45;
+  text-decoration: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-radius: calc(var(--mw-radius) * .7);
+  border: 1px solid transparent;
+  background: var(--mw-bg);
+  color: var(--mw-text);
+}
+.mw-reader #page-options-container > .page-watch-options > a,
+.mw-reader #footer > #mw-top {
+  background: var(--mw-surface);
+  border-color: var(--mw-border);
+  color: var(--mw-accent);
+}
+.mw-reader #page-options-container > :is(.page-options-bottom,.page-watch-options) > a:is(:hover,:focus-visible,[aria-expanded=true],[data-watching=true]),
+.mw-reader #footer > #mw-top:is(:hover,:focus-visible) {
+  color: var(--mw-accent);
+  background: var(--mw-soft);
+  border-color: var(--mw-accent);
+}
+.mw-reader #page-options-container > #page-options-bottom > #edit-button {
+  background: var(--mw-accent);
+  color: var(--mw-accent-text);
+}
+.mw-reader #page-options-container > #page-options-bottom > #edit-button:is(:hover,:focus-visible) {
+  box-shadow: 0 0 0 3px var(--mw-soft);
+}
+
+/* 图标独立于可见标签，保留原来的快捷键和按钮 ID */
+.mw-reader #page-options-container > :is(.page-options-bottom,.page-watch-options) > a::before {
+  content: var(--mw-dock-icon, none) / "";
+  font: 900 .82rem/1 "Font Awesome 5 Free";
+}
+.mw-reader #page-options-container :is(#watchPage,#watchThread) { --mw-dock-icon: "\f0f3" }
+.mw-reader #page-options-container :is(#watchPage,#watchThread)[data-watching=true] { --mw-dock-icon: "\f00c" }
+.mw-reader #page-options-container #edit-button { --mw-dock-icon: "\f303" }
+.mw-reader #page-options-container #pagerate-button { --mw-dock-icon: "\f080" }
+.mw-reader #page-options-container #favourite-button { --mw-dock-icon: "\f005" }
+.mw-reader #page-options-container #tags-button { --mw-dock-icon: "\f02c" }
+.mw-reader #page-options-container #discuss-button { --mw-dock-icon: "\f086" }
+.mw-reader #page-options-container #history-button { --mw-dock-icon: "\f1da" }
+.mw-reader #page-options-container #files-button { --mw-dock-icon: "\f0c6" }
+
+.mw-reader #footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .8rem 1rem;
+  align-items: center;
+  overflow: visible;
+  margin-top: 1.4rem;
+  padding: 1.15rem 0 .65rem;
+}
+.mw-reader #footer > .mw-engine-credit {
+  flex: 1 1 22rem;
+  overflow-wrap: anywhere;
+}
+.mw-reader #footer > .mw-engine-credit a:first-child { font-weight: 700 }
+.mw-reader #footer > #mw-top { order: 1; margin: 0 }
+.mw-reader #license-area { padding-top: 0; overflow-wrap: anywhere }
+
+@media (max-width: 600px) {
+  .mw-reader #page-options-container > .page-options-bottom {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,7.5rem),1fr));
+  }
+  .mw-reader #page-options-container > :is(.page-watch-options,.page-options-bottom) > a,
+  .mw-reader #footer > #mw-top {
+    min-height: 44px;
+    padding-inline: .42rem;
+    text-align: center;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mw-reader #page-options-container > #page-options-bottom-2 { animation: mw-dock-reveal .18s ease-out }
+  .mw-reader #page-options-container > .page-watch-options > a,
+  .mw-reader #footer > #mw-top { transition: background-color .16s, border-color .16s }
+  .mw-reader #footer > #mw-top i { transition: transform .18s ease-out }
+  .mw-reader #footer > #mw-top:hover i { transform: translateY(-2px) }
+  @keyframes mw-dock-reveal {
+    from { opacity: 0; transform: translateY(-4px) }
+  }
+}

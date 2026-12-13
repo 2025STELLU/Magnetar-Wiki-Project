@@ -78,10 +78,9 @@ func TestRunAppliesNothingTwice(t *testing.T) {
 	}
 }
 
-func TestRunAdoptsASchemaBuiltBeforeGoOwnedIt(t *testing.T) {
-	fresh := scratch(t)
+func prepareLegacySchema(t *testing.T, fresh string) *pgx.Conn {
+	t.Helper()
 	ctx := context.Background()
-
 	conn := connect(t, fresh)
 	body, err := files.ReadFile(dir + "/" + BaselineName)
 	if err != nil {
@@ -94,6 +93,14 @@ func TestRunAdoptsASchemaBuiltBeforeGoOwnedIt(t *testing.T) {
 		`INSERT INTO django_migrations (app, name, applied) VALUES ('web', '`+BaselineSchema+`', now())`); err != nil {
 		t.Fatalf("record a previous migration err = %v, want nil", err)
 	}
+
+	return conn
+}
+
+func TestRunAdoptsASchemaBuiltBeforeGoOwnedIt(t *testing.T) {
+	fresh := scratch(t)
+	ctx := context.Background()
+	prepareLegacySchema(t, fresh)
 
 	state, err := Status(ctx, fresh)
 	if err != nil {
@@ -489,14 +496,13 @@ func TestFixtureRebuildsTheTestDatabase(t *testing.T) {
 	fresh := scratch(t)
 	ctx := context.Background()
 
-	if _, err := Run(ctx, fresh); err != nil {
-		t.Fatalf("Run() err = %v, want nil", err)
-	}
+	// The fixture uses the baseline column order. Site and level backfills
+	// must see the imported rows, not an empty database.
+	conn := prepareLegacySchema(t, fresh)
 	body, err := os.ReadFile("testdata/fixture.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
-	conn := connect(t, fresh)
 	tx, err := conn.Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -508,6 +514,9 @@ func TestFixtureRebuildsTheTestDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if _, err := Run(ctx, fresh); err != nil {
+		t.Fatalf("migrate imported fixture: %v", err)
+	}
 	want := rowCounts(t, reference)
 	got := rowCounts(t, fresh)
 	if len(want) == 0 {

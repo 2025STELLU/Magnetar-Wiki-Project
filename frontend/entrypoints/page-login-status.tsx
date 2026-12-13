@@ -16,24 +16,28 @@ const PageLoginStatus: React.FC<Props> = ({ user, notificationCount }: Props) =>
   const [isOpen, setIsOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement | null>(null)
 
+  const triggerRef = useRef<HTMLAnchorElement | null>(null)
+
   useEffect(() => {
-    window.addEventListener('click', onPageClick)
-
+    if (!isOpen) return
+    const onOutside = (e: Event) => {
+      if (!(e.target instanceof Node)) return
+      if (!menuRef.current?.contains(e.target) && !triggerRef.current?.contains(e.target)) setIsOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setIsOpen(false)
+      triggerRef.current?.focus()
+    }
+    document.addEventListener('click', onOutside)
+    document.addEventListener('focusin', onOutside)
+    document.addEventListener('keydown', onKey)
     return () => {
-      window.removeEventListener('click', onPageClick)
+      document.removeEventListener('click', onOutside)
+      document.removeEventListener('focusin', onOutside)
+      document.removeEventListener('keydown', onKey)
     }
-  }, [])
-
-  const onPageClick = useConstCallback(e => {
-    let p = e.target
-    while (p) {
-      if (p === menuRef) {
-        return
-      }
-      p = p.parentNode
-    }
-    setIsOpen(false)
-  })
+  }, [isOpen])
 
   const toggleMenu = useConstCallback(e => {
     e.preventDefault()
@@ -67,8 +71,8 @@ const PageLoginStatus: React.FC<Props> = ({ user, notificationCount }: Props) =>
         {(user.admin || user.staff) && (
           <>
             {' '}|{' '}
-            <a id="w-admin-link" href={`/-/admin`} target="_blank">
-              {t('page-login-status.admin')}
+            <a id="w-admin-link" href="/-/console/">
+              {t('console.title')}
             </a>
           </>
         )}
@@ -84,12 +88,18 @@ const PageLoginStatus: React.FC<Props> = ({ user, notificationCount }: Props) =>
             </a>
           </>
         )}
-        <a id="account-topbutton" href="#" onClick={toggleMenu}>
+        <a id="account-topbutton" href="#" role="button" ref={triggerRef} onClick={toggleMenu}
+          aria-label={t('page-login-status.menu')} aria-expanded={isOpen}
+          aria-controls={isOpen ? 'account-options' : undefined}
+          onKeyDown={e => { if (e.key === ' ') toggleMenu(e) }}>
           ▼
         </a>
         {isOpen && (
           <div id="account-options" ref={menuRef} style={{ display: 'block' }}>
             <ul>
+              {(user.admin || user.staff) && (
+                <li><a href="/-/admin/">{t('page-login-status.admin')}</a></li>
+              )}
               <li>
                 <a href={`/-/notifications`}>{t('page-login-status.notifications')}</a>
               </li>

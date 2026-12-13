@@ -1,0 +1,25 @@
+/* magnetar:reader */
+/* MagnetarWiki · 高对比 */
+:root {
+  color-scheme: dark;
+  --mw-bg: #000000;
+  --mw-surface: #090909;
+  --mw-text: #ffffff;
+  --mw-muted: #e6e6e6;
+  --mw-border: #bfbfbf;
+  --mw-accent: #ffe562;
+  --mw-accent-text: #000000;
+  --mw-soft: #312d1d;
+  --mw-radius: 3px;
+  --mw-font: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+
+#page-content a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--mw-accent);
+  outline-offset: 3px;
+}

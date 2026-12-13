@@ -1,6 +1,6 @@
-import { t } from '~util/i18n'
 import React from 'react'
 import styled from 'styled-components'
+import { t } from '~util/i18n'
 import { renderTo, unmountFromRoot } from '~util/react-render-into'
 import { UserData } from '../api/user'
 import useConstCallback from './const-callback'
@@ -20,13 +20,26 @@ interface Props {
 
 const Styles = styled.div`
   .w-message {
-    position: absolute;
-    right: 2em;
-    border: 1px dashed #888;
-    padding: 0.5em 1em;
-    max-width: 20em;
-    opacity: 0.9;
-    z-index: 999999;
+    padding: 0.7rem 1rem;
+    border-radius: var(--mw-radius, 14px);
+    border: 1px solid var(--mw-border, #d5dde9);
+    border-inline-start: 4px solid var(--mw-accent, #3758c6);
+    margin-bottom: 1rem;
+    color: var(--mw-text, #192740);
+    background: var(--mw-soft, #e8eeff);
+    line-height: 1.65;
+    button {
+      background: transparent;
+      color: var(--mw-accent, #3758c6);
+      font: inherit;
+      font-weight: 600;
+      padding: 0.25rem 0;
+      cursor: pointer;
+      border: none;
+    }
+    button:hover {
+      text-decoration: underline;
+    }
   }
 `
 
@@ -39,12 +52,14 @@ const WikidotMessage: React.FC<Props> = ({ children, buttons, background }: Prop
 
   return (
     <Styles>
-      <div className="w-message" style={{ background: background }}>
+      <div className="w-message" role="status" style={{ background }}>
         {children}
         {buttons && <br />}
         {buttons?.map((button, i) => (
           <React.Fragment key={i}>
-            <a onClick={e => handleCallback(e, button.onClick)}>{button.title}</a>
+            <button type="button" onClick={e => handleCallback(e, button.onClick)}>
+              {button.title}
+            </button>
             {i !== buttons.length - 1 && ' | '}
           </React.Fragment>
         ))}
@@ -69,7 +84,11 @@ export function removeMessage() {
 export function showPreviewMessage() {
   const onDown = () => {
     setTimeout(() => {
-      window.scrollTo(window.scrollX, document.body.scrollHeight)
+      const editor = document.getElementById('edit-page-form')
+      if (editor) {
+        editor.scrollIntoView({ block: 'center' })
+        document.getElementById('edit-page-textarea')?.focus({ preventScroll: true })
+      } else window.scrollTo(window.scrollX, document.body.scrollHeight)
     }, 1)
   }
 
@@ -79,7 +98,6 @@ export function showPreviewMessage() {
 
   const message = (
     <WikidotMessage
-      background={'#FDD'}
       buttons={[
         { title: t('util.wikidot-message.to-editor'), onClick: onDown },
         { title: t('util.wikidot-message.dismiss'), onClick: onClose },
@@ -93,7 +111,7 @@ export function showPreviewMessage() {
 
   addMessage(message)
   setTimeout(() => {
-    window.scrollTo(window.scrollX, document.body.scrollTop)
+    getMessageContainer()?.scrollIntoView({ block: 'start' })
   }, 1)
 }
 
@@ -110,7 +128,6 @@ export function showVersionMessage(num: number, date: Date, user: UserData, page
 
   const message = (
     <WikidotMessage
-      background={'#EEF'}
       buttons={[
         { title: t('util.wikidot-message.to-revisions'), onClick: onDown },
         { title: t('util.wikidot-message.dismiss'), onClick: onClose },

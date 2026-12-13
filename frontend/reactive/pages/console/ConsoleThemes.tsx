@@ -1,16 +1,18 @@
 import * as React from 'react'
 import { useEffect, useState } from 'react'
-import { t } from '~util/i18n'
 import { activateTheme, checkUpdate, getThemes, ThemeInfo, ThemesResponse } from '~api/console-themes'
 import useConstCallback from '~util/const-callback'
+import { t } from '~util/i18n'
 import * as Styled from './Console.styles'
+import ThemeGallery from './ThemeGallery'
 
 const ConsoleThemes: React.FC = () => {
   const [themes, setThemes] = useState<ThemeInfo[]>([])
   const [update, setUpdate] = useState<ThemesResponse['update'] | null>(null)
   const [isSuperuser, setIsSuperuser] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [activating, setActivating] = useState<number | null>(null)
+  const [active, setActive] = useState<string | number>('dawn')
+  const [activating, setActivating] = useState<number | string | null>(null)
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -20,7 +22,9 @@ const ConsoleThemes: React.FC = () => {
     getThemes()
       .then(resp => {
         if (live) {
-          setThemes(resp.themes)
+          setThemes(resp.themes.filter(th => !th.preset))
+          const selected = resp.themes.find(th => th.active)
+          setActive(selected?.preset || selected?.id || 'dawn')
           setUpdate(resp.update)
         }
       })
@@ -48,9 +52,7 @@ const ConsoleThemes: React.FC = () => {
       .then(resp => {
         if (live) {
           setIsSuperuser(true)
-          setUpdate(prev =>
-            prev ? { ...prev, latest_version: resp.latest_version, has_update: resp.has_update } : prev
-          )
+          setUpdate(prev => (prev ? { ...prev, latest_version: resp.latest_version, has_update: resp.has_update } : prev))
         }
       })
       .catch(() => {
@@ -61,14 +63,14 @@ const ConsoleThemes: React.FC = () => {
     }
   }, [])
 
-  const onActivate = useConstCallback(async (id: number) => {
+  const onActivate = useConstCallback(async (id: number | string) => {
     if (activating !== null) return
     setActivating(id)
     setError(null)
     setNotice(null)
     try {
       await activateTheme(id)
-      setThemes(prev => prev.map(th => ({ ...th, active: th.id === id })))
+      setActive(id)
       setNotice(t('console.themes.activated'))
     } catch {
       setError(t('console.themes.activate_failed'))
@@ -84,14 +86,8 @@ const ConsoleThemes: React.FC = () => {
     setNotice(null)
     try {
       const resp = await checkUpdate()
-      setUpdate(prev =>
-        prev ? { ...prev, latest_version: resp.latest_version, has_update: resp.has_update } : prev
-      )
-      setNotice(
-        resp.has_update
-          ? t('console.themes.update_available', { version: resp.latest_version })
-          : t('console.themes.update_newest')
-      )
+      setUpdate(prev => (prev ? { ...prev, latest_version: resp.latest_version, has_update: resp.has_update } : prev))
+      setNotice(resp.has_update ? t('console.themes.update_available', { version: resp.latest_version }) : t('console.themes.update_newest'))
     } catch {
       setError(t('console.themes.check_failed'))
     } finally {
@@ -105,42 +101,55 @@ const ConsoleThemes: React.FC = () => {
     <div>
       <Styled.H1>{t('console.themes.title')}</Styled.H1>
       <Styled.Desc>{t('console.themes.desc')}</Styled.Desc>
-      {error && <Styled.Notice $kind="error">{error}</Styled.Notice>}
-      {notice && <Styled.Notice $kind="ok">{notice}</Styled.Notice>}
-
-      <Styled.Table>
-        <thead>
-          <tr>
-            <th>{t('console.themes.col_name')}</th>
-            <th>{t('console.themes.col_slug')}</th>
-            <th>{t('console.themes.col_status')}</th>
-            <th>{t('console.themes.col_action')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {themes.map(th => (
-            <tr key={th.id}>
-              <td>{th.name}</td>
-              <td>
-                <code>{th.slug}</code>
-              </td>
-              <td>{th.active ? t('console.themes.active') : '—'}</td>
-              <td>
-                {!th.active && (
-                  <Styled.Button onClick={() => onActivate(th.id)} disabled={activating !== null}>
-                    {activating === th.id ? t('console.themes.activating') : t('console.themes.activate')}
-                  </Styled.Button>
-                )}
-              </td>
-            </tr>
-          ))}
-          {themes.length === 0 && (
-            <tr>
-              <td colSpan={4}>{t('console.themes.empty')}</td>
-            </tr>
+      {error && (
+        <Styled.Notice role="alert" $kind="error">
+          {error}
+        </Styled.Notice>
+      )}
+      {notice && (
+        <Styled.Notice role="status" $kind="ok">
+          {notice} ·{' '}
+          <a href="/" target="_blank" rel="noopener noreferrer">
+            {t('console.themes.home')}
+          </a>
+        </Styled.Notice>
+      )}
+      {update && (
+        <>
+          <h2>{t('console.themes.browse')}</h2>
+          <Styled.Desc>{t('console.themes.preset_hint')}</Styled.Desc>
+          <ThemeGallery active={active} pending={activating} onActivate={onActivate} />
+          <h2>{t('console.themes.custom')}</h2>
+          <Styled.Desc>{t(themes.length ? 'console.themes.css_hint' : 'console.themes.empty_custom')}</Styled.Desc>
+          <Styled.Field>
+            <Styled.Button as="a" href="/-/admin/themes/new" style={{ display: 'inline-block' }}>
+              {t('console.themes.new')}
+            </Styled.Button>
+          </Styled.Field>
+          {themes.length > 0 && (
+            <Styled.CardGrid>
+              {themes.map(th => (
+                <Styled.Card key={th.id} style={{ overflowWrap: 'anywhere' }}>
+                  <strong>{th.name}</strong>
+                  <Styled.CardLabel>
+                    <code>{th.slug}</code>
+                  </Styled.CardLabel>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginTop: '12px' }}>
+                    <a href={'/-/admin/themes/' + th.id}>{t('console.themes.edit')}</a>
+                    {active === th.id ? (
+                      <strong>{t('console.themes.active')}</strong>
+                    ) : (
+                      <Styled.Button onClick={() => onActivate(th.id)} disabled={activating !== null}>
+                        {activating === th.id ? t('console.themes.activating') : t('console.themes.activate')}
+                      </Styled.Button>
+                    )}
+                  </div>
+                </Styled.Card>
+              ))}
+            </Styled.CardGrid>
           )}
-        </tbody>
-      </Styled.Table>
+        </>
+      )}
 
       {isSuperuser && update && (
         <div style={{ marginTop: '2rem' }}>
@@ -161,19 +170,13 @@ const ConsoleThemes: React.FC = () => {
               {checking ? t('console.themes.checking') : t('console.themes.check_update')}
             </Styled.Button>
             {update.has_update && (
-              <Styled.Button
-                as="a"
-                href="/-/admin/update"
-                style={{ marginLeft: '0.5rem', textDecoration: 'none', display: 'inline-block' }}
-              >
+              <Styled.Button as="a" href="/-/admin/update" style={{ marginLeft: '0.5rem', textDecoration: 'none', display: 'inline-block' }}>
                 {t('console.themes.go_update')}
               </Styled.Button>
             )}
           </Styled.Field>
           {update.has_update && (
-            <Styled.Notice $kind="error">
-              {t('console.themes.update_available', { version: update.latest_version })}
-            </Styled.Notice>
+            <Styled.Notice $kind="error">{t('console.themes.update_available', { version: update.latest_version })}</Styled.Notice>
           )}
         </div>
       )}

@@ -1,5 +1,6 @@
 import { t } from '~util/i18n'
-import { Editor, Monaco } from '@monaco-editor/react'
+import type { Monaco } from '@monaco-editor/react'
+import { LocalEditor as Editor } from '../util/local-editor'
 import { editor } from 'monaco-editor'
 import * as React from 'react'
 import { useEffect, useRef, useState } from 'react'
@@ -71,6 +72,7 @@ const ForumPostEditor: React.FC<Props> = ({
   const [description, setDescription] = useState('')
   const [source, setSource] = useState('')
   const [loading, setLoading] = useState(false)
+  const [previewing, setPreviewing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [savingSuccess, setSavingSuccess] = useState(false)
   const [error, setError] = useState('')
@@ -82,6 +84,7 @@ const ForumPostEditor: React.FC<Props> = ({
   const monacoRef = useRef<Monaco | null>(null)
 
   const monacoOptions: editor.IStandaloneEditorConstructionOptions = {
+    ariaLabel: t('forum.post-editor.body'),
     minimap: { enabled: false },
     wordWrap: 'on',
     lineNumbers: 'off',
@@ -226,14 +229,15 @@ const ForumPostEditor: React.FC<Props> = ({
       e.preventDefault()
       e.stopPropagation()
     }
-    if (onPreviewDelegate) {
+    if (!onPreviewDelegate || saving || loading || previewing) return
+    setPreviewing(true)
+    try {
       const { result: rendered } = await previewForumPost(source)
-      const input: ForumPostPreviewData = {
-        name: name,
-        description,
-        content: highlightMentionsStr(rendered),
-      }
-      onPreviewDelegate(input)
+      onPreviewDelegate({ name, description, content: highlightMentionsStr(rendered) })
+    } catch (e) {
+      setError(e?.message || e?.error || t('common.server-unreachable'))
+    } finally {
+      setPreviewing(false)
     }
   })
 
@@ -298,7 +302,7 @@ const ForumPostEditor: React.FC<Props> = ({
         <table className="form">
           <tbody>
             <tr>
-              <td>{isThread ? t('forum.post-editor.thread-title-label') : t('forum.post-editor.post-title-label')}</td>
+              <td><label htmlFor="np-subject">{isThread ? t('forum.post-editor.thread-title-label') : t('forum.post-editor.post-title-label')}</label></td>
               <td>
                 <input
                   id="np-subject"
@@ -315,9 +319,10 @@ const ForumPostEditor: React.FC<Props> = ({
             </tr>
             {isThread && (
               <tr>
-                <td>{t('forum.post-editor.description-label')}</td>
+                <td><label htmlFor="np-description">{t('forum.post-editor.description-label')}</label></td>
                 <td>
                   <textarea
+                    id="np-description"
                     cols={40}
                     rows={2}
                     className="form-control"
@@ -338,6 +343,7 @@ const ForumPostEditor: React.FC<Props> = ({
           {!useAdvancedEditor && (
             <textarea
               id="np-text"
+              aria-label={t('forum.post-editor.body')}
               className="form-control"
               value={source}
               onChange={e => onSourceChange(e.target.value)}
@@ -375,9 +381,10 @@ const ForumPostEditor: React.FC<Props> = ({
             className="btn btn-primary"
             type="button"
             name="preview"
-            value={t('forum.post-editor.preview')}
+            value={t(previewing ? 'forum.post-editor.loading' : 'forum.post-editor.preview')}
             onClick={onPreview}
-            disabled={loading || saving}
+            aria-busy={previewing}
+            disabled={loading || saving || previewing}
           />
           <input
             id="edit-save-button"

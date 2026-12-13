@@ -11,15 +11,11 @@ import (
 	"text/template"
 	"time"
 
+	"github.com/2025STELLU/MagnetarWiki/internal/contentlicense"
 	"github.com/2025STELLU/MagnetarWiki/internal/escape"
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
 	"github.com/2025STELLU/MagnetarWiki/internal/static"
 	"github.com/2025STELLU/MagnetarWiki/internal/timezone"
-)
-
-const (
-	licenseURL  = "http://creativecommons.org/licenses/by-sa/3.0/"
-	licenseName = "Creative Commons Attribution-ShareAlike 3.0 License"
 )
 
 //go:embed templates/*.html
@@ -149,18 +145,29 @@ type view struct {
 	r *Renderer
 }
 
+// ModernReader leaves the legacy layout to sites with their own theme.
+func (v view) ModernReader() bool {
+	return v.ThemeURL == "" || strings.HasPrefix(v.ThemeURL, "/-/static/mw-preset-") ||
+		(strings.HasPrefix(v.ThemeURL, "/-/theme/") && strings.HasSuffix(v.ThemeURL, "&shell=mw"))
+}
+
 func (v view) Lang() string { return v.r.loc.Lang() }
 
 func (v view) T(id string, args ...any) string { return v.r.loc.T(id, args...) }
 
 func (v view) Asset(name string) string { return v.r.assets.URL(name) }
 
+// DefaultContentLicense applies to text, not the software or third-party material.
+func DefaultContentLicense(loc *i18n.Localizer) string {
+	return loc.T("page.default-content-license", "link",
+		`<a rel="license" href="`+contentlicense.DefaultURL+`">CC BY-NC-SA 4.0</a>`)
+}
+
 func (v view) LicenseHTML() string {
 	if v.Data.License != "" {
 		return v.Data.License
 	}
-	return v.T("page.license", "link",
-		`<a href="`+licenseURL+`" target="_blank">`+licenseName+`</a>`)
+	return DefaultContentLicense(v.r.loc)
 }
 
 func (v view) PageInfo() string {

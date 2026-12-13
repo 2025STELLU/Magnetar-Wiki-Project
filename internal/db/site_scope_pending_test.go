@@ -4,13 +4,10 @@ var siteScopePending = []string{}
 
 var siteScopeByKey = []string{
 	"ActivateInviteLink",
-	"AdminCategoryOverrides",
 	"ArticleChildren",
 	"Breadcrumbs",
-	"ClearRoleTickets",
-	"DeleteArticle.13",
-	"DeleteArticle.14",
-	"DetachRoleCategory",
+	"DeleteArticle.15",
+	"DeleteArticle.16",
 	"DetachTagCat",
 	"FindTag",
 	"HideAllOwnReports",
@@ -52,4 +49,5 @@ var siteScopeByKey = []string{
 	"DeleteArticle.2",
 	"DeleteArticle.3",
 	"DeleteArticle.4",
+	"DeleteArticle.5",
 }

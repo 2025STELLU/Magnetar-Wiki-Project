@@ -22,7 +22,11 @@ func ThemeURL(t *db.Theme) string {
 	if t.Mode == db.ThemeExternal {
 		return strings.TrimSpace(t.ExternalURL)
 	}
-	return "/-/theme/" + t.Slug + ".css?v=" + strconv.FormatInt(t.UpdatedAt.Unix(), 10)
+	url := "/-/theme/" + t.Slug + ".css?v=" + strconv.FormatInt(t.UpdatedAt.Unix(), 10)
+	if t.ModernReader {
+		return url + "." + strconv.Itoa(t.UpdatedAt.Nanosecond()) + "&shell=mw"
+	}
+	return url
 }
 
 func ThemeURLByID(ctx context.Context, d *db.DB, id *int64) (string, error) {

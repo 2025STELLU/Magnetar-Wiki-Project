@@ -2,12 +2,13 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
+
+	"github.com/jackc/pgx/v5"
 )
 
-// PageCategory is the slim shape the console page-category manager works
-// with. The old admin edits far more per category (indexing, rating modes,
-// themes, per-role overrides); the console only needs name and description.
+// PageCategory keeps the list light; settings load when a category is selected.
 type PageCategory struct {
 	ID          int64
 	Name        string
@@ -41,25 +42,45 @@ func (d *DB) ConsolePageCategories(ctx context.Context, siteID int64) ([]PageCat
 
 var qConsolePageCategoryInsert = register("ConsolePageCategoryInsert", `
 INSERT INTO web_category (name, description, is_indexed, site_id)
-VALUES ($1, $2, true, $3)`)
+VALUES ($1, $2, true, $3) RETURNING id`)
 
 var qConsolePageCategoryUpdate = register("ConsolePageCategoryUpdate", `
 UPDATE web_category SET name = $1, description = $2
-WHERE id = $3 AND site_id = $4`)
+WHERE id = $3 AND site_id = $4 RETURNING id`)
 
-// ConsoleSavePageCategory creates (id == 0) or renames/describes a category.
-// It deliberately leaves indexing, rating modes, themes and permission
-// overrides alone; those stay in the old admin. A missing web_settings row
-// is fine: readers treat it as "follow the site".
-func (d *DB) ConsoleSavePageCategory(ctx context.Context, siteID, id int64, name, description string) error {
+// Older console clients send only a name and description.
+func (d *DB) ConsoleSavePageCategory(ctx context.Context, siteID, id int64, name, description string) (int64, error) {
+	var err error
 	if id == 0 {
-		if _, err := d.pool.Exec(ctx, qConsolePageCategoryInsert, name, description, siteID); err != nil {
-			return fmt.Errorf("create page category %q: %w", name, err)
+		err = d.pool.QueryRow(ctx, qConsolePageCategoryInsert, name, description, siteID).Scan(&id)
+	} else {
+		err = d.pool.QueryRow(ctx, qConsolePageCategoryUpdate, name, description, id, siteID).Scan(&id)
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	if err != nil {
+		return 0, fmt.Errorf("save page category %q: %w", name, err)
+	}
+	return id, nil
+}
+
+var qCategoryThemeChoices = register("CategoryThemeChoices", `
+SELECT id, name FROM web_theme WHERE site_id = $1 ORDER BY name, id`)
+
+func (d *DB) CategoryThemeChoices(ctx context.Context, siteID int64) ([]ThemeRow, error) {
+	rows, err := d.pool.Query(ctx, qCategoryThemeChoices, siteID)
+	if err != nil {
+		return nil, fmt.Errorf("list category themes: %w", err)
+	}
+	defer rows.Close()
+	var themes []ThemeRow
+	for rows.Next() {
+		var theme ThemeRow
+		if err := rows.Scan(&theme.ID, &theme.Name); err != nil {
+			return nil, err
 		}
-		return nil
+		themes = append(themes, theme)
 	}
-	if _, err := d.pool.Exec(ctx, qConsolePageCategoryUpdate, name, description, id, siteID); err != nil {
-		return fmt.Errorf("update page category %d: %w", id, err)
-	}
-	return nil
+	return themes, rows.Err()
 }

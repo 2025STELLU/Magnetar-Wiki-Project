@@ -62,6 +62,26 @@ async function build() {
     }
   }
 
+  // Keep Monaco out of the initial reader bundle, including its worker and
+  // icons. These names are covered by static/files.go's existing embed globs.
+  const monaco = await esbuild.build({
+    entryPoints: {
+      'mw-monaco': 'entrypoints/monaco-core.ts',
+      'mw-monaco-worker': 'node_modules/monaco-editor/esm/vs/editor/editor.worker.js',
+    },
+    outdir: '../static',
+    bundle: true,
+    minify: true,
+    format: 'esm',
+    loader: { '.ttf': 'file' },
+    assetNames: 'fonts/mw-monaco-[name]',
+    banner: { js: '/*! ' + fs.readFileSync('node_modules/monaco-editor/LICENSE', 'utf8') + ' */' },
+    metafile: true,
+  })
+  const editorBytes = Object.values<{bytes: number}>(monaco.metafile.outputs).reduce((sum, entry) => sum + entry.bytes, 0)
+  console.log('Lazy editor assets:', editorBytes, 'bytes')
+  if (editorBytes > 5 * 1024 * 1024) throw new Error('Editor assets exceed the 5 MiB budget')
+
   const baseConfigJS = {
     entryPoints: ['index.tsx'],
     outfile: '../static/app.js',

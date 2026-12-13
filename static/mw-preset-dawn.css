@@ -1,0 +1,15 @@
+/* magnetar:reader */
+/* MagnetarWiki · 晨光 */
+:root {
+  color-scheme: light;
+  --mw-bg: #f4f6fa;
+  --mw-surface: #ffffff;
+  --mw-text: #192740;
+  --mw-muted: #52617b;
+  --mw-border: #d5dde9;
+  --mw-accent: #3758c6;
+  --mw-accent-text: #ffffff;
+  --mw-soft: #e8eeff;
+  --mw-radius: 14px;
+  --mw-font: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+}

@@ -8,8 +8,7 @@ export const RootStyles = createGlobalStyle`
   html, body {
     background: ${({ theme }) => theme.windowBackground};
     color: ${({ theme }) => theme.foreground};
-    font-family: 'Inter Tight', 'Inter', -apple-system, BlinkMacSystemFont,
-      'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+    font-family: var(--mw-font, system-ui, 'Microsoft YaHei', sans-serif);
     font-size: 15px;
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
@@ -45,19 +44,34 @@ export const Container = styled.div`
   background: ${({ theme }) => theme.windowBackground};
 `
 
-export const MainContainer = styled.div`
-  flex: 1;
-  width: 100%;
+export const MainContainer = styled.main`
+  width: calc(100% - 32px);
+  min-width: 0;
   max-width: 900px;
-  margin: 0 auto;
-  padding: 32px 24px 96px;
+  margin: 24px auto;
+  padding: clamp(20px, 4vw, 36px);
   background: ${({ theme }) => theme.uiBackground};
-  border-left: 1px solid ${({ theme }) => theme.uiBorder};
-  border-right: 1px solid ${({ theme }) => theme.uiBorder};
+  border: 1px solid ${({ theme }) => theme.uiBorder};
+  border-radius: var(--mw-radius, 14px);
+  box-shadow: 0 14px 52px -20px rgb(20 44 104 / .2);
+  overflow-wrap: anywhere;
+
+  & :is(input, textarea, select) {
+    background: ${({ theme }) => theme.uiBackground};
+    color: ${({ theme }) => theme.foreground};
+  }
+  & :is(input, textarea, select, button) { border-radius: 8px; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: mw-member-open .24s ease-out;
+    @keyframes mw-member-open { from { opacity: 0; transform: translateY(8px); } }
+    & :is(button, a) { transition: color .16s ease, background-color .16s ease; }
+  }
 
   @media (max-width: 700px) {
-    padding: 20px 16px 20px;
-    border-left: none;
-    border-right: none;
+    width: calc(100% - 16px);
+    margin: 12px auto;
+    padding: 18px 14px;
+    & :is(input, textarea, select) { font-size: 16px; }
   }
 `

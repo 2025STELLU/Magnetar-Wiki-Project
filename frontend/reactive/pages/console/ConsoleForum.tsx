@@ -194,8 +194,8 @@ const ConsoleForum: React.FC = () => {
       {loading ? (
         <Styled.Loading>{t('console.forum.loading')}</Styled.Loading>
       ) : (
-        <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start' }}>
-          <div style={{ minWidth: 300, flexShrink: 0 }}>
+        <Styled.Split>
+          <div style={{ minWidth: 0 }}>
             <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
               <Styled.Button onClick={startNewSection}>{t('console.forum.new_section')}</Styled.Button>
               <Styled.Button onClick={() => startNewCategory()} disabled={sections.length === 0}>
@@ -214,8 +214,8 @@ const ConsoleForum: React.FC = () => {
                       }}
                     >
                       <td>
-                        <strong>{s.name}</strong>
-                        <span style={{ marginLeft: 8, color: '#888', fontSize: 12 }}>
+                        <Styled.RowButton type="button"><strong>{s.name}</strong></Styled.RowButton>
+                        <span style={{ marginLeft: 8, color: 'var(--muted)', fontSize: 12 }}>
                           {t('console.forum.categories_count', { n: String(s.categories.length) })}
                         </span>
                       </td>
@@ -230,8 +230,8 @@ const ConsoleForum: React.FC = () => {
                         }}
                       >
                         <td style={{ paddingLeft: 24 }}>
-                          <span style={{ color: '#888', marginRight: 6 }}>↳</span>
-                          {c.name}
+                          <span style={{ color: 'var(--muted)', marginRight: 6 }}>↳</span>
+                          <Styled.RowButton type="button">{c.name}</Styled.RowButton>
                         </td>
                       </tr>
                     ))}
@@ -313,7 +313,7 @@ const ConsoleForum: React.FC = () => {
               </>
             )}
           </div>
-        </div>
+        </Styled.Split>
       )}
     </>
   )

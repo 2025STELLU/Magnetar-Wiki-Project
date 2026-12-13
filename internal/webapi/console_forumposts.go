@@ -9,13 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/2025STELLU/MagnetarWiki/internal/auth"
-	"github.com/2025STELLU/MagnetarWiki/internal/csrf"
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
-	"github.com/2025STELLU/MagnetarWiki/internal/repo"
-	"github.com/2025STELLU/MagnetarWiki/internal/site"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikijson"
 )
 
@@ -60,28 +56,6 @@ func (h *ConsoleForumPosts) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// forumPostsAllowed mirrors Console.allowed: login + ManageForum, matching
-// the old admin forum-posts screen.
-func (h *ConsoleForumPosts) forumPostsAllowed(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) bool {
-	ctx := r.Context()
-	user := auth.FromContext(ctx)
-	if user == nil {
-		writeJSON(w, http.StatusUnauthorized, field("error", loc.T("api-login-required")))
-		return false
-	}
-	subject, err := repo.NewPerms(ctx, h.deps.DB).Subject(user, time.Now())
-	if err != nil {
-		h.deps.log().Error("resolve permissions", "user", user.ID, "err", err)
-		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
-		return false
-	}
-	if !perms.Resolve(subject, nil).Has(perms.ManageForum) {
-		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
-		return false
-	}
-	return true
-}
-
 func forumPostListJSON(rows []db.AdminForumPostRow, total int) wikijson.Object {
 	items := make(wikijson.Array, 0, len(rows))
 	for _, p := range rows {
@@ -101,7 +75,7 @@ func forumPostListJSON(rows []db.AdminForumPostRow, total int) wikijson.Object {
 }
 
 func (h *ConsoleForumPosts) list(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.forumPostsAllowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageForum) {
 		return
 	}
 	q := r.URL.Query()
@@ -134,7 +108,7 @@ func (h *ConsoleForumPosts) list(w http.ResponseWriter, r *http.Request, loc *i1
 }
 
 func (h *ConsoleForumPosts) categories(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.forumPostsAllowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageForum) {
 		return
 	}
 	cats, err := h.deps.DB.ForumCategories(r.Context(), siteID(r.Context()))
@@ -160,7 +134,7 @@ func (h *ConsoleForumPosts) categories(w http.ResponseWriter, r *http.Request, l
 }
 
 func (h *ConsoleForumPosts) detail(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.forumPostsAllowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageForum) {
 		return
 	}
 	id, err := strconv.ParseInt(r.URL.Query().Get("id"), 10, 64)
@@ -199,16 +173,10 @@ type forumPostIDBody struct {
 
 func (h *ConsoleForumPosts) delete(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
 	ctx := r.Context()
-	current := site.FromContext(ctx)
-	if current == nil {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-page-not-found")))
+	if consoleWriteSite(w, r, loc) == nil {
 		return
 	}
-	if err := csrf.Verify(r, []string{current.Domain, current.MediaDomain}); err != nil {
-		refuseCSRF(w, r, loc)
-		return
-	}
-	if !h.forumPostsAllowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageForum) {
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, maxParsed))
@@ -242,16 +210,10 @@ type forumPostLockBody struct {
 
 func (h *ConsoleForumPosts) lock(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
 	ctx := r.Context()
-	current := site.FromContext(ctx)
-	if current == nil {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-page-not-found")))
+	if consoleWriteSite(w, r, loc) == nil {
 		return
 	}
-	if err := csrf.Verify(r, []string{current.Domain, current.MediaDomain}); err != nil {
-		refuseCSRF(w, r, loc)
-		return
-	}
-	if !h.forumPostsAllowed(w, r, loc) {
+	if !h.deps.consoleAllowed(w, r, loc, perms.ManageForum) {
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, maxParsed))

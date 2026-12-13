@@ -1,18 +1,18 @@
 {{define "profile.html"}}
-<div class="wikit-scope">
+<div class="wikit-scope mw-account">
   <div class="app-shell">
 
     <header class="app-header">
       <a href="/" class="brand">
-        {{if .AuthIcon}}<img src="{{esc .AuthIcon}}" alt="ProjectWikit">{{else}}<img src="{{.Asset "images/wikitHana.png"}}" alt="ProjectWikit">{{end}}
-        <span class="wordmark">ProjectWikit</span>
+        {{if .AuthIcon}}<img src="{{esc .AuthIcon}}" alt="">{{else}}{{template "mw_star" .}}{{end}}
+        <span class="wordmark">MagnetarWiki</span>
       </a>
       <span class="divider"></span>
       <span class="path"><b>{{.T "profile.user"}}</b><span class="sep">/</span>{{esc .DisplayName}}</span>
       <div class="spacer"></div>
       <a class="go-home" href="/">{{.T "nav.back-to-site"}}</a>
     </header>
-    {{with .Nav}}<nav class="app-nav">{{range .}}<a href="{{esc .URL}}"{{if .Active}} class="active"{{end}}>{{esc .Label}}</a>{{end}}</nav>{{end}}
+    {{with .Nav}}<nav class="app-nav" aria-label="{{$.T "profile.personal"}}">{{range .}}<a href="{{esc .URL}}"{{if .Active}} class="active"{{end}}>{{esc .Label}}</a>{{end}}</nav>{{end}}
 
     <main class="app-main">
 
@@ -48,7 +48,7 @@
         </div>
       </div>
 
-      <nav class="profile-tabs">
+      <nav class="profile-tabs" aria-label="{{.T "profile.user"}}">
         {{range .Tabs}}<a href="{{esc .URL}}"{{if .Active}} class="active"{{end}}>{{esc .Label}}</a>{{end}}
       </nav>
 

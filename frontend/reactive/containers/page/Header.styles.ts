@@ -1,11 +1,12 @@
 import styled from 'styled-components'
 
-export const Container = styled.div`
+export const Container = styled.header`
   padding: 14px 24px;
   display: flex;
   align-items: center;
   gap: 14px;
   background: ${({ theme }) => theme.bar};
+  @media (max-width: 540px) { gap: 8px; padding: 12px; }
 `
 
 export const Brand = styled.a`
@@ -62,7 +63,7 @@ export const Spacer = styled.div`
 
 export const GoHome = styled.a`
   font-size: 13px;
-  color: #dce3eb;
+  color: ${({ theme }) => theme.barForeground};
   text-decoration: none;
 
   &:hover {

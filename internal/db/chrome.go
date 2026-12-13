@@ -185,20 +185,21 @@ const (
 )
 
 type Theme struct {
-	Slug        string
-	Mode        string
-	ExternalURL string
-	UpdatedAt   time.Time
+	Slug         string
+	Mode         string
+	ExternalURL  string
+	ModernReader bool
+	UpdatedAt    time.Time
 }
 
 var qThemeByID = register("ThemeByID", `
-SELECT slug, mode, external_url, updated_at
+SELECT slug, mode, external_url, updated_at, starts_with(css, '/* magnetar:reader */')
 FROM web_theme
 WHERE id = $1`)
 
 func (d *DB) ThemeByID(ctx context.Context, id int64) (*Theme, error) {
 	var t Theme
-	err := d.pool.QueryRow(ctx, qThemeByID, id).Scan(&t.Slug, &t.Mode, &t.ExternalURL, &t.UpdatedAt)
+	err := d.pool.QueryRow(ctx, qThemeByID, id).Scan(&t.Slug, &t.Mode, &t.ExternalURL, &t.UpdatedAt, &t.ModernReader)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}

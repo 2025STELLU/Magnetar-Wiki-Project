@@ -51,14 +51,15 @@ func (c Config) logger() *slog.Logger {
 }
 
 type Server struct {
-	cfg    Config
-	layout Layout
-	plan   Plan
-	as     *account
-	lock   *Lock
-	proc   *process
-	exited chan struct{}
-	err    error
+	cfg      Config
+	layout   Layout
+	plan     Plan
+	as       *account
+	lock     *Lock
+	proc     *process
+	startLog string
+	exited   chan struct{}
+	err      error
 }
 
 func Start(ctx context.Context, cfg Config, owner Owner) (_ *Server, err error) {
@@ -225,7 +226,11 @@ func (s *Server) abandon() {
 }
 
 func (s *Server) ExitError() error {
-	tail := logTail(filepath.Join(s.cfg.Logs, startLogFile), 8)
+	name := s.startLog
+	if name == "" {
+		name = filepath.Join(s.cfg.Logs, startLogFile)
+	}
+	tail := logTail(name, 8)
 	msg := "PostgreSQL stopped"
 	if s.err != nil {
 		msg += " with " + s.err.Error()

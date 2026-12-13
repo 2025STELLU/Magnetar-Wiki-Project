@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
-import { suggestSearch, SuggestField, SuggestItem } from '../api/search-module'
+import { SuggestField, SuggestItem, suggestSearch } from '../api/search-module'
 
 interface Props {
   field: SuggestField
@@ -30,6 +30,8 @@ const SearchSuggestInput: React.FC<Props> = ({ field, value, placeholder, onChan
   const listId = useId()
 
   useEffect(() => {
+    setItems([])
+    setActive(-1)
     if (!open) return
     const my = ++seq.current
     const timer = setTimeout(async () => {
@@ -43,8 +45,15 @@ const SearchSuggestInput: React.FC<Props> = ({ field, value, placeholder, onChan
         if (my === seq.current) setItems([])
       }
     }, 150)
-    return () => clearTimeout(timer)
+    return () => {
+      clearTimeout(timer)
+      seq.current++
+    }
   }, [open, field, value])
+
+  useEffect(() => {
+    if (open && active >= 0) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: 'nearest' })
+  }, [open, active, listId])
 
   const choose = (item: SuggestItem) => {
     onChange(withChoice(field, value, item.value))
@@ -53,6 +62,7 @@ const SearchSuggestInput: React.FC<Props> = ({ field, value, placeholder, onChan
   }
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return
     if (e.key === 'Escape') {
       setOpen(false)
       return
@@ -67,7 +77,7 @@ const SearchSuggestInput: React.FC<Props> = ({ field, value, placeholder, onChan
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
       setActive(i => (i <= 0 ? items.length - 1 : i - 1))
-    } else if (e.key === 'Enter' && active >= 0) {
+    } else if (e.key === 'Enter' && active >= 0 && active < items.length) {
       e.preventDefault()
       choose(items[active])
     }
@@ -82,9 +92,10 @@ const SearchSuggestInput: React.FC<Props> = ({ field, value, placeholder, onChan
         type="text"
         value={value}
         placeholder={placeholder}
+        aria-label={placeholder}
         role="combobox"
         aria-expanded={shown}
-        aria-controls={listId}
+        aria-controls={shown ? listId : undefined}
         aria-autocomplete="list"
         aria-activedescendant={shown && active >= 0 ? `${listId}-${active}` : undefined}
         autoComplete="off"
@@ -97,7 +108,7 @@ const SearchSuggestInput: React.FC<Props> = ({ field, value, placeholder, onChan
         onKeyDown={onKeyDown}
       />
       {shown && (
-        <ul className="w-search-suggest" id={listId} role="listbox">
+        <ul className="w-search-suggest" id={listId} role="listbox" aria-label={placeholder}>
           {items.map((item, i) => (
             <li
               key={item.value}

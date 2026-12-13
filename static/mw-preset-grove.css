@@ -1,0 +1,15 @@
+/* magnetar:reader */
+/* MagnetarWiki · 松林 */
+:root {
+  color-scheme: light;
+  --mw-bg: #edf5f1;
+  --mw-surface: #fcfffd;
+  --mw-text: #143830;
+  --mw-muted: #43655a;
+  --mw-border: #bdd7cb;
+  --mw-accent: #11634e;
+  --mw-accent-text: #ffffff;
+  --mw-soft: #daf0e5;
+  --mw-radius: 20px;
+  --mw-font: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+}

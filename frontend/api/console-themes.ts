@@ -5,6 +5,7 @@ export interface ThemeInfo {
   name: string
   slug: string
   active: boolean
+  preset: string
 }
 
 export interface UpdateInfo {
@@ -28,11 +29,11 @@ export async function getThemes() {
   return await wFetch<ThemesResponse>('/pw-api/console/themes/list')
 }
 
-export async function activateTheme(id: number) {
+export async function activateTheme(choice: number | string) {
   return await wFetch<{ ok: boolean }>('/pw-api/console/themes/activate', {
     method: 'POST',
     sendJson: true,
-    body: { id },
+    body: typeof choice === 'string' ? { preset: choice } : { id: choice },
   })
 }
 

@@ -1,0 +1,15 @@
+/* magnetar:reader */
+/* MagnetarWiki · 深空 */
+:root {
+  color-scheme: dark;
+  --mw-bg: #0d1424;
+  --mw-surface: #151f34;
+  --mw-text: #eef4ff;
+  --mw-muted: #b4c3dd;
+  --mw-border: #384964;
+  --mw-accent: #99bcff;
+  --mw-accent-text: #0a1830;
+  --mw-soft: #243858;
+  --mw-radius: 14px;
+  --mw-font: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+}

@@ -1,3 +1,7 @@
 app.js
 app.js.map
 highlight.js.css
+mw-monaco.js
+mw-monaco.css
+mw-monaco-worker.js
+fonts/mw-monaco-codicon.ttf

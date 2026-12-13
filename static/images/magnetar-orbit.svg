@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 440" fill="none">
+  <defs>
+    <linearGradient id="track" x1="99" y1="386" x2="566" y2="43" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#c9b9ff" stop-opacity=".05"/>
+      <stop offset=".55" stop-color="#c9b9ff" stop-opacity=".76"/>
+      <stop offset="1" stop-color="#e7ddff" stop-opacity=".18"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(-24 370 220)" stroke="url(#track)">
+    <ellipse cx="370" cy="220" rx="225" ry="95"/>
+    <ellipse cx="370" cy="220" rx="175" ry="122"/>
+    <ellipse cx="370" cy="220" rx="127" ry="153"/>
+    <ellipse cx="370" cy="220" rx="79" ry="169"/>
+    <ellipse cx="370" cy="220" rx="40" ry="169"/>
+  </g>
+  <g fill="#e1d6ff">
+    <path d="m370 188 6 26 26 6-26 6-6 26-6-26-26-6 26-6z"/>
+    <path d="m488 83 2.9 10.1L501 96l-10.1 2.9L488 109l-2.9-10.1L475 96l10.1-2.9z"/>
+    <circle cx="514" cy="283" r="2.7"/><circle cx="240" cy="114" r="2"/><circle cx="275" cy="341" r="2.5"/>
+    <circle cx="543" cy="171" r="1.6"/><circle cx="216" cy="264" r="1.8"/><circle cx="350" cy="89" r="1.5"/>
+  </g>
+</svg>
