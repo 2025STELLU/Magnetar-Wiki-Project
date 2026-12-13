@@ -1,0 +1,46 @@
+<main class="mw-blog-main">
+  <nav aria-label="{{$.T "blog.navigation"}}">
+    <a class="mw-blog-home" href="/"><span class="fa fa-arrow-left" aria-hidden="true"></span> {{.SiteTitle}}</a>
+    <a href="/-/blog" {{if not .AuthorID}}aria-current="page"{{end}}>{{$.T "blog.all"}}</a>
+    {{if .ViewerID}}<a href="/-/blog?author={{.ViewerID}}" {{if eq .AuthorID .ViewerID}}aria-current="page"{{end}}>{{$.T "blog.mine"}}</a>{{end}}
+  </nav>
+  <header>
+    <div>
+      <span class="mw-blog-eyebrow">BLOG</span>
+      <h1>{{if .AuthorID}}{{.T "blog.author" "name" .AuthorName}}{{else}}{{$.T "blog.community"}}{{end}}</h1>
+      {{if .AuthorID}}<a href="{{.AuthorPath}}">{{$.T "blog.profile"}} <span class="fa fa-arrow-right" aria-hidden="true"></span></a>{{end}}
+    </div>
+    {{if .CanWrite}}<a class="mw-blog-write" href="/-/blog?write=1" rel="nofollow"><span class="fa fa-pen" aria-hidden="true"></span> {{$.T "blog.write"}}</a>{{end}}
+  </header>
+  <form class="mw-blog-filters" action="/-/blog" method="get" role="search">
+    {{if .AuthorID}}<input type="hidden" name="author" value="{{.AuthorID}}">{{end}}
+    <input type="search" name="q" aria-label="{{$.T "blog.search"}}" placeholder="{{$.T "blog.search-hint"}}" maxlength="120" value="{{.Query}}">
+    <input type="month" name="month" aria-label="{{$.T "blog.month"}}" title="{{$.T "blog.month"}}" placeholder="{{$.T "blog.month-hint"}}" value="{{.Month}}">
+    <button type="submit">{{$.T "blog.filter"}}</button>
+    {{if or .Query .Month}}<a href="/-/blog{{if .AuthorID}}?author={{.AuthorID}}{{end}}">{{$.T "blog.reset"}}</a>{{end}}
+  </form>
+  {{range .Posts}}
+  <article class="mw-blog-post">
+    <time datetime="{{.Date}}">{{.Date}}</time>
+    <div>
+      <h2><a href="{{.Path}}">{{.Title}}</a></h2>
+      <div class="mw-blog-authors">{{range .Authors}}<a href="/-/blog?author={{.ID}}">{{.DisplayLabel}}</a>{{else}}{{$.T "blog.anon"}}{{end}}</div>
+    </div>
+    <span class="fa fa-arrow-right" aria-hidden="true"></span>
+  </article>
+  {{else}}
+  <div class="mw-blog-empty">
+    <span class="fa fa-book-open" aria-hidden="true"></span>
+    {{if or .Query .Month .Previous}}<p>{{$.T "blog.no-results"}}</p>
+    {{else if .AuthorID}}<p>{{$.T "blog.author-empty"}}</p>
+    {{else}}<p>{{$.T "blog.empty"}}{{if .CanWrite}}{{$.T "blog.start"}}{{end}}</p>{{end}}
+  </div>
+  {{end}}
+  {{if or .Previous .Next}}
+  <nav class="mw-blog-pages" aria-label="{{$.T "blog.pages"}}">
+    {{if .Previous}}<a href="{{.Previous}}" rel="prev">{{$.T "blog.previous"}}</a>{{end}}
+    <span>{{.T "blog.page" "page" .Page}}</span>
+    {{if .Next}}<a href="{{.Next}}" rel="next">{{$.T "blog.next"}}</a>{{end}}
+  </nav>
+  {{end}}
+</main>

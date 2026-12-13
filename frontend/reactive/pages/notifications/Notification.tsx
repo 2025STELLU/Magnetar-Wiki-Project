@@ -47,6 +47,22 @@ const Notification: React.FC<Props> = ({ notification }) => {
           </Styled.PostContent>
         </>
       )
+    } else if (notification.type === 'revision_thanks') {
+      return (
+        <>
+          <Styled.TypeName>{t('notifications.item.type-thanks')}</Styled.TypeName>
+          <Styled.PostFrom>
+            <Trans
+              id="notifications.item.revision-thanks"
+              children={{
+                sender: notification.sender_name,
+                title: <a href={`${base}/${encodeURIComponent(notification.pageId)}`}>{notification.title}</a>,
+                revision: notification.rev_number,
+              }}
+            />
+          </Styled.PostFrom>
+        </>
+      )
     } else if (notification.type === 'new_article_revision') {
       const logEntry: ArticleLogEntry = {
         comment: notification.comment,

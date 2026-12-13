@@ -5,6 +5,8 @@ export interface ConsoleOverview {
   articles: number
   pending_reports: number
   pending_tickets: number
+  tools: string[]
+  edit_pages: Partial<Record<'home' | 'top' | 'side', string>>
 }
 
 export interface LevelConfig {

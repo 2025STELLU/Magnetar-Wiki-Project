@@ -1,0 +1,107 @@
+/* 博客归档 */
+body.mw-blog {
+  --bg: #f5f7fb;
+  --card: #fff;
+  --line: #dfe5ef;
+  --text: #152539;
+  --dim: #53667c;
+  --link: #2350a7;
+  --tint: #e6efff;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.6 var(--font-sans);
+}
+@media (prefers-color-scheme: dark) {
+  body.mw-blog {
+    color-scheme: dark;
+    --bg: #111721;
+    --card: #192233;
+    --line: #324057;
+    --text: #e2edff;
+    --dim: #a3b4cd;
+    --link: #a3c3ff;
+    --tint: #27395c;
+  }
+}
+.mw-blog .system-container { background: none; display: block; padding: clamp(16px,5vw,48px) 16px; }
+.mw-blog .system-content { margin: auto; max-width: 840px; border: 0; box-shadow: none; background: transparent; }
+.mw-blog .system-content > .content { padding: 0; }
+.mw-blog .system-content > .heading { display: none; }
+.mw-blog-main { overflow-wrap: anywhere; }
+.mw-blog-main a { color: var(--link); text-decoration: none; }
+.mw-blog-main a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.mw-blog-main :focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+.mw-blog-main nav, .mw-blog-main header, .mw-blog-filters, .mw-blog-authors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.mw-blog-main nav { font-size: 14px; gap: 4px; }
+.mw-blog-main nav a { padding: 7px 10px; border-radius: 10px; }
+.mw-blog-main nav .mw-blog-home { padding-left: 0; margin-right: auto; color: var(--dim); }
+.mw-blog-main nav [aria-current] { background: var(--tint); font-weight: 600; }
+.mw-blog-main header {
+  margin: 20px 0 16px;
+  justify-content: space-between;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  padding: clamp(20px,4vw,36px);
+  background: radial-gradient(ellipse at top right, var(--tint), transparent 72%), var(--card);
+}
+.mw-blog-main h1 { color: var(--text); font-size: clamp(26px,4vw,36px); line-height: 1.4; }
+.mw-blog-eyebrow { color: var(--link); font: 600 12px var(--font-mono); letter-spacing: .2em; }
+.mw-blog-main .mw-blog-write { background: #2755ab; color: white; border-radius: 12px; padding: 10px 18px; font-weight: 600; }
+.mw-blog-main .mw-blog-write:hover { background: #193f8a; text-decoration: none; }
+.mw-blog-main .fa { font-size: .88em; }
+.mw-blog-main .mw-blog-write .fa { margin-right: 5px; }
+.mw-blog-filters { margin-bottom: 20px; }
+.mw-blog .content .mw-blog-filters :is(input,button) {
+  margin: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--text);
+  padding: 8px 12px;
+  font: inherit;
+  width: auto;
+  min-width: 0;
+  height: 42px;
+}
+.mw-blog-filters input[type=search] { flex: 1 1 200px; }
+.mw-blog-filters input::placeholder { color: var(--dim); }
+.mw-blog .content .mw-blog-filters button { cursor: pointer; background: var(--tint); color: var(--link); font-weight: 600; }
+.mw-blog .content .mw-blog-filters button:hover { border-color: var(--link); }
+.mw-blog-post, .mw-blog-empty {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  margin-bottom: 10px;
+  padding: 18px 22px;
+}
+.mw-blog-post {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: 20px;
+  transition: transform .18s, border-color .18s;
+}
+.mw-blog-post:hover, .mw-blog-post:focus-within { border-color: var(--link); transform: translateY(-2px); }
+.mw-blog-post time { font: 13px var(--font-mono); color: var(--dim); }
+.mw-blog-post > span { color: var(--link); }
+.mw-blog-post h2 { font-size: 19px; line-height: 1.4; }
+.mw-blog-post h2 a { color: var(--text); }
+.mw-blog-authors { margin-top: 5px; font-size: 14px; }
+.mw-blog-empty { text-align: center; padding: 54px 20px; color: var(--dim); }
+.mw-blog-empty .fa { font-size: 24px; color: var(--link); margin-bottom: 14px; }
+.mw-blog-pages { justify-content: center; margin-top: 18px; }
+@media (max-width: 560px) {
+  .mw-blog-filters input[type=search] { flex-basis: 100%; }
+  .mw-blog-filters input[type=month] { flex: 1; }
+  .mw-blog-post { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding: 16px; }
+  .mw-blog-post time { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mw-blog-main a, .mw-blog-post { transition: none; }
+  .mw-blog-post:hover, .mw-blog-post:focus-within { transform: none; }
+}

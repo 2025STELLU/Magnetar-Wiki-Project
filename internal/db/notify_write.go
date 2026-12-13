@@ -11,6 +11,7 @@ const (
 	NotifyNewPostReply       = "new_post_reply"
 	NotifyNewThreadPost      = "new_thread_post"
 	NotifyNewArticleRevision = "new_article_revision"
+	NotifyRevisionThanks     = "revision_thanks"
 	NotifyForumMention       = "forum_mention"
 	NotifyDirectMessage      = "direct_message"
 	NotifyPostLike           = "post_like"

@@ -28,6 +28,7 @@ const (
 	tailVersion = "version"
 	tailVotes   = "votes"
 	tailLog     = "log"
+	tailThanks  = "thanks"
 	tailFiles   = "files"
 )
 
@@ -65,7 +66,11 @@ func (h *Articles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case tail == tailVersion && r.Method == http.MethodGet:
 		h.answer(w, r, loc, name, h.version)
 	case tail == tailLog && r.Method == http.MethodGet:
+		w.Header().Set("Cache-Control", "private, no-store")
 		h.answer(w, r, loc, name, h.log)
+	case tail == tailThanks && r.Method == http.MethodPost:
+		w.Header().Set("Cache-Control", "private, no-store")
+		h.answer(w, r, loc, name, h.thankRevision)
 	case tail == tailLog && r.Method == http.MethodPut:
 		h.answer(w, r, loc, name, h.revert)
 	case tail == tailVotes && r.Method == http.MethodGet:

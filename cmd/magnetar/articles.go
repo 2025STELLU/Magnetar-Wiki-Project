@@ -44,6 +44,7 @@ type pageStack struct {
 	preview              http.Handler
 	profile              http.Handler
 	profileForm          http.Handler
+	blog                 http.Handler
 	reactivePages        http.Handler
 	notifyAPI            http.Handler
 	subscribeAPI         http.Handler
@@ -132,6 +133,7 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 		fileAPI:              webapi.NewFileItems(api, next),
 		profile:              userpage.New(profiles),
 		profileForm:          userpage.NewEdit(profiles),
+		blog:                 userpage.NewBlog(profiles),
 		reactivePages:        userpage.NewReactive(profiles),
 		notifyAPI:            webapi.NewNotifications(api, next),
 		subscribeAPI:         webapi.NewSubscriptions(api, next),
@@ -219,6 +221,7 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	stack.preview = resolved(stack.preview)
 	stack.profile = resolved(stack.profile)
 	stack.profileForm = resolved(stack.profileForm)
+	stack.blog = resolved(stack.blog)
 	stack.reactivePages = resolved(stack.reactivePages)
 	stack.notifyAPI = resolved(stack.notifyAPI)
 	stack.subscribeAPI = resolved(stack.subscribeAPI)

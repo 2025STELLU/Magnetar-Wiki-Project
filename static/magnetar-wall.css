@@ -1,0 +1,73 @@
+/* Public profile message wall */
+.mw-account .mw-wall {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  color: var(--ink);
+  font: 15px/1.7 var(--font-sans);
+}
+.mw-account .mw-wall h2 { margin: 0; font: 650 18px/1.5 var(--font-sans); }
+.mw-account .mw-wall h2 .fas { color: var(--signal); margin-right: 4px; }
+.mw-wall .mw-wall-count {
+  display: inline-flex;
+  padding: 2px 9px;
+  border-radius: 1em;
+  background: var(--mw-soft, #e8eeff);
+  color: var(--signal);
+  font: 600 12px/1.5 var(--font-sans);
+  vertical-align: middle;
+}
+.mw-wall .mw-wall-row, .mw-wall .mw-wall-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.mw-wall .mw-wall-row > :last-child { margin-inline-start: auto; }
+.mw-wall .mw-wall-compose, .mw-wall .mw-wall-item {
+  min-width: 0;
+  padding: clamp(12px, 3vw, 19px);
+  border-radius: var(--rad);
+  border: 1px solid var(--rule);
+  scroll-margin-top: 24px;
+}
+.mw-wall .mw-wall-compose { background: var(--well); }
+.mw-wall .mw-wall-item:target { border-color: var(--signal); }
+.mw-wall .mw-wall-author { color: var(--signal); font-weight: 650; }
+.mw-account .mw-wall textarea {
+  display: block;
+  resize: vertical;
+  width: 100%;
+  min-height: 4em;
+  margin: 7px 0 12px;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  color: var(--ink);
+  background: var(--paper);
+  font: 16px/1.6 var(--font-sans);
+}
+.mw-account .mw-wall :is(textarea,summary):focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+.mw-account .mw-wall blockquote {
+  margin: 8px 0;
+  border: 0;
+  border-inline-start: 3px solid var(--signal);
+  padding: 6px 12px;
+  color: var(--muted);
+  background: var(--well);
+  font: 14px/1.6 var(--font-sans);
+}
+.mw-wall .mw-wall-body { white-space: pre-wrap; margin: 8px 0; }
+.mw-wall details[open] { flex: 1 0 100%; }
+.mw-wall details form { padding: 8px 0; }
+.mw-wall summary { width: fit-content; color: var(--muted); cursor: pointer; font: 14px/2.2 var(--font-sans); }
+.mw-wall summary:hover, .mw-wall details[open] summary { color: var(--signal); }
+.mw-wall .mw-wall-delete button { color: var(--mw-danger, #be3b4b); }
+@media (prefers-reduced-motion: no-preference) {
+  .mw-wall details[open] form, .mw-wall .mw-wall-item:target { animation: mw-wall-in .24s ease-out; }
+  @keyframes mw-wall-in { from { opacity: .3; transform: translateY(-4px); } }
+}

@@ -57,6 +57,8 @@ const scopeWithPeople = scopeCTE + `,
        UNION SELECT user_id FROM web_vote WHERE article_id IN (SELECT id FROM art)
        UNION SELECT author_id FROM web_file WHERE article_id IN (SELECT id FROM art)
        UNION SELECT deleted_by_id FROM web_file WHERE article_id IN (SELECT id FROM art)
+       UNION SELECT owner_id FROM magnetar_wall_message WHERE site_id = (SELECT id FROM s) AND body IS NOT NULL
+       UNION SELECT author_id FROM magnetar_wall_message WHERE site_id = (SELECT id FROM s) AND body IS NOT NULL
        UNION SELECT author_id FROM web_forumthread WHERE site_id = (SELECT id FROM s)
        UNION SELECT author_id FROM web_forumpost WHERE thread_id IN (SELECT id FROM thr)
        UNION SELECT author_id FROM web_forumpostversion WHERE post_id IN (SELECT id FROM pst)
@@ -79,6 +81,11 @@ const peopleQuery = scopeWithPeople + `SELECT id FROM who WHERE id IS NOT NULL`
 
 // A column that names something staying behind cannot travel as it is.
 var swaps = map[string]map[string]string{
+	"magnetar_wall_message": {
+		"parent_id": `(SELECT p.id FROM magnetar_wall_message p WHERE p.id=t.parent_id
+            AND p.site_id=t.site_id AND p.owner_id=t.owner_id AND p.body IS NOT NULL)`,
+	},
+	"web_articlefavourite": {"folder_id": `NULL::bigint`},
 	"magnetar_member_sanction": {
 		"set_by_id": `CASE WHEN t.set_by_id IN (SELECT id FROM who) THEN t.set_by_id END`,
 	},
@@ -91,8 +98,11 @@ var swaps = map[string]map[string]string{
 }
 
 var rules = map[string]rule{
-	"web_site":     {owned, `id = (SELECT id FROM s)`, ""},
-	"web_settings": {owned, `site_id = (SELECT id FROM s)`, ""},
+	"magnetar_wall_message":     {owned, `site_id = (SELECT id FROM s) AND body IS NOT NULL`, ""},
+	"magnetar_revision_thanks":  {left, "", "private thanks, like notifications, stay out of site exports"},
+	"magnetar_favourite_folder": {left, "", "private folder names and assignments belong only in a full backup"},
+	"web_site":                  {owned, `id = (SELECT id FROM s)`, ""},
+	"web_settings":              {owned, `site_id = (SELECT id FROM s)`, ""},
 
 	"web_article":            {owned, `site_id = (SELECT id FROM s)`, ""},
 	"web_article_authors":    {owned, `article_id IN (SELECT id FROM art)`, ""},

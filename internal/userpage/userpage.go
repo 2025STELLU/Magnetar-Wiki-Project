@@ -63,8 +63,16 @@ func New(d Deps) *Handler {
 func (h *Handler) log() *slog.Logger { return h.deps.logger() }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		w.Header().Set("Allow", "GET, HEAD")
+	wall := tabOf(r) == shell.ProfileTabWall
+	if wall {
+		w.Header().Set("Cache-Control", "private, no-store")
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead && !(wall && r.Method == http.MethodPost) {
+		allow := "GET, HEAD"
+		if wall {
+			allow += ", POST"
+		}
+		w.Header().Set("Allow", allow)
 		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
 		return
 	}
@@ -74,7 +82,14 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	body, err := h.page(r, name)
+	status := http.StatusOK
+	if r.Method == http.MethodPost {
+		status = h.submitWall(w, r, name)
+		if status != http.StatusBadRequest && status != http.StatusTooManyRequests {
+			return
+		}
+	}
+	body, err := h.page(w, r, name, status)
 	if err != nil {
 		h.log().Error("render profile", "path", r.URL.Path, "err", err)
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
@@ -86,13 +101,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(http.StatusOK)
+	w.WriteHeader(status)
 	if r.Method != http.MethodHead {
 		_, _ = w.Write([]byte(body))
 	}
 }
 
-func (h *Handler) page(r *http.Request, name string) (string, error) {
+func (h *Handler) page(w http.ResponseWriter, r *http.Request, name string, status int) (string, error) {
 	ctx := r.Context()
 	current := site.FromContext(ctx)
 	if current == nil {
@@ -113,6 +128,14 @@ func (h *Handler) page(r *http.Request, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	var styles []string
+	if data.Tab == shell.ProfileTabWall {
+		data.Wall, err = h.readWall(w, r, loc, current, profile, viewer, status)
+		if err != nil {
+			return "", err
+		}
+		styles = append(styles, "magnetar-wall.css")
+	}
 	render := shell.New(loc, h.deps.Assets)
 	content, err := render.Profile(data)
 	if err != nil {
@@ -126,11 +149,12 @@ func (h *Handler) page(r *http.Request, name string) (string, error) {
 
 	var out strings.Builder
 	err = render.SystemPage(&out, shell.System{
-		Title:     data.DisplayName,
-		SiteTitle: productName,
-		ThemeURL:  theme,
-		BodyClass: "wikit-page",
-		Content:   content,
+		Title:       data.DisplayName,
+		SiteTitle:   productName,
+		ThemeURL:    theme,
+		BodyClass:   "wikit-page",
+		Content:     content,
+		Stylesheets: styles,
 	})
 	return out.String(), err
 }
@@ -209,8 +233,11 @@ func (h *Handler) data(r *http.Request, loc *i18n.Localizer, current *db.Site,
 
 	data.Tab = tabOf(r)
 	data.Tabs = tabs(r, loc, data.Tab)
+	data.Tabs = append(data.Tabs, shell.ProfileTab{Label: loc.T("profile.tab-blog"), URL: "/-/blog?author=" + strconv.FormatInt(profile.ID, 10)})
 
 	switch data.Tab {
+	case shell.ProfileTabWall:
+		// Rendered separately so the form can issue a CSRF cookie.
 	case shell.ProfileTabEdits:
 		data.Edits, err = h.edits(r, loc, current, profile, viewer)
 	case shell.ProfileTabPosts:
@@ -237,7 +264,7 @@ const (
 
 func tabOf(r *http.Request) string {
 	switch tab := r.URL.Query().Get(tabParam); tab {
-	case shell.ProfileTabEdits, shell.ProfileTabPosts:
+	case shell.ProfileTabEdits, shell.ProfileTabPosts, shell.ProfileTabWall:
 		return tab
 	}
 	return shell.ProfileTabAbout
@@ -246,6 +273,7 @@ func tabOf(r *http.Request) string {
 func tabs(r *http.Request, loc *i18n.Localizer, active string) []shell.ProfileTab {
 	all := []struct{ tab, label string }{
 		{shell.ProfileTabAbout, "profile.tab-about"},
+		{shell.ProfileTabWall, "profile.tab-wall"},
 		{shell.ProfileTabEdits, "profile.tab-edits"},
 		{shell.ProfileTabPosts, "profile.tab-posts"},
 	}

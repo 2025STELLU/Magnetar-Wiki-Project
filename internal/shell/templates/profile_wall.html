@@ -1,0 +1,64 @@
+{{define "profile_wall.html"}}
+<section class="mw-wall" id="wall" aria-labelledby="wall-title">
+  <h2 id="wall-title"><span class="fas fa-comments" aria-hidden="true"></span> {{.T "profile.tab-wall"}}{{if .Wall.Read}} <span class="mw-wall-count">{{.Wall.Total}}</span>{{end}}</h2>
+  {{if .Wall.Problem}}<div class="error-inline" role="alert">{{esc .Wall.Problem}}</div>{{end}}
+  {{if .Wall.Write}}
+  <form method="post" class="mw-wall-compose">
+    <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .Wall.CSRF}}">
+    <label for="wall-body">{{.T "wall.compose"}}</label>
+    <textarea id="wall-body" name="body" rows="3" maxlength="1000" aria-describedby="wall-hint" required>{{if not .Wall.ReplyTo}}{{esc .Wall.Draft}}{{end}}</textarea>
+    <div class="mw-wall-row">
+      <span id="wall-hint" class="meta">{{.T "wall.hint"}}</span>
+      <button type="submit" class="btn-primary" name="action" value="post">{{.T "wall.send"}}</button>
+    </div>
+  </form>
+  {{else if .Wall.LoginURL}}
+    <a class="btn-ghost" href="{{esc .Wall.LoginURL}}">{{.T "wall.login"}}</a>
+  {{else if .Wall.Read}}
+    <p class="meta">{{.T "wall.read-only"}}</p>
+  {{else}}
+    <p class="meta">{{.T "wall.no-access"}}</p>
+  {{end}}
+  {{if .Wall.Read}}
+  {{range .Wall.Items}}
+  <article class="mw-wall-item" id="wall-{{.ID}}">
+    <div class="mw-wall-row">
+      <a class="mw-wall-author" href="{{esc .AuthorURL}}">{{esc .Author}}</a>
+      {{if .ByOwner}}<span class="mw-wall-count">{{$.T "wall.owner"}}</span>{{end}}
+      <span class="meta">{{$.ODate .At}}</span>
+    </div>
+    {{if .ParentAuthor}}<blockquote><b>{{esc .ParentAuthor}}</b> · {{esc .ParentExcerpt}}</blockquote>{{end}}
+    <p class="mw-wall-body" dir="auto">{{esc .Body}}</p>
+    <div class="mw-wall-actions">
+    {{if .CanReply}}
+      <details class="mw-wall-reply" {{if eq $.Wall.ReplyTo .ID}}open{{end}}>
+        <summary>{{$.T "wall.reply"}}</summary>
+        <form method="post">
+          <input type="hidden" name="csrfmiddlewaretoken" value="{{esc $.Wall.CSRF}}">
+          <input type="hidden" name="parent" value="{{.ID}}">
+          <label for="wall-reply-{{.ID}}">{{$.T "wall.reply"}} {{esc .Author}}</label>
+          <textarea id="wall-reply-{{.ID}}" name="body" maxlength="1000" rows="2" aria-describedby="wall-hint" required>{{if eq $.Wall.ReplyTo .ID}}{{esc $.Wall.Draft}}{{end}}</textarea>
+          <button type="submit" class="btn-primary" name="action" value="post">{{$.T "wall.send-reply"}}</button>
+        </form>
+      </details>
+    {{end}}
+    {{if .CanDelete}}
+      <details class="mw-wall-delete">
+        <summary>{{$.T "wall.delete"}}</summary>
+        <form method="post" class="mw-wall-row">
+          <input type="hidden" name="csrfmiddlewaretoken" value="{{esc $.Wall.CSRF}}">
+          <input type="hidden" name="id" value="{{.ID}}">
+          <span>{{$.T "wall.confirm"}}</span>
+          <button type="submit" class="btn-ghost" name="action" value="delete">{{$.T "wall.erase"}}</button>
+        </form>
+      </details>
+    {{end}}
+    </div>
+  </article>
+  {{else}}
+    <div class="empty">{{.T "wall.empty"}}</div>
+  {{end}}
+  {{.Wall.Pagination}}
+  {{end}}
+</section>
+{{end}}

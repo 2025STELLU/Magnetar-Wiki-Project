@@ -54,10 +54,18 @@ func forumPostSubmit(env module.Env, params map[string]string) (wikijson.Object,
 	if err != nil {
 		return nil, err
 	}
-	if !allowed.Has(perms.CreateForumPosts) && !allowed.Has(perms.CommentArticles) {
+	canPost := allowed.Has(perms.CreateForumPosts)
+	if thread.ArticleID != nil {
+		canPost = allowed.Has(perms.ViewArticles) && allowed.Has(perms.ViewArticleComments) && allowed.Has(perms.CommentArticles)
+	}
+	if !canPost {
 		return nil, &module.Error{Message: env.Text("module-forumpost-cannot-create")}
 	}
+	return saveForumPost(env, thread, replyTo, title, source)
+}
 
+// Both article comments and forum replies share storage, mentions and watches.
+func saveForumPost(env module.Env, thread *db.ForumThread, replyTo *db.ForumThreadPost, title, source string) (wikijson.Object, error) {
 	var authorID *int64
 	if env.User != nil {
 		authorID = &env.User.ID
@@ -493,6 +501,15 @@ func readersOfPost(env module.Env, thread *db.ForumThread, post *db.ForumThreadP
 		if err != nil {
 			return nil, err
 		}
+		// Article subscribers and mentioned users must still be able to
+		// read this article and its comments, including category overrides.
+		if thread.ArticleID != nil {
+			allowed := perms.Resolve(subject, object)
+			if allowed.Has(perms.ViewArticles) && allowed.Has(perms.ViewArticleComments) {
+				out = append(out, id)
+			}
+			continue
+		}
 		allowed := perms.Resolve(subject, env.Data.ForumPostObject(post, object, reader))
 		if allowed.Has(perms.ViewForumPosts) {
 			out = append(out, id)
@@ -547,16 +564,24 @@ func postMeta(env module.Env, thread *db.ForumThread, post *db.ForumThreadPost,
 	}
 	threadURL := "/forum/t-" + strconv.FormatInt(thread.ID, 10) + "/" + wikidot.Normalize(name)
 
+	// A fresh site has forum pages but no section assigned to article
+	// comments. Notifications must not turn an already-saved post into an
+	// apparent failure. Keep their normal shape and use real destinations.
+	categoryLink := named(0, env.Text("module-article-comments"), threadURL)
+	sectionLink := named(0, env.Text("module-forum-title"), "/forum/start")
+	if category != nil && section != nil {
+		categoryLink = named(category.ID, category.Name, "/forum/c-"+strconv.FormatInt(category.ID, 10)+"/"+wikidot.Normalize(category.Name))
+		sectionLink = named(section.ID, section.Name, "/forum/s-"+strconv.FormatInt(section.ID, 10)+"/"+wikidot.Normalize(section.Name))
+	}
+
 	author, err := env.Data.UserJSON(env.User)
 	if err != nil {
 		return nil, err
 	}
 	return wikijson.Object{
 		{Key: "thread", Value: named(thread.ID, name, threadURL)},
-		{Key: "category", Value: named(category.ID, category.Name,
-			"/forum/c-"+strconv.FormatInt(category.ID, 10)+"/"+wikidot.Normalize(category.Name))},
-		{Key: "section", Value: named(section.ID, section.Name,
-			"/forum/s-"+strconv.FormatInt(section.ID, 10)+"/"+wikidot.Normalize(section.Name))},
+		{Key: "category", Value: categoryLink},
+		{Key: "section", Value: sectionLink},
 		{Key: "post", Value: named(post.ID, title,
 			threadURL+"#post-"+strconv.FormatInt(post.ID, 10))},
 		{Key: "author", Value: author},
@@ -621,6 +646,9 @@ func threadHome(env module.Env, thread *db.ForumThread) (*db.ForumCategory, *db.
 		}
 	}
 	if category == nil {
+		if thread.ArticleID != nil {
+			return nil, nil, nil
+		}
 		return nil, nil, &module.Error{Message: env.Text("module-forumcategory-not-given")}
 	}
 	section, err := env.Data.ForumSection(category.SectionID)

@@ -149,7 +149,7 @@ func forumThreadCategory(env module.Env, view *forumThreadView, subject perms.Su
 		}
 		view.category = category
 	} else {
-		if !granted.Has(perms.ViewArticleComments) {
+		if !granted.Has(perms.ViewArticles) || !granted.Has(perms.ViewArticleComments) {
 			return &module.Error{Message: env.Text("module-forumthread-comments-forbidden")}
 		}
 		if perms.Resolve(subject, nil).Has(perms.ViewForumCategories) {

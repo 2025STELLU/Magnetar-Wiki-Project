@@ -51,9 +51,10 @@ func (d *DB) RemoveFavourite(ctx context.Context, articleID, userID int64) error
 }
 
 type Favourite struct {
-	SiteID  int64
-	Article Article
-	AddedAt time.Time
+	FolderID int64
+	SiteID   int64
+	Article  Article
+	AddedAt  time.Time
 }
 
 var qFavouritesOf = register("FavouritesOf", `

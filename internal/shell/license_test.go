@@ -36,10 +36,13 @@ func TestFooterContentLicenses(t *testing.T) {
 	}
 	const url = "https://creativecommons.org/licenses/by-nc-sa/4.0/"
 	blank := render("")
-	for _, want := range []string{url, "CC BY-NC-SA 4.0", "所有页面文本", "第三方", "软件", `rel="license"`} {
+	for _, want := range []string{url, "CC BY-NC-SA 4.0", "本页文本默认采用", "除非本页作者另有明确声明", "以其声明为准", "第三方", "软件"} {
 		if !strings.Contains(blank, want) {
 			t.Errorf("blank footer %q missing %q", blank, want)
 		}
+	}
+	if strings.Contains(blank, `rel="license"`) {
+		t.Error("default notice must not declare a document license for pages with author overrides")
 	}
 	if fresh := render(DefaultContentLicense(loc)); fresh != blank {
 		t.Errorf("new site footer %q differs from blank footer %q", fresh, blank)

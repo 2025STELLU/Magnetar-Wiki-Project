@@ -47,6 +47,7 @@ export const H1 = styled.h1`
 
 export const FilterContainer = styled.div`
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   margin-bottom: 12px;
   font-family: inherit;

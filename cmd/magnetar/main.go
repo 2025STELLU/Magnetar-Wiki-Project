@@ -384,6 +384,7 @@ func serve(ctx context.Context, args []string) (err error) {
 	preview := served(stack.preview)
 	profile := served(stack.profile)
 	profileForm := served(stack.profileForm)
+	blog := served(stack.blog)
 	reactivePages := served(stack.reactivePages)
 	notifyAPI := served(stack.notifyAPI)
 	subscribeAPI := served(stack.subscribeAPI)
@@ -435,6 +436,7 @@ func serve(ctx context.Context, args []string) (err error) {
 		webapi.PreviewPath:              preview,
 		userpage.Prefix:                 profile,
 		userpage.EditPrefix:             profileForm,
+		userpage.BlogPath:               blog,
 		account.LoginPath:               login,
 		account.LogoutPath:              logout,
 		account.SignupPath:              signup,

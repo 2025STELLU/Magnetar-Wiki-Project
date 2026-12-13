@@ -28,9 +28,12 @@ async function loadCore() {
 
 interface Props extends Omit<EditorProps, 'onChange'> {
   onChange: (value: string) => void
+  fallbackRef?: React.RefObject<HTMLTextAreaElement>
+  onFallbackReady?: () => void
+  onFallbackShortcut?: React.KeyboardEventHandler<HTMLTextAreaElement>
 }
 
-export const LocalEditor: React.FC<Props> = ({ onChange, ...props }) => {
+export const LocalEditor: React.FC<Props> = ({ onChange, fallbackRef, onFallbackReady, onFallbackShortcut, ...props }) => {
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   useEffect(() => {
     let active = true
@@ -43,12 +46,17 @@ export const LocalEditor: React.FC<Props> = ({ onChange, ...props }) => {
       active = false
     }
   }, [])
+  useEffect(() => {
+    if (state === 'failed') onFallbackReady?.()
+  }, [state, onFallbackReady])
   if (state === 'loading') return <div role="status">{props.loading}</div>
   if (state === 'failed')
     return (
       <>
         <div role="status">{t('articles.editor.fallback')}</div>
         <textarea
+          ref={fallbackRef}
+          onKeyDown={onFallbackShortcut}
           className={props.className}
           style={{ width: '100%', boxSizing: 'border-box', height: props.height }}
           value={props.value}

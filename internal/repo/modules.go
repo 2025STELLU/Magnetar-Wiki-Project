@@ -143,6 +143,14 @@ func (m moduleData) ArticleFiles(articleID int64) ([]db.ArticleFileEntry, error)
 	return m.repo.db.ArticleFiles(m.repo.ctx, articleID)
 }
 
+func (m moduleData) CommentThreadFor(articleID int64) (int64, error) {
+	return m.repo.db.CommentThreadFor(m.repo.ctx, m.repo.siteID(), articleID)
+}
+
+func (m moduleData) RecentArticleComments(threadID int64, limit int) ([]db.ForumThreadPost, error) {
+	return m.repo.db.RecentArticleComments(m.repo.ctx, m.repo.siteID(), threadID, limit)
+}
+
 func (m moduleData) CommentInfo(articleID int64) (db.CommentInfo, error) {
 	return m.repo.db.CommentInfo(m.repo.ctx, articleID)
 }
@@ -495,6 +503,10 @@ func (m moduleData) UnlikePost(postID, userID int64) error {
 
 func (m moduleData) ArticleFavouriteCount(articleID int64) (int, error) {
 	return m.repo.db.ArticleFavouriteCount(m.repo.ctx, articleID)
+}
+
+func (m moduleData) FavouriteFolderID(articleID, userID int64) (int64, error) {
+	return m.repo.db.FavouriteFolderID(m.repo.ctx, m.repo.siteID(), userID, articleID)
 }
 
 func (m moduleData) HasFavourited(articleID, userID int64) (bool, error) {

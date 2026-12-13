@@ -522,7 +522,10 @@ func (h *Handler) breadcrumbs(req *request) ([]shell.Breadcrumb, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := make([]shell.Breadcrumb, 0, len(chain))
+	out := make([]shell.Breadcrumb, 0, len(chain)+1)
+	if req.article.Category == db.BlogCategory && !strings.HasPrefix(req.article.Name, "_") {
+		out = append(out, shell.Breadcrumb{URL: "/-/blog", Title: req.loc.T("blog.community")})
+	}
 	for i := range chain {
 		out = append(out, shell.Breadcrumb{URL: "/" + chain[i].FullName(), Title: chain[i].Title})
 	}
@@ -603,15 +606,17 @@ func (h *Handler) options(req *request) (string, error) {
 		}
 		options.Rating = rating
 
-		info, err := h.deps.DB.CommentInfo(req.ctx, req.article.ID)
-		if err != nil {
-			return "", err
+		if req.perms.Has(perms.ViewArticleComments) {
+			info, err := h.deps.DB.CommentInfo(req.ctx, req.article.ID)
+			if err != nil {
+				return "", err
+			}
+			options.CommentCount = info.Count
+			options.CommentThreadID = info.ThreadID
+			options.CommentSlug = req.article.FullName()
 		}
-		options.CommentCount = info.Count
-		options.CommentThreadID = info.ThreadID
-		options.CommentSlug = req.article.FullName()
 
-		watching, err := h.watching(req, info.ThreadID)
+		watching, err := h.watching(req, options.CommentThreadID)
 		if err != nil {
 			return "", err
 		}

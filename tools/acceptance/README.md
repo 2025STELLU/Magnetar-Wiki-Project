@@ -19,6 +19,19 @@ same test site, verifies the source, makes an edit and restarts. Test the
 fresh and upgrade paths separately: an existing wiki must retain its own
 homepage rather than being overwritten by the new starter page.
 
+Additional end-to-end suites:
+
+```sh
+node tools/acceptance/editor-markup.cjs
+python tools/acceptance/editor_library.py ./dist/magnetar --previous ./old/magnetar
+python tools/acceptance/community.py ./dist/magnetar --screenshots /tmp/magnetar-community
+```
+
+`editor_library.py` can seed a bookmark on the previous build and check the folder
+migration. `community.py` checks the workbench, revision thanks, wall, comments,
+blog and anonymous access. Omit `--previous` for a fresh database; optionally
+pass it to the community suite to cover upgrading an existing wiki.
+
 The test uses disposable local data, generated credentials and an isolated
 loopback PostgreSQL cluster, not an existing installation. It blocks external
 browser requests. It covers login, preview, persistence, search, keyboard

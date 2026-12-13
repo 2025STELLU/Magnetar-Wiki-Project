@@ -189,6 +189,11 @@ func (h *Handler) callAPI(env *pagerender.Env, pc *page.Context, parsed call) (s
 
 	out, err := env.ModuleAPI(pc, parsed.Module, parsed.Method, params(parsed.Params))
 	if err != nil {
+		// Empty, invalid and occupied names are expected form validation errors.
+		var validation *callbacks.ModuleError
+		if strings.EqualFold(strings.TrimSpace(parsed.Module), "newpage") && strings.EqualFold(parsed.Method, "check") && errors.As(err, &validation) {
+			return field("error", validation.Message), http.StatusBadRequest, nil
+		}
 		return "", 0, err
 	}
 	body, err := wikijson.Marshal(out)

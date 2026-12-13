@@ -1,5 +1,6 @@
 import { t } from '~util/i18n'
 import { attachHovertip } from '~util/hovertip'
+import { installDockHints } from '~util/dock-hints'
 import React, { useEffect, useState } from 'react'
 import ReactDOM from 'react-dom'
 import { sprintf } from 'sprintf-js'
@@ -8,13 +9,14 @@ import { RatingMode } from '../api/rate'
 import ArticleAuthorship from '../articles/article-authorship'
 import ArticleBacklinksView from '../articles/article-backlinks'
 import ArticleChild from '../articles/article-child'
+import ArticleComments, { useArticleComments } from '../articles/article-comments'
 import ArticleDelete from '../articles/article-delete'
 import ArticleEditor from '../articles/article-editor'
 import ArticleFiles from '../articles/article-files'
 import ArticleHistory from '../articles/article-history'
 import ArticleLock from '../articles/article-lock'
 import ArticleParent from '../articles/article-parent'
-import ArticleFavourite from '../articles/article-favourite'
+import ArticleFavourite, { usePageFavourite } from '../articles/article-favourite'
 import ArticleRating from '../articles/article-rating'
 import ArticleRename from '../articles/article-rename'
 import ArticleSource from '../articles/article-source'
@@ -56,6 +58,7 @@ type SubViewType =
   | 'edit'
   | 'rating'
   | 'favourite'
+  | 'comments'
   | 'tags'
   | 'history'
   | 'source'
@@ -72,6 +75,7 @@ type SubViewType =
 const PANEL_TRIGGERS: Record<Exclude<SubViewType, 'edit' | null>, string> = {
   rating: 'pagerate-button',
   favourite: 'favourite-button',
+  comments: 'discuss-button',
   tags: 'tags-button',
   history: 'history-button',
   source: 'view-source-button',
@@ -133,11 +137,29 @@ const PageOptions: React.FC<Props> = ({
   preferences,
   pageInfo,
 }: Props) => {
-  const [subView, setSubView] = useState<SubViewType>(null)
+  const [subView, selectSubView] = useState<SubViewType>(null)
   const panelRef = React.useRef<HTMLDivElement>(null)
+  const closing = React.useRef<Animation | null>(null)
+  const setSubView = useConstCallback((next: SubViewType) => {
+    // Reopening the same tool during its exit keeps the same DOM node.
+    // Cancel the pending unmount and restore keyboard access immediately.
+    const exit = closing.current
+    if (exit) {
+      closing.current = null
+      exit.onfinish = exit.oncancel = null
+      exit.cancel()
+      if (panelRef.current) panelRef.current.inert = false
+    }
+    selectSubView(next)
+  })
   const [extOptions, setExtOptions] = useState(false)
   const [isNewEditor, setIsNewEditor] = useState(false)
   const [isNowWatching, setIsNowWatching] = useState(isWatching)
+  const comments = useArticleComments(pageId, subView === 'comments', commentCount ?? 0, commentThread)
+  const favourite = usePageFavourite(pageId, subView === 'favourite', {
+    favourited: Boolean(isFavourited),
+    favourites: favourites ?? 0,
+  })
   const [isSaving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [onCancelNewEditor, setOnCancelNewEditor] = useState<() => void>()
@@ -159,19 +181,29 @@ const PageOptions: React.FC<Props> = ({
     if (pathParams?.['edit']) (window as any)._openNewEditor()
   }, [])
 
-  // Runs on every render because the second row of buttons only exists once the
-  // reader expands it.
+  // Hints are tied to the visible buttons, never to the pointer or the editor.
   useEffect(() => {
+    if (!optionsEnabled || isNewEditor || subView === 'edit') return
+    if (document.body.classList.contains('mw-reader')) {
+      return installDockHints(new Map(BUTTON_HINTS.map(([id, key]) => [id, t(key)])))
+    }
     for (const [id, key] of BUTTON_HINTS) {
       const button = document.getElementById(id)
       if (button) attachHovertip(button, t(key))
     }
-  })
+  }, [optionsEnabled, isNewEditor, subView === 'edit', extOptions])
 
   const onEdit = useConstCallback(e => {
     e.preventDefault()
     e.stopPropagation()
     setSubView('edit')
+  })
+
+  const onComments = useConstCallback(e => {
+    if (!document.body.classList.contains('mw-reader') || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return
+    e.preventDefault()
+    e.stopPropagation()
+    setSubView('comments')
   })
 
   const onFavourite = useConstCallback(e => {
@@ -214,9 +246,11 @@ const PageOptions: React.FC<Props> = ({
       easing: 'ease-in',
       fill: 'forwards',
     })
-    // A different tool can replace this panel during the fade.
+    closing.current = exit
     exit.onfinish = exit.oncancel = () => {
-      if (panel === panelRef.current) setSubView(null)
+      if (closing.current !== exit) return
+      closing.current = null
+      if (panel === panelRef.current) selectSubView(null)
     }
   })
 
@@ -311,9 +345,37 @@ const PageOptions: React.FC<Props> = ({
     setError('')
   })
 
+  const moreRef = React.useRef<HTMLDivElement>(null)
+  const [moreMounted, setMoreMounted] = useState(false)
+  React.useLayoutEffect(() => {
+    const row = moreRef.current
+    if (!row) return
+    row.inert = !extOptions
+    if (!row.animate || !document.body.classList.contains('mw-reader') ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (!extOptions) setMoreMounted(false)
+      return
+    }
+    const animation = row.animate([
+      { opacity: 0, transform: 'translateY(-5px)', clipPath: 'inset(0 0 55% round 10px)' },
+      { opacity: 1, transform: 'translateY(0)', clipPath: 'inset(0 round 10px)' },
+    ], {
+      duration: extOptions ? 255 : 155,
+      direction: extOptions ? 'normal' : 'reverse',
+      easing: extOptions ? 'cubic-bezier(.2,.8,.2,1)' : 'ease-in',
+      fill: 'backwards',
+    })
+    if (!extOptions) animation.onfinish = () => setMoreMounted(false)
+    return () => {
+      animation.onfinish = null
+      animation.cancel()
+    }
+  }, [extOptions, moreMounted])
+
   const toggleExtOptions = useConstCallback(e => {
     e.preventDefault()
     e.stopPropagation()
+    setMoreMounted(true)
     setExtOptions(!extOptions)
   })
 
@@ -366,15 +428,11 @@ const PageOptions: React.FC<Props> = ({
           />
         )
 
+      case 'comments':
+        return <ArticleComments model={comments} onClose={onCancelSubView} />
+
       case 'favourite':
-        return (
-          <ArticleFavourite
-            pageId={pageId}
-            favourites={favourites ?? 0}
-            favourited={Boolean(isFavourited)}
-            onClose={onCancelSubView}
-          />
-        )
+        return <ArticleFavourite model={favourite} onClose={onCancelSubView} />
 
       case 'tags':
         return <ArticleTags pageId={pageId} onClose={onCancelSubView} canCreateTags={canCreateTags} />
@@ -484,8 +542,9 @@ const PageOptions: React.FC<Props> = ({
             {t('page-options.rate')} ({renderRating()})
           </a>
         )}
-        <a {...panelAttrs('favourite')} className="btn btn-default" href="#" onClick={onFavourite}>
-          {t('page-options.favourite')} ({favourites ?? 0})
+        <a {...panelAttrs('favourite')} className="btn btn-default" href="#" onClick={onFavourite}
+          data-favourited={favourite.star.favourited}>
+          {t(favourite.star.favourited ? 'page-options.favourited' : 'page-options.favourite')} ({favourite.star.favourites})
         </a>
         {tagable && (
           <a {...panelAttrs('tags')} className="btn btn-default" href="#" onClick={onTags}>
@@ -493,8 +552,8 @@ const PageOptions: React.FC<Props> = ({
           </a>
         )}
         {canViewComments && (
-          <a id="discuss-button" className="btn btn-default" href={commentThread || '/forum/start'}>
-            {t('page-options.discuss')} ({commentCount || 0})
+          <a {...panelAttrs('comments')} className="btn btn-default" href={comments.url} onClick={onComments}>
+            {t('page-options.discuss')} ({comments.count})
           </a>
         )}
         <a {...panelAttrs('history')} className="btn btn-default" href="#" onClick={onHistory}>
@@ -503,12 +562,15 @@ const PageOptions: React.FC<Props> = ({
         <a {...panelAttrs('files')} className="btn btn-default" href="#" onClick={onFiles}>
           {t('page-options.files')}
         </a>
-        <a id="more-options-button" className="btn btn-default" href="#" aria-expanded={extOptions} onClick={toggleExtOptions}>
-          {extOptions ? '-' : '+'} {t('page-options.more')}
+        <a id="more-options-button" className="btn btn-default" href="#" aria-expanded={extOptions} aria-controls={moreMounted ? 'page-options-bottom-2' : undefined} onClick={toggleExtOptions}>
+          <svg className="mw-dock-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3.5 6 8 10.5 12.5 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          {t('page-options.more')}
         </a>
       </div>
-      {extOptions && (
-        <div id="page-options-bottom-2" className="page-options-bottom form-actions">
+      {moreMounted && (
+        <div id="page-options-bottom-2" ref={moreRef} className="page-options-bottom form-actions">
           <a {...panelAttrs('backlinks')} className="btn btn-default" href="#" onClick={onBacklinks}>
             {t('page-options.backlinks')}
           </a>

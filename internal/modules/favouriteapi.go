@@ -53,14 +53,26 @@ func articleFavourites(env module.Env, params map[string]string) (wikijson.Objec
 	return favouriteState(env, article, mine)
 }
 
-// Only the count goes out. Who put a page on their list is nobody's business,
-// not even the author's, so no query here can name them.
+// Only the count is public. A folder assignment is read for the signed-in
+// owner alone; no response identifies another reader.
 func favouriteState(env module.Env, article *db.Article, mine bool) (wikijson.Object, error) {
 	count, err := env.Data.ArticleFavouriteCount(article.ID)
 	if err != nil {
 		return nil, err
 	}
+	var folderID any
+	if mine && env.User != nil {
+		id, err := env.Data.FavouriteFolderID(article.ID, env.User.ID)
+		if err != nil {
+			return nil, err
+		}
+		if id != 0 {
+			folderID = id
+		}
+	}
 	return wikijson.Object{
+		{Key: "articleId", Value: article.ID},
+		{Key: "folderId", Value: folderID},
 		{Key: "pageId", Value: article.FullName()},
 		{Key: "favourites", Value: count},
 		{Key: "favourited", Value: mine},

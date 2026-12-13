@@ -1,4 +1,3 @@
-import { LocalEditor as Editor } from '../util/local-editor'
 import { editor } from 'monaco-editor'
 import * as React from 'react'
 import { useEffect, useRef, useState } from 'react'
@@ -8,9 +7,11 @@ import { createArticle, fetchArticle, updateArticle } from '../api/articles'
 import { makePreview } from '../api/preview'
 import useConstCallback from '../util/const-callback'
 import Loader from '../util/loader'
+import { LocalEditor as Editor } from '../util/local-editor'
 import { removeMessage, showPreviewMessage } from '../util/wikidot-message'
 import WikidotModal from '../util/wikidot-modal'
-import { Format, formats, formatSelection } from './markup'
+import { EditorToolbar } from './editor-toolbar'
+import { Format, formatSelection } from './markup'
 
 interface Props {
   pageId: string
@@ -24,6 +25,8 @@ interface Props {
 }
 
 function guessTitle(pageId: string) {
+  // The blog composer assigns a unique URL, not a proposed headline.
+  if (/^blog:\d{4}-\d{2}-\d{2}-[0-9a-f]{12}$/.test(pageId)) return ''
   const pageIdSplit = pageId.split(':', 2)
   if (pageIdSplit.length === 2) pageId = pageIdSplit[1]
   else pageId = pageIdSplit[0]
@@ -80,8 +83,7 @@ const Styles = styled.section`
 
   .editor-heading,
   .editor-stats,
-  .editor-actions,
-  .editor-tools {
+  .editor-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -135,15 +137,6 @@ const Styles = styled.section`
     inset: 0 0 auto;
     color: var(--accent);
   }
-  .editor-tools {
-    padding: 0.4rem;
-    gap: 0.2rem;
-    border: 1px solid var(--line);
-    border-bottom: 0;
-    border-radius: 10px 10px 0 0;
-    background: var(--mw-bg, #f4f6fa);
-  }
-  .editor-tools button,
   .editor-actions input {
     appearance: none;
     cursor: pointer;
@@ -159,7 +152,6 @@ const Styles = styled.section`
     min-width: 36px;
     box-shadow: none;
   }
-  .editor-tools button:hover:enabled,
   .editor-actions input:hover:enabled {
     background: var(--soft);
     color: var(--accent);
@@ -212,10 +204,25 @@ const Styles = styled.section`
     font-size: 16px;
     resize: vertical;
   }
-  #edit-page-textarea {
+  #edit-page-textarea,
+  .advanced-editor > textarea {
     min-height: 13rem;
     height: clamp(16rem, 44vh, 38rem);
-    font: 16px/1.75 var(--wk-mono, ui-monospace, monospace);
+    font:
+      400 16px/1.75 'Segoe UI',
+      -apple-system,
+      BlinkMacSystemFont,
+      'PingFang SC',
+      'Microsoft YaHei UI',
+      'Microsoft YaHei',
+      'Noto Sans CJK SC',
+      system-ui,
+      sans-serif;
+    letter-spacing: normal;
+    font-variant-ligatures: none;
+    caret-color: var(--accent);
+    scrollbar-color: var(--line) transparent;
+    scrollbar-width: thin;
     tab-size: 2;
     border-radius: 0 0 10px 10px;
   }
@@ -241,14 +248,12 @@ const Styles = styled.section`
       }
     }
     animation: editor-enter 0.18s ease-out;
-    .editor-tools button,
     .editor-actions input {
       transition:
         background-color 0.15s,
         color 0.15s,
         transform 0.15s;
     }
-    .editor-tools button:active:enabled,
     .editor-actions input:active:enabled {
       transform: translateY(1px);
     }
@@ -261,7 +266,6 @@ const Styles = styled.section`
     }
   }
   @media (pointer: coarse) {
-    .editor-tools button,
     .editor-actions input {
       min-height: 44px;
       min-width: 44px;
@@ -325,6 +329,10 @@ const ArticleEditor: React.FC<Props> = ({
     readOnly: locked,
     ariaLabel: t('articles.editor.body'),
     minimap: { enabled: false },
+    fontFamily: '"Cascadia Mono", Consolas, "SFMono-Regular", "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", monospace',
+    fontSize: 15,
+    lineHeight: 25,
+    fontLigatures: false,
   }
 
   useEffect(() => {
@@ -531,21 +539,19 @@ const ArticleEditor: React.FC<Props> = ({
     setSource(value || '')
   })
 
-  const insertFormat = (kind: Format) => {
+  const insertFormat = useConstCallback((kind: Format) => {
     if (locked) return
     const input = sourceRef.current
     const editor = editorRef.current
-    const sample = t(kind === 'link' ? 'articles.editor.link-target' : 'articles.editor.placeholder')
+    const sample = t('articles.editor.placeholder')
     if (input) {
-      const start = input.selectionStart
-      const end = input.selectionEnd
-      const { insert, anchor, head } = formatSelection(input.value, start, end, kind, sample)
-      input.focus()
-      // Prefer native insertion to preserve undo history. Non-supporting engines
-      // still get a working selection through setRangeText.
-      if (!document.execCommand?.('insertText', false, insert)) input.setRangeText(insert, start, end)
+      const edit = formatSelection(input.value, input.selectionStart, input.selectionEnd, kind, sample)
+      input.focus({ preventScroll: true })
+      input.setSelectionRange(edit.start, edit.end)
+      // Native insertion preserves the browser's undo stack.
+      if (!document.execCommand?.('insertText', false, edit.insert)) input.setRangeText(edit.insert, edit.start, edit.end)
       setSource(input.value)
-      input.setSelectionRange(anchor, head)
+      input.setSelectionRange(edit.anchor, edit.head)
       return
     }
 
@@ -554,22 +560,27 @@ const ArticleEditor: React.FC<Props> = ({
     if (!editor || !model || !range) return
     const start = model.getOffsetAt(range.getStartPosition())
     const end = model.getOffsetAt(range.getEndPosition())
-    const { insert, anchor, head } = formatSelection(model.getValue(), start, end, kind, sample)
+    const edit = formatSelection(model.getValue(), start, end, kind, sample)
+    const span = (from: number, to: number) => {
+      const a = model.getPositionAt(from)
+      const b = model.getPositionAt(to)
+      return { startLineNumber: a.lineNumber, startColumn: a.column, endLineNumber: b.lineNumber, endColumn: b.column }
+    }
     editor.focus()
     editor.pushUndoStop()
-    editor.executeEdits('magnetar.format', [{ range, text: insert }])
+    editor.executeEdits('magnetar.format', [{ range: span(edit.start, edit.end), text: edit.insert }])
     editor.pushUndoStop()
-    const from = model.getPositionAt(anchor)
-    const to = model.getPositionAt(head)
-    editor.setSelection({ startLineNumber: from.lineNumber, startColumn: from.column, endLineNumber: to.lineNumber, endColumn: to.column })
-  }
+    editor.setSelection(span(edit.anchor, edit.head))
+    editor.revealRangeInCenterIfOutsideViewport(span(edit.anchor, edit.head))
+  })
 
   const onShortcut = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.nativeEvent.isComposing) return
     const key = event.key.toLowerCase()
-    if (key === 'b' || key === 'i') {
+    const shortcut = ({ b: 'bold', i: 'italic', u: 'underline', k: 'link' } as Record<string, Format>)[key]
+    if (shortcut) {
       event.preventDefault()
-      insertFormat(key === 'b' ? 'bold' : 'italic')
+      insertFormat(shortcut)
     } else if (key === 'enter' && !previewing) {
       event.preventDefault()
       onPreview()
@@ -626,30 +637,7 @@ const ArticleEditor: React.FC<Props> = ({
         <input id="edit-page-title" value={title} onChange={onInputChange} name="title" type="text" maxLength={128} disabled={locked} />
         <label htmlFor={advanced ? undefined : 'edit-page-textarea'}>{t('articles.editor.body')}</label>
         <div id="wd-editor-toolbar-panel" className="wd-editor-toolbar-panel" />
-        <div className="editor-tools" role="group" aria-label={t('articles.editor.tools')}>
-          {(Object.keys(formats) as Format[]).map(kind => (
-            <button
-              type="button"
-              key={kind}
-              data-markup={kind}
-              disabled={locked || (advanced && !editorReady)}
-              title={t('articles.editor.' + kind) + ' · ' + formats[kind].join('…')}
-              onClick={() => insertFormat(kind)}
-            >
-              {kind === 'bold' ? (
-                <b>{t('articles.editor.bold')}</b>
-              ) : kind === 'italic' ? (
-                <i>{t('articles.editor.italic')}</i>
-              ) : kind === 'underline' ? (
-                <u>{t('articles.editor.underline')}</u>
-              ) : kind === 'strike' ? (
-                <s>{t('articles.editor.strike')}</s>
-              ) : (
-                t('articles.editor.' + kind)
-              )}
-            </button>
-          ))}
-        </div>
+        <EditorToolbar disabled={locked || (advanced && !editorReady)} onInsert={insertFormat} />
         <div className="editor-area">
           {!advanced ? (
             <textarea
@@ -671,6 +659,9 @@ const ArticleEditor: React.FC<Props> = ({
                 value={source}
                 onChange={onSourceChange}
                 onMount={onEditorDidMount}
+                fallbackRef={sourceRef}
+                onFallbackReady={() => setEditorReady(true)}
+                onFallbackShortcut={onShortcut}
                 options={monacoOptions}
               />
             </div>

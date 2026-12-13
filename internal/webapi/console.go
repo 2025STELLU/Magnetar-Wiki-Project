@@ -11,6 +11,8 @@ import (
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
+	"github.com/2025STELLU/MagnetarWiki/internal/site"
+	"github.com/2025STELLU/MagnetarWiki/internal/wikidot"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikijson"
 )
 
@@ -60,7 +62,8 @@ func (h *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Console) overview(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.deps.consoleAllowed(w, r, loc, perms.ManageSite) {
+	subject, held, ok := h.deps.consoleAccess(w, r, loc, nil, perms.ManageSite)
+	if !ok {
 		return
 	}
 	stats, err := h.deps.DB.ConsoleOverview(r.Context(), siteID(r.Context()))
@@ -69,11 +72,23 @@ func (h *Console) overview(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
 		return
 	}
+	blog := held
+	if !held.All() {
+		rules, err := h.deps.DB.CategoryOverrides(r.Context(), siteID(r.Context()), db.BlogCategory)
+		if err != nil {
+			h.deps.log().Warn("console blog permissions", "err", err)
+			blog = perms.Set{}
+		} else {
+			blog = perms.Resolve(subject, &perms.Object{Overrides: rules})
+		}
+	}
 	body, err := wikijson.Marshal(wikijson.Object{
 		{Key: "users", Value: stats.Users},
 		{Key: "articles", Value: stats.Articles},
 		{Key: "pending_reports", Value: stats.PendingReports},
 		{Key: "pending_tickets", Value: stats.PendingTickets},
+		{Key: "tools", Value: consoleTools(held, blog)},
+		{Key: "edit_pages", Value: h.workbenchPages(r, subject, held)},
 	})
 	if err != nil {
 		h.deps.log().Error("marshal console overview", "err", err)
@@ -81,6 +96,90 @@ func (h *Console) overview(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 		return
 	}
 	writeJSON(w, http.StatusOK, body)
+}
+
+// Only advertise relevant destinations. Each endpoint still checks its own grants.
+func consoleTools(held, blog perms.Set) []string {
+	tools := []string{}
+	for _, group := range []struct {
+		permission string
+		keys       []string
+	}{
+		{perms.ManageSite, []string{"site", "themes"}},
+		{perms.ManageRoles, []string{"roles", "levels"}},
+		{perms.ManageUsers, []string{"users", "invites"}},
+		{perms.ManageForum, []string{"forum", "forumposts"}},
+		{perms.ViewActionsLog, []string{"adminlog"}},
+		{perms.ViewUserReports, []string{"reports"}},
+		{perms.ViewUserTickets, []string{"tickets"}},
+		{perms.EditArticles, []string{"pages"}},
+		{perms.CreateArticles, []string{"create"}},
+		{perms.ManageTags, []string{"tags"}},
+		{perms.ManageCategories, []string{"pagecats"}},
+	} {
+		if held.Has(group.permission) {
+			tools = append(tools, group.keys...)
+		}
+	}
+	if blog.Has(perms.ViewArticles) {
+		tools = append(tools, "blog")
+	}
+	return tools
+}
+
+// Resolve navigation from the home category, mirroring articlepage.render.
+// Omit missing pages on older installs instead of opening a creation form.
+func (h *Console) workbenchPages(r *http.Request, subject perms.Subject, held perms.Set) wikijson.Object {
+	ctx := r.Context()
+	current := site.FromContext(ctx)
+	out := wikijson.Object{}
+	if current == nil || !held.Has(perms.EditArticles) || !held.Has(perms.ViewArticles) {
+		return out
+	}
+	category, _ := wikidot.Split(current.HomePage)
+	look, err := h.deps.DB.CategoryLook(ctx, current.ID, category)
+	if err != nil {
+		h.deps.log().Warn("console navigation settings", "err", err)
+		return out
+	}
+	if look.NavTop == "" {
+		look.NavTop = "nav:top"
+	}
+	if look.NavSide == "" {
+		look.NavSide = "nav:side"
+	}
+	refs := []string{current.HomePage, look.NavTop, look.NavSide}
+	locks, err := h.deps.DB.ConsolePageLocks(ctx, current.ID, refs)
+	if err != nil {
+		h.deps.log().Warn("console navigation pages", "err", err)
+		return out
+	}
+	overrides := make(map[string][]perms.Override)
+	for i, key := range []string{"home", "top", "side"} {
+		ref := strings.ToLower(refs[i])
+		locked, ok := locks[refs[i]]
+		if !ok || !wikidot.NameAllowed(ref) {
+			continue
+		}
+		category, _ := wikidot.Split(ref)
+		if _, ok := overrides[category]; !ok && !held.All() {
+			rules, err := h.deps.DB.CategoryOverrides(ctx, current.ID, category)
+			if err != nil {
+				h.deps.log().Warn("console navigation permissions", "err", err)
+				continue
+			}
+			overrides[category] = rules
+		}
+		if workbenchEditable(subject, overrides[category], locked) {
+			out = append(out, wikijson.Field{Key: key, Value: ref})
+		}
+	}
+	return out
+}
+
+func workbenchEditable(subject perms.Subject, rules []perms.Override, locked bool) bool {
+	granted := perms.Resolve(subject, &perms.Object{Overrides: rules, Locked: locked})
+	return granted.Has(perms.ViewArticles) && granted.Has(perms.EditArticles)
 }
 
 func (h *Console) levels(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {

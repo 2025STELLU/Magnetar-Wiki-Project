@@ -10,6 +10,9 @@ import (
 )
 
 type LogEntry struct {
+	EntryID   int64
+	ArticleID int64
+	Thanked   bool
 	RevNumber int
 	Type      string
 	Meta      []byte
@@ -22,8 +25,10 @@ var (
 	// A null limit asks for the whole history, which is what the caller wants
 	// when it is not paging.
 	qArticleLog = register("ArticleLog", `
-SELECT rev_number, type, meta, comment, created_at, user_id
-FROM web_articlelogentry
+SELECT id, rev_number, type, meta, comment, created_at, user_id,
+       EXISTS (SELECT 1 FROM magnetar_revision_thanks t
+               WHERE t.entry_id = e.id AND t.sender_id = $4)
+FROM web_articlelogentry e
 WHERE article_id = $1
 ORDER BY rev_number DESC
 OFFSET $2 LIMIT $3`)
@@ -33,7 +38,12 @@ SELECT count(*) FROM web_articlelogentry WHERE article_id = $1`)
 )
 
 func (d *DB) ArticleLog(ctx context.Context, articleID int64, offset int, limit *int) ([]LogEntry, error) {
-	rows, err := d.pool.Query(ctx, qArticleLog, articleID, offset, limit)
+	return d.ArticleLogFor(ctx, articleID, offset, limit, 0)
+}
+
+// The reader's own receipt is included without fetching a sender list.
+func (d *DB) ArticleLogFor(ctx context.Context, articleID int64, offset int, limit *int, readerID int64) ([]LogEntry, error) {
+	rows, err := d.pool.Query(ctx, qArticleLog, articleID, offset, limit, readerID)
 	if err != nil {
 		return nil, fmt.Errorf("query log of article %d: %w", articleID, err)
 	}
@@ -41,8 +51,8 @@ func (d *DB) ArticleLog(ctx context.Context, articleID int64, offset int, limit 
 
 	var out []LogEntry
 	for rows.Next() {
-		var e LogEntry
-		if err := rows.Scan(&e.RevNumber, &e.Type, &e.Meta, &e.Comment, &e.CreatedAt, &e.UserID); err != nil {
+		e := LogEntry{ArticleID: articleID}
+		if err := rows.Scan(&e.EntryID, &e.RevNumber, &e.Type, &e.Meta, &e.Comment, &e.CreatedAt, &e.UserID, &e.Thanked); err != nil {
 			return nil, fmt.Errorf("scan log entry of article %d: %w", articleID, err)
 		}
 		out = append(out, e)
@@ -59,14 +69,14 @@ func (d *DB) ArticleLogCount(ctx context.Context, articleID int64) (int, error) 
 }
 
 var qLogEntryByID = register("LogEntryByID", `
-SELECT rev_number, type, meta, comment, created_at, user_id
+SELECT article_id, rev_number, type, meta, comment, created_at, user_id
 FROM web_articlelogentry
 WHERE id = $1`)
 
 func (d *DB) LogEntryByID(ctx context.Context, id int64) (LogEntry, error) {
-	var e LogEntry
+	e := LogEntry{EntryID: id}
 	err := d.pool.QueryRow(ctx, qLogEntryByID, id).
-		Scan(&e.RevNumber, &e.Type, &e.Meta, &e.Comment, &e.CreatedAt, &e.UserID)
+		Scan(&e.ArticleID, &e.RevNumber, &e.Type, &e.Meta, &e.Comment, &e.CreatedAt, &e.UserID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return LogEntry{}, ErrNotFound
 	}

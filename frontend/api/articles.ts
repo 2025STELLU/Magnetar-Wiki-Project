@@ -59,6 +59,7 @@ export async function deleteArticle(pageId: string) {
 }
 
 export interface ArticleLogEntry {
+  thanks?: { revisionId: string; sent: boolean }
   revNumber: number
   user: UserData
   comment: string
@@ -66,6 +67,10 @@ export interface ArticleLogEntry {
   createdAt: string
   type: string
   meta: Record<string, any>
+}
+
+export function thankRevision(pageId: string, revisionId: string) {
+  return wFetch<{ sent: true }>(`/pw-api/articles/${pageId}/thanks`, { method: 'POST', sendJson: true, body: { revisionId } })
 }
 
 export interface ArticleLog {

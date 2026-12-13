@@ -113,7 +113,7 @@ func (h *Subscriptions) apply(r *http.Request, user *db.User, input subscribeReq
 		if err != nil {
 			return 0, err
 		}
-		if err := h.mayRead(ctx, user, article, nil); err != nil {
+		if err := h.deps.mayRead(ctx, user, article, nil); err != nil {
 			return 0, err
 		}
 		if r.Method == http.MethodPost {
@@ -136,7 +136,7 @@ func (h *Subscriptions) apply(r *http.Request, user *db.User, input subscribeReq
 		if err != nil {
 			return 0, err
 		}
-		if err := h.mayRead(ctx, user, nil, thread); err != nil {
+		if err := h.deps.mayRead(ctx, user, nil, thread); err != nil {
 			return 0, err
 		}
 		if r.Method == http.MethodPost {
@@ -154,8 +154,8 @@ func (h *Subscriptions) apply(r *http.Request, user *db.User, input subscribeReq
 	return 0, errNoTarget
 }
 
-func (h *Subscriptions) mayRead(ctx context.Context, user *db.User, article *db.Article, thread *db.ForumThread) error {
-	perm := repo.NewPerms(ctx, h.deps.DB)
+func (d Deps) mayRead(ctx context.Context, user *db.User, article *db.Article, thread *db.ForumThread) error {
+	perm := repo.NewPerms(ctx, d.DB)
 	subject, err := perm.Subject(user, time.Now())
 	if err != nil {
 		return err

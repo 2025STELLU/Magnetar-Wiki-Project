@@ -15,6 +15,7 @@ import { showVersionMessage } from '../util/wikidot-message'
 import WikidotModal, { showRevertModal } from '../util/wikidot-modal'
 import ArticleDiffView from './article-diff'
 import ArticleSource from './article-source'
+import { RevisionThanks } from './revision-thanks'
 
 interface Props {
   pageId: string
@@ -32,34 +33,6 @@ const Styles = styled.div<{ loading?: boolean }>`
       right: 0;
       top: 0;
       z-index: 1;
-    }
-  }
-  .page-history {
-    tr td {
-      &:nth-child(2) {
-        width: 5em;
-      }
-      &:nth-child(4) {
-        width: 5em;
-      }
-      &:nth-child(5) {
-        width: 15em;
-      }
-      &:nth-child(6) {
-        padding: 0 0.5em;
-        width: 12em;
-      }
-      &:nth-child(7) {
-        font-size: 90%;
-      }
-      .action {
-        border: 1px solid #bbb;
-        padding: 0 3px;
-        text-decoration: none;
-        color: #824;
-        background: transparent;
-        cursor: pointer;
-      }
     }
   }
 `
@@ -350,14 +323,14 @@ const ArticleHistory: React.FC<Props> = ({ pageId, pathParams, onClose: onCloseD
     return (
       <>
         <a href="#" onClick={e => displayArticleVersion(e, entry)} title={t('articles.history.view-version')}>
-          V
+          {t('articles.history.open')}
         </a>
         <a href="#" onClick={e => displayVersionSource(e, entry)} title={t('articles.history.view-source')}>
-          S
+          {t('articles.history.source')}
         </a>
         {entryCount !== entry.revNumber + 1 && (
           <a href="#" onClick={e => revertArticleVersion(e, entry)} title={t('articles.history.revert')}>
-            R
+            {t('articles.history.restore')}
           </a>
         )}
       </>
@@ -365,7 +338,12 @@ const ArticleHistory: React.FC<Props> = ({ pageId, pathParams, onClose: onCloseD
   })
 
   const renderUser = useConstCallback((entry: ArticleLogEntry) => {
-    return <UserView data={entry.user} />
+    return (
+      <div className="mw-revision-author">
+        <UserView data={entry.user} />
+        {entry.thanks && <RevisionThanks key={entry.thanks.revisionId} pageId={pageId} entry={entry} />}
+      </div>
+    )
   })
 
   const renderDate = useConstCallback((entry: ArticleLogEntry) => {
@@ -459,7 +437,7 @@ const ArticleHistory: React.FC<Props> = ({ pageId, pathParams, onClose: onCloseD
             <tbody>
               <tr>
                 <td>{t('articles.history.column-revision')}</td>
-                <td>&nbsp;</td>
+                <td>{t('articles.history.compare-label')}</td>
                 <td>{t('articles.history.column-flags')}</td>
                 <td>{t('articles.history.column-actions')}</td>
                 <td>{t('articles.history.column-author')}</td>
@@ -470,34 +448,34 @@ const ArticleHistory: React.FC<Props> = ({ pageId, pathParams, onClose: onCloseD
                 return (
                   <tr key={entry.revNumber} id={`revision-row-${entry.revNumber}`}>
                     {/* BHL has CSS selector that says tr[id*="evision-row"] */}
-                    <td>{entry.revNumber}.</td>
-                    <td style={{ width: '5em' }}>
+                    <td>#{entry.revNumber}</td>
+                    <td className="mw-revision-range">
                       <input
                         type="radio"
                         name="from"
+                        aria-label={t('articles.history.compare-from', { revision: entry.revNumber })}
                         value={entry.revNumber}
                         onChange={() => {
                           setFirstCompareEntry(entry)
                         }}
-                        defaultChecked={entries[1] === entry}
+                        checked={firstCompareEntry === entry}
                       />
                       <input
                         type="radio"
                         name="to"
+                        aria-label={t('articles.history.compare-to', { revision: entry.revNumber })}
                         value={entry.revNumber}
                         onChange={() => {
                           setSecondCompareEntry(entry)
                         }}
-                        defaultChecked={entries[0] === entry}
+                        checked={secondCompareEntry === entry}
                       />
                     </td>
                     <td>{renderArticleHistoryFlags(entry)}</td>
-                    <td className="optionstd" style={{ width: '5em' }}>
-                      {renderActions(entry)}
-                    </td>
-                    <td style={{ width: '15em' }}>{renderUser(entry)}</td>
-                    <td style={{ padding: '0 0.5em', width: '7em' }}>{renderDate(entry)}</td>
-                    <td style={{ fontSize: '90%' }}>{renderArticleHistoryComment(entry)}</td>
+                    <td className="optionstd">{renderActions(entry)}</td>
+                    <td>{renderUser(entry)}</td>
+                    <td>{renderDate(entry)}</td>
+                    <td>{renderArticleHistoryComment(entry)}</td>
                   </tr>
                 )
               })}

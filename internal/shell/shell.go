@@ -157,10 +157,10 @@ func (v view) T(id string, args ...any) string { return v.r.loc.T(id, args...) }
 
 func (v view) Asset(name string) string { return v.r.assets.URL(name) }
 
-// DefaultContentLicense applies to text, not the software or third-party material.
+// DefaultContentLicense describes the fallback only, so its link does not assert a document license.
 func DefaultContentLicense(loc *i18n.Localizer) string {
 	return loc.T("page.default-content-license", "link",
-		`<a rel="license" href="`+contentlicense.DefaultURL+`">CC BY-NC-SA 4.0</a>`)
+		`<a href="`+contentlicense.DefaultURL+`">CC BY-NC-SA 4.0</a>`)
 }
 
 func (v view) LicenseHTML() string {
@@ -235,6 +235,7 @@ type Profile struct {
 	Roles []ProfileRoles
 	Edits ProfileFeed
 	Posts ProfileFeed
+	Wall  ProfileWall
 }
 
 const (
@@ -248,6 +249,7 @@ const (
 	ProfileTabAbout = ""
 	ProfileTabEdits = "edits"
 	ProfileTabPosts = "posts"
+	ProfileTabWall  = "wall"
 )
 
 type ProfileTab struct {

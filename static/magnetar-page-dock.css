@@ -3,7 +3,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: .7rem 1rem;
+  gap: .5rem 1rem;
   margin-top: 1.8rem;
   border-top: 1px solid var(--mw-border);
   padding-top: 1rem;
@@ -29,33 +29,42 @@
 .mw-reader #page-options-container > .page-options-bottom {
   margin: 0;
   text-align: start;
-  gap: .4rem;
+  gap: .27rem;
+  padding: .32rem;
+  border: 1px solid var(--mw-border);
+  border-radius: clamp(6px, var(--mw-radius), 16px);
+  background: var(--mw-surface);
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 3px 8px #07132705;
 }
 .mw-reader #page-options-container > #page-options-bottom-2 {
-  background: var(--mw-bg);
-  padding: .5rem;
-  border-radius: var(--mw-radius);
-  border-inline-start: 3px solid var(--mw-accent);
+  background: var(--mw-surface);
+  background: linear-gradient(115deg, color-mix(in srgb, var(--mw-accent) 5%, var(--mw-surface)), var(--mw-surface));
+  border-color: color-mix(in srgb, var(--mw-accent) 20%, var(--mw-border));
+  gap: .3rem;
+  padding: .36rem;
+  box-shadow: 0 4px 12px #07132707;
 }
 .mw-reader #page-options-container > :is(.page-watch-options,.page-options-bottom) > a,
 .mw-reader #footer > #mw-top {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: .45rem;
+  gap: .4rem;
   box-sizing: border-box;
-  min-height: 38px;
+  min-height: 36px;
   max-width: 100%;
-  padding: .42rem .72rem;
+  padding: .36rem .58rem;
   font-weight: 550;
   line-height: 1.45;
   text-decoration: none;
   white-space: normal;
   overflow-wrap: anywhere;
-  border-radius: calc(var(--mw-radius) * .7);
+  border-radius: clamp(4px, calc(var(--mw-radius) * .6), 10px);
   border: 1px solid transparent;
-  background: var(--mw-bg);
+  background: transparent;
   color: var(--mw-text);
+  cursor: pointer;
 }
 .mw-reader #page-options-container > .page-watch-options > a,
 .mw-reader #footer > #mw-top {
@@ -67,7 +76,7 @@
 .mw-reader #footer > #mw-top:is(:hover,:focus-visible) {
   color: var(--mw-accent);
   background: var(--mw-soft);
-  border-color: var(--mw-accent);
+  border-color: color-mix(in srgb, var(--mw-accent) 36%, transparent);
 }
 .mw-reader #page-options-container > #page-options-bottom > #edit-button {
   background: var(--mw-accent);
@@ -75,6 +84,45 @@
 }
 .mw-reader #page-options-container > #page-options-bottom > #edit-button:is(:hover,:focus-visible) {
   box-shadow: 0 0 0 3px var(--mw-soft);
+}
+
+.mw-reader #page-options-container > #page-options-bottom > a {
+  flex: 1 0 auto;
+}
+.mw-reader #page-options-container > #page-options-bottom-2 > a {
+  flex: 1 0 auto;
+  min-height: 34px;
+  padding: .32rem .55rem;
+  font-size: .81rem;
+  font-weight: 500;
+}
+.mw-reader #page-options-container > #page-options-bottom-2 > a::before {
+  color: var(--mw-muted);
+  font-size: .75rem;
+}
+.mw-reader #page-options-container > #page-options-bottom-2 > a:is(:hover,:focus-visible,[aria-expanded=true])::before {
+  color: currentColor;
+}
+.mw-reader #page-options-container > #page-options-bottom-2 > #delete-button {
+  color: color-mix(in srgb, #cf334c 63%, var(--mw-text));
+}
+.mw-reader #page-options-container > #page-options-bottom-2 > #delete-button::before {
+  color: currentColor;
+}
+.mw-reader #page-options-container > #page-options-bottom-2 > #delete-button:is(:hover,:focus-visible,[aria-expanded=true]) {
+  background: color-mix(in srgb, #e8455a 9%, var(--mw-surface));
+  border-color: color-mix(in srgb, #e8455a 32%, transparent);
+}
+.mw-reader #page-options-container > #page-options-bottom > #more-options-button {
+  flex-direction: row-reverse;
+  margin-inline-start: auto;
+  gap: .25rem;
+}
+.mw-reader #page-options-container > #page-options-bottom > #more-options-button[aria-expanded=true] .mw-dock-chevron {
+  transform: rotate(180deg);
+}
+.mw-reader #page-options-container > #page-options-bottom > #favourite-button[data-favourited=true]::before {
+  color: #cf8310;
 }
 
 /* 图标独立于可见标签，保留原来的快捷键和按钮 ID */
@@ -91,6 +139,44 @@
 .mw-reader #page-options-container #discuss-button { --mw-dock-icon: "\f086" }
 .mw-reader #page-options-container #history-button { --mw-dock-icon: "\f1da" }
 .mw-reader #page-options-container #files-button { --mw-dock-icon: "\f0c6" }
+
+.mw-reader #page-options-container #backlinks-button { --mw-dock-icon: "\f0c1" }
+.mw-reader #page-options-container #view-source-button { --mw-dock-icon: "\f121" }
+.mw-reader #page-options-container #view-authorship-button { --mw-dock-icon: "\f4ff" }
+.mw-reader #page-options-container #parent-page-button { --mw-dock-icon: "\f062" }
+.mw-reader #page-options-container #child-page-button { --mw-dock-icon: "\f0e8" }
+.mw-reader #page-options-container #page-block-button { --mw-dock-icon: "\f023" }
+.mw-reader #page-options-container #rename-move-button { --mw-dock-icon: "\f044" }
+.mw-reader #page-options-container #delete-button { --mw-dock-icon: "\f2ed" }
+
+/* 固定到按钮边缘，提示内容不跟随指针 */
+.mw-reader #odialog-hovertips > #mw-dock-hint {
+  position: fixed;
+  display: block;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(18rem, calc(100vw - 24px));
+  box-sizing: border-box;
+  margin: 0;
+  padding: .4rem .65rem;
+  border: 1px solid #ffffff1f;
+  border-radius: clamp(5px, calc(var(--mw-radius) * .58), 10px);
+  background: #1c2a43;
+  background: color-mix(in srgb, var(--mw-accent) 13%, #172237);
+  color: #f7faff;
+  box-shadow: 0 4px 14px #07132921;
+  font: 450 .775rem/1.5 var(--mw-font);
+  text-align: start;
+  overflow-wrap: anywhere;
+  opacity: 1;
+  visibility: visible;
+}
+.mw-reader #odialog-hovertips > #mw-dock-hint[aria-hidden=true] {
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
 
 .mw-reader #footer {
   display: flex;
@@ -109,11 +195,29 @@
 .mw-reader #footer > #mw-top { order: 1; margin: 0 }
 .mw-reader #license-area { padding-top: 0; overflow-wrap: anywhere }
 
+@supports (container-type: inline-size) {
+  .mw-reader #page-options-container:has(> #page-options-bottom) { container-type: inline-size }
+  @container (max-width: 57rem) {
+    .mw-reader #page-options-container > #page-options-bottom-2 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0,1fr));
+    }
+  }
+  @container (max-width: 35rem) {
+    .mw-reader #page-options-container > #page-options-bottom-2 {
+      grid-template-columns: repeat(auto-fit,minmax(min(100%,7.5rem),1fr));
+    }
+  }
+}
 @media (max-width: 600px) {
   .mw-reader #page-options-container > .page-options-bottom {
     display: grid;
     grid-template-columns: repeat(auto-fit,minmax(min(100%,7.5rem),1fr));
   }
+  .mw-reader #page-options-container > #page-options-bottom > #more-options-button {
+    margin-inline-start: 0;
+  }
+  .mw-reader #page-options-container > #page-options-bottom-2 > a,
   .mw-reader #page-options-container > :is(.page-watch-options,.page-options-bottom) > a,
   .mw-reader #footer > #mw-top {
     min-height: 44px;
@@ -122,12 +226,28 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .mw-reader #page-options-container > #page-options-bottom-2 { animation: mw-dock-reveal .18s ease-out }
+  .mw-reader #odialog-hovertips > #mw-dock-hint {
+    transition: opacity .29s ease-out, transform .32s cubic-bezier(.2,.8,.2,1), visibility 0s;
+  }
+  .mw-reader #odialog-hovertips > #mw-dock-hint[aria-hidden=true] {
+    transform: translateY(var(--mw-hint-offset, 4px));
+    transition: opacity .13s, transform .13s, visibility 0s .13s;
+  }
+  .mw-reader #page-options-container > .page-options-bottom > a {
+    transition: color .16s, background-color .16s, border-color .16s, box-shadow .2s, transform .18s ease-out;
+  }
+  .mw-reader #page-options-container > .page-options-bottom > a:active { transform: scale(.97) }
+  .mw-reader #page-options-container .mw-dock-chevron {
+    transition: transform .26s cubic-bezier(.2,.8,.2,1);
+  }
+  .mw-reader #page-options-container > .page-options-bottom > a::before {
+    transition: transform .2s ease-out, color .16s;
+  }
+  .mw-reader #page-options-container > .page-options-bottom > a:is(:hover,:focus-visible)::before {
+    transform: translateY(-1px);
+  }
   .mw-reader #page-options-container > .page-watch-options > a,
   .mw-reader #footer > #mw-top { transition: background-color .16s, border-color .16s }
   .mw-reader #footer > #mw-top i { transition: transform .18s ease-out }
   .mw-reader #footer > #mw-top:hover i { transform: translateY(-2px) }
-  @keyframes mw-dock-reveal {
-    from { opacity: 0; transform: translateY(-4px) }
-  }
 }

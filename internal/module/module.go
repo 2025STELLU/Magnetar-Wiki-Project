@@ -47,6 +47,8 @@ type Data interface {
 	ArticleAuthors(articleID int64) ([]db.User, error)
 	ArticleFiles(articleID int64) ([]db.ArticleFileEntry, error)
 	CommentInfo(articleID int64) (db.CommentInfo, error)
+	CommentThreadFor(articleID int64) (int64, error)
+	RecentArticleComments(threadID int64, limit int) ([]db.ForumThreadPost, error)
 	RenderUserByID(id *int64) (string, error)
 	RenderUser(u db.User) (string, error)
 
@@ -119,6 +121,7 @@ type Data interface {
 
 	ArticleFavouriteCount(articleID int64) (int, error)
 	HasFavourited(articleID, userID int64) (bool, error)
+	FavouriteFolderID(articleID, userID int64) (int64, error)
 	AddFavourite(articleID, userID int64) error
 	RemoveFavourite(articleID, userID int64) error
 

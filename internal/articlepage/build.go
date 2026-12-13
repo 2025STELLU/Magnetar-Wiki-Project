@@ -70,7 +70,7 @@ func (h *Handler) build(r *http.Request) (*result, error) {
 		return nil, err
 	}
 
-	if req.article != nil && req.params.Get("comments") == "show" {
+	if req.article != nil && req.perms.Has(perms.ViewArticleComments) && req.params.Get("comments") == "show" {
 		target, err := h.commentsRedirect(req)
 		if err != nil {
 			return nil, err

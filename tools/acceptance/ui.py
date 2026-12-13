@@ -319,11 +319,12 @@ def default_footer(page):
     expect(page.locator('body a[href*="/licenses/by-sa/"]')).to_have_count(0)
     expect(notice).to_contain_text("CC BY-NC-SA 4.0")
     expect(notice).to_contain_text("第三方")
-    expect(notice).to_contain_text("本站所有页面文本")
+    expect(notice).to_contain_text("除非本页作者另有明确声明")
+    expect(notice).to_contain_text("以其声明为准")
     expect(notice).to_contain_text("软件")
     expect(notice).not_to_contain_text("新增原创")
-    expect(notice.locator('a[rel~="license"]')).to_have_attribute(
-        "href", "https://creativecommons.org/licenses/by-nc-sa/4.0/")
+    expect(notice.locator('a[href="https://creativecommons.org/licenses/by-nc-sa/4.0/"]')).to_be_visible()
+    expect(notice.locator('a[rel~="license"]')).to_have_count(0)
 
 
 def license_fixtures(browser, binary, root, env, output):

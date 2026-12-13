@@ -74,7 +74,7 @@ type CommentInfo struct {
 var qCommentInfo = register("CommentInfo", `
 SELECT t.id, (SELECT count(*) FROM web_forumpost p WHERE p.thread_id = t.id)
 FROM web_forumthread t
-WHERE t.article_id = $1`)
+WHERE t.article_id = $1 ORDER BY t.id LIMIT 1`)
 
 // A page whose thread has never been created reports the zero value rather than
 // having one written for it on a read.
@@ -211,7 +211,7 @@ func (d *DB) ArticlesByTag(ctx context.Context, siteID int64, categorySlug, name
 
 var qCommentThreadFor = register("CommentThreadFor", `
 WITH existing AS (
-    SELECT id FROM web_forumthread WHERE article_id = $1
+    SELECT id FROM web_forumthread WHERE article_id = $1 AND site_id = $2 ORDER BY id LIMIT 1
 ), created AS (
     INSERT INTO web_forumthread (site_id, name, description, article_id, is_pinned, is_locked, created_at, updated_at)
     SELECT $2, '', '', $1, false, false, now(), now()
@@ -220,12 +220,25 @@ WITH existing AS (
 )
 SELECT id FROM existing UNION ALL SELECT id FROM created`)
 
+var qLockCommentArticle = register("LockCommentArticle", `
+SELECT id FROM web_article WHERE id = $1 AND site_id = $2 FOR UPDATE`)
+
 // A page gets its comment thread the first time a reader asks for the
 // discussion, so reading the page never writes and the link still lands.
 func (d *DB) CommentThreadFor(ctx context.Context, siteID, articleID int64) (int64, error) {
+	// The baseline schema has no unique constraint on article_id. Serialize
+	// first posts and the forum redirect, then check again in a fresh snapshot.
+	tx, err := d.pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
 	var id int64
-	if err := d.pool.QueryRow(ctx, qCommentThreadFor, articleID, siteID).Scan(&id); err != nil {
+	if err := tx.QueryRow(ctx, qLockCommentArticle, articleID, siteID).Scan(&id); err != nil {
+		return 0, fmt.Errorf("lock comment article %d: %w", articleID, err)
+	}
+	if err := tx.QueryRow(ctx, qCommentThreadFor, articleID, siteID).Scan(&id); err != nil {
 		return 0, fmt.Errorf("open comment thread of article %d: %w", articleID, err)
 	}
-	return id, nil
+	return id, tx.Commit(ctx)
 }

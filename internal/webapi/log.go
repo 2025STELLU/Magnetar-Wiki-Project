@@ -42,7 +42,11 @@ func (h *Articles) log(r *http.Request, loc *i18n.Localizer, name string) (strin
 		}
 		limit = &span
 	}
-	entries, err := h.deps.DB.ArticleLog(ctx, article.ID, offset, limit)
+	readerID, err := h.thanksSender(r)
+	if err != nil {
+		return "", 0, err
+	}
+	entries, err := h.deps.DB.ArticleLogFor(ctx, article.ID, offset, limit, readerID)
 	if err != nil {
 		return "", 0, err
 	}
@@ -50,7 +54,7 @@ func (h *Articles) log(r *http.Request, loc *i18n.Localizer, name string) (strin
 	users := func(ids []int64) ([]db.User, error) { return h.deps.DB.UsersByIDs(ctx, ids) }
 	rendered := make(wikijson.Array, 0, len(entries))
 	for _, entry := range entries {
-		one, err := h.logEntryJSON(r, loc, users, entry)
+		one, err := h.logEntryJSON(r, loc, users, entry, readerID)
 		if err != nil {
 			return "", 0, err
 		}
@@ -88,9 +92,17 @@ func number(raw string) (int, bool) {
 }
 
 func (h *Articles) logEntryJSON(r *http.Request, loc *i18n.Localizer, users changelog.Users,
-	entry db.LogEntry) (wikijson.Object, error) {
+	entry db.LogEntry, readerID int64) (wikijson.Object, error) {
 
-	author, err := h.logEntryUser(r, entry.UserID)
+	var editor *db.User
+	if entry.UserID != nil {
+		var err error
+		editor, err = h.deps.DB.UserByID(r.Context(), *entry.UserID)
+		if err != nil {
+			return nil, err
+		}
+	}
+	author, err := repo.UserJSON(r.Context(), h.deps.DB, editor)
 	if err != nil {
 		return nil, err
 	}
@@ -105,7 +117,7 @@ func (h *Articles) logEntryJSON(r *http.Request, loc *i18n.Localizer, users chan
 	if err != nil {
 		return nil, err
 	}
-	return wikijson.Object{
+	row := wikijson.Object{
 		{Key: "revNumber", Value: entry.RevNumber},
 		{Key: "user", Value: author},
 		{Key: "comment", Value: entry.Comment},
@@ -113,18 +125,14 @@ func (h *Articles) logEntryJSON(r *http.Request, loc *i18n.Localizer, users chan
 		{Key: "createdAt", Value: isoTime(entry.CreatedAt)},
 		{Key: "type", Value: entry.Type},
 		{Key: "meta", Value: fromJSON(meta)},
-	}, nil
-}
-
-func (h *Articles) logEntryUser(r *http.Request, id *int64) (wikijson.Object, error) {
-	if id == nil {
-		return repo.UserJSON(r.Context(), h.deps.DB, nil)
 	}
-	found, err := h.deps.DB.UserByID(r.Context(), *id)
-	if err != nil {
-		return nil, err
+	if canThank(readerID, editor, entry.Type) {
+		row = append(row, wikijson.Field{Key: "thanks", Value: wikijson.Object{
+			{Key: "revisionId", Value: strconv.FormatInt(entry.EntryID, 10)},
+			{Key: "sent", Value: entry.Thanked},
+		}})
 	}
-	return repo.UserJSON(r.Context(), h.deps.DB, found)
+	return row, nil
 }
 
 // Numbers are kept as written rather than turned into floats, so a revision id
