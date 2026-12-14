@@ -78,6 +78,53 @@ func TestResolveJoinsTrustedProxiesFromTheFile(t *testing.T) {
 	}
 }
 
+func TestResolveServerEnvironmentPrecedence(t *testing.T) {
+	t.Setenv(envTLS, "")
+	cfg := config.File{
+		TLS:    config.TLS{Mode: "auto"},
+		Server: config.Server{Listen: ":8081", TrustedProxies: []string{"192.0.2.1", "192.0.2.2"}},
+	}
+	const proxies = "127.0.0.1, 172.28.0.0/24,::1"
+	for _, tc := range []struct {
+		name, listen, trusted string
+		args                  []string
+		wantListen, wantTrust string
+	}{
+		{"empty falls back to file", "", "", nil, ":8081", "192.0.2.1,192.0.2.2"},
+		{"environment overrides file", ":9080", proxies, nil, ":9080", proxies},
+		{"flags override environment", ":9080", proxies, []string{"-listen", ":9081", "-trusted-proxies", "::1"}, ":9081", "::1"},
+		{"explicit empty disables trust", ":9080", proxies, []string{"-trusted-proxies="}, ":9080", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("MAGNETAR_LISTEN", tc.listen)
+			t.Setenv("MAGNETAR_TRUSTED_PROXIES", tc.trusted)
+			o, mode := resolved(t, tc.args, cfg)
+			if mode != entry.Auto || *o.listen != tc.wantListen || *o.trusted != tc.wantTrust {
+				t.Errorf("got TLS %q, listen %q, trust %q; want auto, %q, %q", mode, *o.listen, *o.trusted, tc.wantListen, tc.wantTrust)
+			}
+		})
+	}
+}
+
+func TestServerEnvironmentPreventsImplicitHTTPS(t *testing.T) {
+	t.Setenv(envTLS, "")
+	for _, tc := range []struct{ listen, trusted, want string }{
+		{":9080", "", ":9080"},
+		{defaultListen, "", defaultListen},
+		{"", "127.0.0.1", defaultListen},
+	} {
+		t.Setenv("MAGNETAR_LISTEN", tc.listen)
+		t.Setenv("MAGNETAR_TRUSTED_PROXIES", tc.trusted)
+		o, mode := resolved(t, nil, config.File{})
+		if got := o.installAddresses(mode); !slices.Equal(got, []string{tc.want}) {
+			t.Errorf("install addresses for %+v = %q, want [%s]", tc, got, tc.want)
+		}
+		if _, ok := o.promote([]string{"wiki.scp-wiki.cn"}); ok || *o.listen != tc.want {
+			t.Errorf("promote for %+v = %t, listen %q; want false, %q", tc, ok, *o.listen, tc.want)
+		}
+	}
+}
+
 func TestResolveRefusesAnUnknownTLSMode(t *testing.T) {
 	o := newServeOptions()
 	if _, err := o.resolve(config.File{TLS: config.TLS{Mode: "maybe"}}); err == nil {
@@ -154,6 +201,8 @@ func TestInstallAddressesPlanForHTTPSWhenAutomatic(t *testing.T) {
 }
 
 func TestDevListensOnlyOnThisMachine(t *testing.T) {
+	t.Setenv("MAGNETAR_LISTEN", ":9080")
+	t.Setenv("MAGNETAR_TRUSTED_PROXIES", "172.28.0.0/24")
 	cfg := config.File{TLS: config.TLS{Mode: "auto"}, Server: config.Server{Listen: ":80", TrustedProxies: []string{"10.0.0.0/8"}}}
 	o, mode := resolved(t, []string{"-dev"}, cfg)
 	if mode != entry.Off {

@@ -53,9 +53,9 @@ func newServeOptions() *serveOptions {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	return &serveOptions{
 		fs:            fs,
-		listen:        fs.String("listen", defaultListen, "listen address; "+defaultTLSPlain+" once HTTPS is on"),
+		listen:        fs.String("listen", defaultListen, "HTTP listen address ("+envListen+"); "+defaultTLSPlain+" once HTTPS is on unless specified"),
 		dataDir:       fs.String("data-dir", "", "state directory; defaults to the directory holding the executable"),
-		trusted:       fs.String("trusted-proxies", "", "trusted reverse proxy addresses or CIDRs, comma separated; empty trusts no X-Forwarded-* header"),
+		trusted:       fs.String("trusted-proxies", "", "trusted reverse proxy IPs or CIDRs, comma separated ("+envTrustedProxies+"); -trusted-proxies= ignores all X-Forwarded-* headers"),
 		staticDir:     fs.String("static-dir", "", "directory holding the frontend asset bundle"),
 		database:      fs.String("database", "", "PostgreSQL connection string; empty runs the bundled PostgreSQL"),
 		secret:        fs.String("secret-key", "", "key the session cookie is signed with; defaults to one magnetar makes and keeps in secrets/"+sessionKeyFile),
@@ -133,7 +133,7 @@ func (o *serveOptions) resolve(cfg config.File) (entry.Mode, error) {
 	*o.database = pick("database", envDatabase, cfg.Database)
 	*o.secret = pick("secret-key", envSecretKey, "")
 	*o.sidecar = pick("sidecar", envSidecar, "")
-	*o.trusted = pick("trusted-proxies", "", strings.Join(cfg.Server.TrustedProxies, ","))
+	*o.trusted = pick("trusted-proxies", envTrustedProxies, strings.Join(cfg.Server.TrustedProxies, ","))
 	*o.uploadLimit = pick("upload-limit", envUploadLimit, cfg.Server.UploadLimit)
 	*o.storageLimit = pick("storage-limit", envStorageLimit, cfg.Server.StorageLimit)
 	*o.tlsMode = pick("tls", envTLS, cfg.TLS.Mode)
@@ -146,7 +146,7 @@ func (o *serveOptions) resolve(cfg config.File) (entry.Mode, error) {
 	chosen := func(name, env, file string) bool {
 		return given(o.fs, name) || (env != "" && os.Getenv(env) != "") || file != ""
 	}
-	o.automatic = !chosen("tls", envTLS, cfg.TLS.Mode) && !chosen("listen", "", cfg.Server.Listen) && *o.trusted == ""
+	o.automatic = !chosen("tls", envTLS, cfg.TLS.Mode) && !chosen("listen", envListen, cfg.Server.Listen) && *o.trusted == ""
 
 	mode, err := entry.ParseMode(*o.tlsMode)
 	if err != nil {
@@ -156,7 +156,7 @@ func (o *serveOptions) resolve(cfg config.File) (entry.Mode, error) {
 	if mode != entry.Off {
 		fallback = defaultTLSPlain
 	}
-	*o.listen = setting(o.fs, "listen", "", cfg.Server.Listen, fallback)
+	*o.listen = setting(o.fs, "listen", envListen, cfg.Server.Listen, fallback)
 	return mode, nil
 }
 

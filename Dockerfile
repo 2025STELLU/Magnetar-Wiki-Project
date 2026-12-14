@@ -41,9 +41,10 @@ COPY --from=build /out/magnetar /usr/local/bin/magnetar
 COPY --from=build /out/LICENSE /out/NOTICE /usr/share/doc/magnetar/
 COPY --from=build --chown=65532:65532 /out/data /data
 ENV MAGNETAR_DATA_DIR=/data \
+    MAGNETAR_LISTEN=:8080 \
     MAGNETAR_CONTAINER=1
 WORKDIR /data
 VOLUME /data
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/magnetar"]
-CMD ["serve", "-listen", ":8080"]
+CMD ["serve"]

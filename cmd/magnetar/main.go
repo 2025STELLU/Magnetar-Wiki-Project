@@ -66,6 +66,9 @@ const (
 	envWikidotPassword  = "MAGNETAR_WIKIDOT_PASSWORD"
 	wikidotPasswordFile = "wikidot-password"
 
+	envListen         = "MAGNETAR_LISTEN"
+	envTrustedProxies = "MAGNETAR_TRUSTED_PROXIES"
+
 	envStorageLimit = "ABSOLUTE_MEDIA_UPLOAD_LIMIT"
 	envTLS          = "MAGNETAR_TLS"
 	envTLSCert      = "MAGNETAR_TLS_CERT"
