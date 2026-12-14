@@ -1,5 +1,34 @@
 # Browser acceptance
 
+## Docker persistence (no browser required)
+
+From the repository root, use Python 3.10+ and Compose v2.26+ on Linux. To check
+the merged Compose configuration without starting an engine, run:
+
+```sh
+python3 tools/acceptance/container_persistence.py --check-config
+```
+
+For a full test use a local Docker Engine on a Unix socket, with
+`DOCKER_CONTEXT` unset. Prepare the two local images first:
+
+```sh
+docker build -t magnetar:smoke .
+docker pull postgres:18
+python3 tools/acceptance/container_persistence.py
+```
+
+The runner overlays `docker/compose.yaml` under a random project name, binds
+only dynamic loopback ports, generates disposable credentials and disables
+automatic updates. It replaces just the app container, checks the original
+admin cookie and attachment, compares secret and config hashes, then restores
+a verified backup into a **different database and volume**. The restored site
+must reject the original session and allow a fresh login. On exit it removes
+only its own test project and volumes; it does not accept a live DSN or site.
+Configuration validation alone is not a container test.
+
+## Browser suites
+
 Run these checks as an unprivileged user on Linux. Use a Magnetar executable built
 with embedded web assets and the linked renderer. Put PostgreSQL 17 or 18
 (`initdb`, `pg_ctl`, `createdb`, `psql`) on PATH. Install Playwright for Python in a

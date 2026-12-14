@@ -1,0 +1,54 @@
+# Test-only overlay for docker/compose.yaml. Run via container_persistence.py.
+# No automatic pulls, static host ports, host paths or production credentials.
+x-test: &test
+  pull_policy: never
+  restart: "no"
+
+x-offline: &offline
+  MAGNETAR_UPDATE_CHECK: "false"
+  MAGNETAR_UPDATE_AUTO: "false"
+
+services:
+  password:
+    <<: *test
+  postgres:
+    <<: *test
+  magnetar:
+    <<: *test
+    environment: *offline
+
+  # This app gets a fresh database and its own initially empty data volume.
+  # Only the one-off restore command also mounts the source volume read-only.
+  restored:
+    <<: *test
+    image: ${MAGNETAR_IMAGE:?Use the persistence test runner}
+    environment:
+      <<: *offline
+      DATABASE_URL: postgres://magnetar@postgres:5432/restored?sslmode=disable
+      MAGNETAR_DATABASE_PASSWORD_FILE: /run/magnetar/db-password
+    volumes:
+      - restored:/data
+      - secrets:/run/magnetar:ro
+    ports:
+      - "127.0.0.1::8080"
+
+  # Distroless has no shell. Read only hashes, as the image's nonroot UID.
+  fingerprint:
+    <<: *test
+    image: postgres:18
+    network_mode: none
+    user: "65532:65532"
+    read_only: true
+    volumes:
+      - data:/data:ro
+      - secrets:/run/magnetar:ro
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        test -s /data/secrets/session-key
+        test -s /run/magnetar/db-password
+        stat -c %a /data/secrets/session-key | grep -qx 600
+        sha256sum /data/secrets/session-key /run/magnetar/db-password /data/magnetar.toml
+
+volumes:
+  restored:
