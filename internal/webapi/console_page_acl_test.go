@@ -186,6 +186,12 @@ func TestConsolePageACL(t *testing.T) {
 	if !gate.Protected || gate.Permissions[0].MayGrant {
 		t.Fatal("delegate may not administer site pages")
 	}
+	packet := fmt.Sprintf(`{"page_id":%d,"revision":%q,"as":"self"}`, gate.PageID, gate.Revision)
+	var preview pagePreview
+	if err := json.Unmarshal(req(asManager, "permissions/preview?name=main", packet, 200), &preview); err != nil ||
+		!preview.Read.Allowed || preview.Edit != (pageDecision{Reason: "protected"}) || preview.Manage != (pageDecision{Reason: "protected"}) {
+		t.Fatalf("protected page preview: %+v, %v", preview, err)
+	}
 	req(asManager, "permissions?name=main", save(gate, role), 403)
 	req(ctx, "permissions?name=main", save(gate, user), 200)
 	req(asMember, "detail?name=main", "", 403)
@@ -217,5 +223,7 @@ func TestConsolePageACL(t *testing.T) {
 		}
 	}
 	req(asManager, "permissions?name=private:secret", "", 403)
+	req(asManager, "permissions/preview?name=private:secret", "{}", 403)
+	req(asManager, "permissions/preview?name=private:absent", "{}", 403)
 	req(asManager, "detail?name=private:secret", "", 403)
 }

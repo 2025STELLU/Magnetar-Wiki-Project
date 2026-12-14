@@ -41,6 +41,7 @@ export type PageSubject = { role_id: number; username?: never } | { role_id?: ne
 export type PageRule = PageSubject & { permission: string; allowed: boolean }
 
 export interface PagePermissions {
+  can_preview_members: boolean
   page_id: number
   name: string
   protected: boolean
@@ -62,5 +63,20 @@ export function savePagePermissions(page: PagePermissions, rules: PageRule[]) {
     method: 'PUT',
     sendJson: true,
     body: { page_id: page.page_id, revision: page.revision, rules },
+  })
+}
+
+export type PageAccess = Record<'read' | 'edit' | 'manage', { allowed: boolean; reason: string; role_id?: number }>
+
+export function previewPageAccess(page: PagePermissions, target: 'self' | 'guest' | number, signal: AbortSignal) {
+  const selection = typeof target === 'number' ? { as: 'member', rule: target } : { as: target }
+  return wFetch<PageAccess>('/pw-api/console/pages/permissions/preview?name=' + encodeURIComponent(page.name), {
+    method: 'POST',
+    sendJson: true,
+    cache: 'no-store',
+    redirect: 'error',
+    mode: 'same-origin',
+    signal,
+    body: { page_id: page.page_id, revision: page.revision, ...selection },
   })
 }

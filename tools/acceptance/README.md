@@ -56,12 +56,24 @@ python tools/acceptance/editor_library.py ./dist/magnetar --previous ./old/magne
 python tools/acceptance/community.py ./dist/magnetar --screenshots /tmp/magnetar-community
 python tools/acceptance/subsite_ui.py ./dist/magnetar --screenshots /tmp/magnetar-subsites
 python tools/acceptance/subsite_isolation.py ./dist/magnetar
+python tools/acceptance/page_access_preview.py ./dist/magnetar --screenshots /tmp/magnetar-access
 ```
 
 `editor_library.py` can seed a bookmark on the previous build and check the folder
 migration. `community.py` checks the workbench, revision thanks, wall, comments,
 blog and anonymous access. Omit `--previous` for a fresh database; optionally
 pass it to the community suite to cover upgrading an existing wiki.
+
+`page_access_preview.py` compares the page console's read-only access check
+with actual edits. It covers a role denial, a saved personal exception, a
+subsequent lock, a protected homepage, stale selections, redirects and
+same-name pages on sibling sites. The preview never searches accounts.
+It uses the viewer, guests or a subject on a saved rule.
+Inspecting another member also requires user management, current site
+membership and sufficient rank. “Manage rules” means permission to change
+at least one ACL action on this page, not site administration. Run
+`TestConsolePagePreview` with the disposable write fixture for additional
+checks: the handler itself only receives a read-only PostgreSQL connection.
 
 The two subsite suites use a fresh instance and Chromium's loopback
 `*.localhost` hosts. They require no public domain or DNS configuration.

@@ -55,7 +55,7 @@ func TestConsolePostGuards(t *testing.T) {
 		{NewConsoleRoles(deps, next), RolesPrefix, []string{"save", "delete", "save_category", "delete_category"}},
 		{NewConsoleSite(deps, next), ConsoleSitePrefix, []string{"settings"}},
 		{NewConsoleReports(deps, next), ReportsPrefix, []string{"handle"}},
-		{NewConsolePages(deps, next), PagesPrefix, []string{"delete"}},
+		{NewConsolePages(deps, next), PagesPrefix, []string{"delete", "permissions/preview"}},
 		{NewConsoleTags(deps, next), TagsPrefix, []string{"save", "delete", "save_category", "delete_category"}},
 		{NewConsolePageCats(deps, next), PageCatsPrefix, []string{"save", "delete"}},
 		{NewConsoleForum(deps, next), ForumPrefix, []string{"save_section", "delete_section", "save_category", "delete_category"}},

@@ -43,7 +43,8 @@ func (h *ConsolePages) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	loc := h.deps.Bundle.For(r.Context())
 	head, _, _ := strings.Cut(rest, "/")
 	switch {
-	case rest == "permissions" && (r.Method == http.MethodGet || r.Method == http.MethodPut):
+	case rest == "permissions" && (r.Method == http.MethodGet || r.Method == http.MethodPut),
+		rest == "permissions/preview" && r.Method == http.MethodPost:
 		h.permissions(w, r, loc)
 	case head == "list" && r.Method == http.MethodGet:
 		h.list(w, r, loc)

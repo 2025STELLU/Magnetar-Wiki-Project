@@ -3,6 +3,7 @@ import { getPagePermissions, PagePermissions, PageRule, PageSubject, savePagePer
 import { APIError } from '~util/fetch-util'
 import { language, t } from '~util/i18n'
 import * as Styled from './Console.styles'
+import PageAccessPreview from './PageAccessPreview'
 import * as A from './PagePermissions.styles'
 
 interface Props {
@@ -167,6 +168,7 @@ const ConsolePagePermissions: React.FC<Props> = ({ name, pageId, disabled, onSta
             {page.protected && <p id="acl-protected">{t('console.acl.protected')}</p>}
             <p>{t('console.acl.scope')}</p>
             {!editable && <p>{t('console.acl.readonly')}</p>}
+            {open && !busy && !stale && (dirty ? <p>{t('console.preview.dirty')}</p> : <PageAccessPreview page={page} />)}
             <Styled.SettingsFields disabled={busy || stale}>
               {subjects.size > 0 && (
                 <A.Row id="acl-subjects">

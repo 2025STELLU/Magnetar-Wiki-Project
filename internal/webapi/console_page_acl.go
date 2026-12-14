@@ -46,11 +46,16 @@ type pageACLAction struct {
 
 type pageACLDetail struct {
 	pageACLSave
-	Name        string          `json:"name"`
-	Protected   bool            `json:"protected"`
-	Locked      bool            `json:"locked"`
-	Roles       []pageACLRole   `json:"roles"`
-	Permissions []pageACLAction `json:"permissions"`
+	CanPreviewMembers bool            `json:"can_preview_members"`
+	Name              string          `json:"name"`
+	Protected         bool            `json:"protected"`
+	Locked            bool            `json:"locked"`
+	Roles             []pageACLRole   `json:"roles"`
+	Permissions       []pageACLAction `json:"permissions"`
+}
+
+func canGrantPageAction(held perms.Set, protected bool, action string) bool {
+	return held.Has(action) && (!protected || held.Has(perms.ManageSite))
 }
 
 func (h *ConsolePages) aclError(w http.ResponseWriter, loc *i18n.Localizer, err error) {
@@ -86,7 +91,7 @@ func pageACLRevision(a *db.Article, protected bool, rules []db.ArticleACLRule) s
 
 func (h *ConsolePages) permissions(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
 	w.Header().Set("Cache-Control", "private, no-store")
-	if r.Method == http.MethodPut && consoleWriteSite(w, r, loc) == nil {
+	if r.Method != http.MethodGet && consoleWriteSite(w, r, loc) == nil {
 		return
 	}
 	ctx := r.Context()
@@ -122,13 +127,18 @@ func (h *ConsolePages) permissions(w http.ResponseWriter, r *http.Request, loc *
 		return
 	}
 	rev := pageACLRevision(page, obj.Protected, before)
+	if r.Method == http.MethodPost {
+		h.previewPermissions(w, r, loc, page, before, rev, subject, held)
+		return
+	}
 	mayGrant := func(action string) bool {
-		return held.Has(action) && (!obj.Protected || held.Has(perms.ManageSite))
+		return canGrantPageAction(held, obj.Protected, action)
 	}
 	if r.Method == http.MethodGet {
 		out := pageACLDetail{
-			pageACLSave: pageACLSave{PageID: page.ID, Revision: rev, Rules: make([]pageACLInput, 0, len(before))},
-			Name:        page.FullName(), Protected: obj.Protected, Locked: page.Locked, Roles: []pageACLRole{},
+			CanPreviewMembers: held.Has(perms.ManageUsers),
+			pageACLSave:       pageACLSave{PageID: page.ID, Revision: rev, Rules: make([]pageACLInput, 0, len(before))},
+			Name:              page.FullName(), Protected: obj.Protected, Locked: page.Locked, Roles: []pageACLRole{},
 		}
 		for _, action := range perms.ArticleACLNames {
 			out.Permissions = append(out.Permissions, pageACLAction{action, loc.T("console.perm-" + action), mayGrant(action)})

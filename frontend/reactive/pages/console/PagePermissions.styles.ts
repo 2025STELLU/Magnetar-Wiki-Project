@@ -151,3 +151,61 @@ export const Actions = styled(Row)`
     margin-left: auto;
   }
 `
+
+export const Preview = styled.section`
+  min-width: 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--wash);
+  && select {
+    min-width: 0;
+    width: 0;
+    flex: 1 1 105px;
+  }
+  && :is(button, select):focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  && p {
+    margin-top: 6px;
+  }
+  dl {
+    margin: 10px 0 0;
+    display: grid;
+    gap: 6px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 192px), 1fr));
+  }
+  dl > div {
+    padding: 8px 11px;
+    background: white;
+    border-radius: 7px;
+  }
+  dt {
+    float: left;
+    font-weight: 600;
+    margin-right: 8px;
+  }
+  dd {
+    margin: 0;
+    text-align: right;
+    font-size: 13px;
+  }
+  dd b {
+    display: inline-block;
+    background: #fceef0;
+    color: #903344;
+    border-radius: 5px;
+    padding: 0 6px;
+  }
+  dd b[data-allowed='true'] {
+    background: #e6f7ef;
+    color: #196243;
+  }
+  dd span {
+    display: block;
+    clear: both;
+    padding-top: 4px;
+    text-align: left;
+    color: var(--muted);
+  }
+`

@@ -7,6 +7,7 @@ import (
 	"maps"
 
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
+	"github.com/jackc/pgx/v5"
 )
 
 type ArticleACLRule = perms.ArticleACLRule
@@ -28,6 +29,32 @@ const articleACLMember = `
       AND CASE WHEN u.inactive_until IS NULL THEN u.is_active ELSE u.inactive_until < now() END
       AND r.site_id = $1 AND r.slug NOT IN ('everyone', 'registered')
       AND r.slug !~ '^level-([1-9]|10)$'`
+
+// A saved rule is not proof of current membership. Bind the read to this page
+// and reuse the same membership predicate as a new personal exception. Never
+// load contact details, credentials or a profile just to evaluate page rights.
+var qArticleACLMember = register("ArticleACLMember", `
+SELECT candidate.id, candidate.email_verified_at
+FROM magnetar_article_acl rule
+JOIN web_article a ON a.id = rule.article_id
+JOIN web_user candidate ON candidate.id = rule.user_id
+WHERE a.site_id = $1 AND a.id = $2 AND rule.user_id = $3
+  AND NOT candidate.is_superuser AND EXISTS (`+articleACLMember+`)
+LIMIT 1`)
+
+// ArticleACLMember returns a minimal active principal for a read-only preview,
+// not a full user record. The caller must also check the operator's rank.
+func (d *DB) ArticleACLMember(ctx context.Context, siteID, articleID, userID int64) (*User, error) {
+	u := &User{Type: UserTypeNormal, IsActive: true}
+	err := d.pool.QueryRow(ctx, qArticleACLMember, siteID, articleID, userID).Scan(&u.ID, &u.EmailVerifiedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read page permission subject: %w", err)
+	}
+	return u, nil
+}
 
 // A nil viewer returns the exact stored rules for the control panel. A
 // non-nil viewer returns only role rules and the matching member's rules.
