@@ -14,15 +14,17 @@ export interface ConsolePageDetail extends ConsolePage {
   can_delete: boolean
 }
 
-export async function listPages(q = '', offset = 0) {
+export async function listPages(q = '', offset = 0, signal?: AbortSignal) {
   return await wFetch<{ pages: ConsolePage[]; total: number; can_manage_permissions: boolean }>(
-    `/pw-api/console/pages/list?q=${encodeURIComponent(q)}&offset=${offset}`
+    `/pw-api/console/pages/list?q=${encodeURIComponent(q)}&offset=${offset}`,
+    { signal },
   )
 }
 
-export async function getPageDetail(name: string) {
+export async function getPageDetail(name: string, signal?: AbortSignal) {
   return await wFetch<{ page: ConsolePageDetail }>(
-    `/pw-api/console/pages/detail?name=${encodeURIComponent(name)}`
+    `/pw-api/console/pages/detail?name=${encodeURIComponent(name)}`,
+    { signal },
   )
 }
 

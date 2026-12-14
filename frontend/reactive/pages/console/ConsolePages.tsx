@@ -16,8 +16,9 @@ function formatTime(iso: string): string {
 
 const ConsolePages: React.FC = () => {
   const [query, setQuery] = useState('')
-  const listRequest = React.useRef(0)
-  const detailRequest = React.useRef(0)
+  const listRequest = React.useRef<AbortController>()
+  const detailRequest = React.useRef<AbortController>()
+  const mounted = React.useRef(false)
   const [applied, setApplied] = useState('')
   const [pages, setPages] = useState<ConsolePage[]>([])
   const [canManage, setCanManage] = useState(false)
@@ -46,28 +47,37 @@ const ConsolePages: React.FC = () => {
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
   const loadList = useConstCallback((q: string, off: number) => {
-    const token = ++listRequest.current
-    ++detailRequest.current
+    listRequest.current?.abort()
+    detailRequest.current?.abort()
+    const controller = new AbortController()
+    listRequest.current = controller
+    setDetailLoading(false)
     setLoading(true)
-    listPages(q, off)
+    listPages(q, off, controller.signal)
       .then(resp => {
-        if (token !== listRequest.current) return
+        if (controller.signal.aborted) return
         setCanManage(resp.can_manage_permissions)
         setPages(resp.pages)
         setTotal(resp.total)
       })
       .catch(() => {
-        if (token !== listRequest.current) return
+        if (controller.signal.aborted) return
         setPages([])
         setNotice({ kind: 'error', text: t('console.pages.load_failed') })
       })
       .finally(() => {
-        if (token === listRequest.current) setLoading(false)
+        if (!controller.signal.aborted) setLoading(false)
       })
   })
 
   useEffect(() => {
+    mounted.current = true
     loadList('', 0)
+    return () => {
+      mounted.current = false
+      listRequest.current?.abort()
+      detailRequest.current?.abort()
+    }
   }, [loadList])
 
   const onSearch = useConstCallback(() => {
@@ -82,24 +92,26 @@ const ConsolePages: React.FC = () => {
 
   const loadDetail = useConstCallback((name: string) => {
     setDetailDenied(false)
-    const token = ++detailRequest.current
+    detailRequest.current?.abort()
+    const controller = new AbortController()
+    detailRequest.current = controller
     setSelectedName(name)
     setDetail(null)
     setConfirmingDelete(false)
     setNotice(null)
     setDetailLoading(true)
-    getPageDetail(name)
+    getPageDetail(name, controller.signal)
       .then(resp => {
-        if (token === detailRequest.current) setDetail(resp.page)
+        if (!controller.signal.aborted) setDetail(resp.page)
       })
       .catch(err => {
-        if (token !== detailRequest.current) return
+        if (controller.signal.aborted) return
         const denied = err instanceof APIError && err.status === 403
         if (denied && canManage) setDetailDenied(true)
         else setNotice({ kind: 'error', text: t(denied ? 'page-options.edit-forbidden' : 'console.pages.detail_failed') })
       })
       .finally(() => {
-        if (token === detailRequest.current) setDetailLoading(false)
+        if (!controller.signal.aborted) setDetailLoading(false)
       })
   })
 
@@ -118,6 +130,7 @@ const ConsolePages: React.FC = () => {
     setDeleting(true)
     try {
       await deletePage(selectedName)
+      if (!mounted.current) return
       setNotice({ kind: 'ok', text: t('console.pages.deleted_ok') })
       setSelectedName(null)
       setDetail(null)
@@ -126,6 +139,7 @@ const ConsolePages: React.FC = () => {
       setOffset(next)
       loadList(applied, next)
     } catch (err) {
+      if (!mounted.current) return
       const denied = err instanceof APIError && err.status === 403
       setNotice({ kind: 'error', text: t(denied ? 'console.pages.delete_forbidden' : 'console.pages.delete_failed') })
       if (denied) {
@@ -133,7 +147,7 @@ const ConsolePages: React.FC = () => {
         setDetail(current => (current ? { ...current, can_delete: false } : null))
       }
     } finally {
-      setDeleting(false)
+      if (mounted.current) setDeleting(false)
     }
   })
 
