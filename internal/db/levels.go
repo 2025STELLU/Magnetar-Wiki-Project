@@ -65,8 +65,14 @@ WHERE site_id = $1 ORDER BY level`)
 // LevelThresholds returns the per-site XP thresholds, falling back to the
 // defaults when the site has no custom config yet.
 func (d *DB) LevelThresholds(ctx context.Context, siteID int64) ([MaxLevel]int64, error) {
+	return readLevelThresholds(ctx, d.pool, siteID)
+}
+
+func readLevelThresholds(ctx context.Context, q interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}, siteID int64) ([MaxLevel]int64, error) {
 	thresholds := DefaultLevelThresholds
-	rows, err := d.pool.Query(ctx, qLevelThresholds, siteID)
+	rows, err := q.Query(ctx, qLevelThresholds, siteID)
 	if err != nil {
 		return thresholds, fmt.Errorf("read level thresholds: %w", err)
 	}
@@ -105,8 +111,14 @@ SELECT level_prefix FROM web_settings WHERE site_id = $1 AND category_id IS NULL
 
 // LevelPrefix returns the site's level label, e.g. "Lv".
 func (d *DB) LevelPrefix(ctx context.Context, siteID int64) (string, error) {
+	return readLevelPrefix(ctx, d.pool, siteID)
+}
+
+func readLevelPrefix(ctx context.Context, q interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}, siteID int64) (string, error) {
 	var prefix string
-	if err := d.pool.QueryRow(ctx, qLevelPrefix, siteID).Scan(&prefix); err != nil {
+	if err := q.QueryRow(ctx, qLevelPrefix, siteID).Scan(&prefix); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "Lv", nil
 		}
@@ -181,9 +193,8 @@ UPDATE web_user SET level = $2 WHERE id = $1`)
 // AwardXP grants XP to a user. siteID 0 means "no site context": XP is still
 // recorded but no level role is granted. It returns whether the award caused
 // a level-up and the user's new level. Duplicate (source, ref) awards are
-// silently ignored. Each statement is atomic and the role grant is
-// idempotent, so a failed award never leaves a half-applied state and the
-// underlying content write must not treat an XP error as fatal.
+// silently ignored. The ledger, total, level and role grant commit together.
+// The underlying content write must not treat an XP error as fatal.
 func (d *DB) AwardXP(ctx context.Context, siteID, userID int64, amount int, source, refID string) (leveledUp bool, newLevel int, err error) {
 	return d.awardXP(ctx, siteID, userID, amount, source, refID, nil)
 }
@@ -199,8 +210,13 @@ func (d *DB) awardXP(ctx context.Context, siteID, userID int64, amount int, sour
 	if amount <= 0 {
 		return false, 0, fmt.Errorf("award xp: amount must be positive, got %d", amount)
 	}
+	tx, err := d.pool.Begin(ctx)
+	if err != nil {
+		return false, 0, fmt.Errorf("award xp: begin: %w", err)
+	}
+	defer tx.Rollback(ctx)
 	var userType string
-	if err := d.pool.QueryRow(ctx, `SELECT type FROM web_user WHERE id = $1`, userID).Scan(&userType); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT type FROM web_user WHERE id = $1`, userID).Scan(&userType); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false, 0, ErrNotFound
 		}
@@ -211,7 +227,7 @@ func (d *DB) awardXP(ctx context.Context, siteID, userID int64, amount int, sour
 	}
 
 	var awarded bool
-	if err := d.pool.QueryRow(ctx, qLedgerAward, userID, source, refID, amount, day).Scan(&awarded); err != nil {
+	if err := tx.QueryRow(ctx, qLedgerAward, userID, source, refID, amount, day).Scan(&awarded); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false, 0, nil // already awarded
 		}
@@ -220,10 +236,10 @@ func (d *DB) awardXP(ctx context.Context, siteID, userID int64, amount int, sour
 
 	var newXP int64
 	var oldLevel int
-	if err := d.pool.QueryRow(ctx, qBumpXP, userID, amount).Scan(&newXP, &oldLevel); err != nil {
+	if err := tx.QueryRow(ctx, qBumpXP, userID, amount).Scan(&newXP, &oldLevel); err != nil {
 		return false, 0, fmt.Errorf("award xp: bump: %w", err)
 	}
-	thresholds, err := d.LevelThresholds(ctx, siteID)
+	thresholds, err := readLevelThresholds(ctx, tx, siteID)
 	if err != nil {
 		return false, 0, err
 	}
@@ -233,7 +249,7 @@ func (d *DB) awardXP(ctx context.Context, siteID, userID int64, amount int, sour
 	}
 	leveledUp = newLevel > oldLevel
 	if leveledUp {
-		if _, err := d.pool.Exec(ctx, qSetLevel, userID, newLevel); err != nil {
+		if _, err := tx.Exec(ctx, qSetLevel, userID, newLevel); err != nil {
 			return false, newLevel, fmt.Errorf("award xp: set level: %w", err)
 		}
 	}
@@ -241,13 +257,16 @@ func (d *DB) awardXP(ctx context.Context, siteID, userID int64, amount int, sour
 		// Always reconcile the site role for the current level, not just on
 		// level-up: XP earned without site context (e.g. daily login) can
 		// otherwise leave the role behind. GrantRole is idempotent.
-		roleID, err := d.ensureLevelRole(ctx, siteID, newLevel)
+		roleID, err := ensureAwardLevelRole(ctx, tx, siteID, newLevel)
 		if err != nil {
-			return leveledUp, newLevel, fmt.Errorf("award xp: level role: %w", err)
+			return false, 0, fmt.Errorf("award xp: level role: %w", err)
 		}
-		if err := d.GrantRole(ctx, siteID, userID, roleID); err != nil {
-			return leveledUp, newLevel, fmt.Errorf("award xp: grant level role: %w", err)
+		if _, err := tx.Exec(ctx, qAwardLevelRole, userID, roleID, siteID); err != nil {
+			return false, 0, fmt.Errorf("award xp: grant level role: %w", err)
 		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, 0, fmt.Errorf("award xp: commit: %w", err)
 	}
 	return leveledUp, newLevel, nil
 }
@@ -294,27 +313,54 @@ func (d *DB) articleAuthors(ctx context.Context, articleID int64) []int64 {
 // levelRoleSlug is the per-site role slug for a level, e.g. "level-3".
 func levelRoleSlug(level int) string { return fmt.Sprintf("level-%d", level) }
 
-// ensureLevelRole returns the site's role for a level, creating it
-// (permission-free) the first time it is needed. Admins attach the level's
-// permissions to this role through the permission-group UI.
+var qAwardLevelRole = register("AwardLevelRole", `
+INSERT INTO web_user_roles (user_id, role_id)
+SELECT $1, id FROM web_role WHERE id = $2 AND site_id = $3
+ON CONFLICT DO NOTHING`)
+
+var qAwardLevelRoleID = register("AwardLevelRoleID", `
+SELECT id FROM web_role WHERE site_id = $1 AND slug = $2 FOR KEY SHARE`)
+
+var qInsertAwardLevelRole = register("InsertAwardLevelRole", `
+INSERT INTO web_role (site_id, slug, index, name, short_name, is_staff, group_votes,
+                      votes_title, inline_visual_mode, profile_visual_mode, color,
+                      icon, badge_text, badge_bg, badge_text_color, badge_show_border)
+VALUES ($1, $2, $3, $4, $4, false, false, '', 'hidden', 'status', '#000000',
+        '', '', '#808080', '#ffffff', false)
+ON CONFLICT (site_id, slug) DO NOTHING`)
+
 func (d *DB) ensureLevelRole(ctx context.Context, siteID int64, level int) (int64, error) {
-	slug := levelRoleSlug(level)
-	ids, err := d.RoleIDsBySlug(ctx, siteID, []string{slug})
+	tx, err := d.pool.Begin(ctx)
 	if err != nil {
 		return 0, err
 	}
-	if id, ok := ids[slug]; ok {
-		return id, nil
-	}
-	prefix, err := d.LevelPrefix(ctx, siteID)
+	defer tx.Rollback(ctx)
+	id, err := ensureAwardLevelRole(ctx, tx, siteID, level)
 	if err != nil {
 		return 0, err
 	}
-	name := FormatLevel(prefix, level)
-	var id int64
-	err = d.pool.QueryRow(ctx, qInsertBuiltInRole, siteID, slug, 10+level, name, false, "status").Scan(&id)
-	if err != nil {
-		return 0, fmt.Errorf("create level role %q: %w", slug, err)
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
 	}
 	return id, nil
+}
+
+// The first awards to reach a level can belong to different users. Keep the
+// existing role intact and read it in a new statement if another award wins.
+func ensureAwardLevelRole(ctx context.Context, tx pgx.Tx, siteID int64, level int) (int64, error) {
+	slug := levelRoleSlug(level)
+	var id int64
+	err := tx.QueryRow(ctx, qAwardLevelRoleID, siteID, slug).Scan(&id)
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return id, err
+	}
+	prefix, err := readLevelPrefix(ctx, tx, siteID)
+	if err != nil {
+		return 0, err
+	}
+	if _, err := tx.Exec(ctx, qInsertAwardLevelRole, siteID, slug, 10+level, FormatLevel(prefix, level)); err != nil {
+		return 0, fmt.Errorf("create level role %q: %w", slug, err)
+	}
+	err = tx.QueryRow(ctx, qAwardLevelRoleID, siteID, slug).Scan(&id)
+	return id, err
 }
