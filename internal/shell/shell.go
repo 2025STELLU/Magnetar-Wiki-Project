@@ -240,6 +240,7 @@ type Profile struct {
 
 const (
 	SettingsTabBasic    = ""
+	SettingsTabXP       = "xp"
 	SettingsTabEmail    = "email"
 	SettingsTabPassword = "password"
 	SettingsTabName     = "name"
@@ -343,6 +344,12 @@ type Accept struct {
 	Fatal     bool
 }
 
+type XPRow struct {
+	Day    string
+	Label  string
+	Amount int
+}
+
 type ProfileEdit struct {
 	AuthIcon    string
 	DisplayName string
@@ -363,6 +370,10 @@ type ProfileEdit struct {
 
 	Tab  string
 	Tabs []ProfileTab
+
+	XPTotal  int64
+	XPLimit  int
+	XPRecent []XPRow
 
 	Said  string
 	CSRF  string

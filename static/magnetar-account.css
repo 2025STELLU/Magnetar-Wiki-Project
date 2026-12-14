@@ -182,8 +182,36 @@ body.wikit-page .system-content .content .mw-account :is(.auth-column,.app-shell
 .mw-account .app-shell .post-body { overflow: auto; }
 .mw-account .app-shell .avatar-pick { flex-wrap: wrap; }
 .mw-account .app-shell .avatar-pick input { max-width: 100%; }
+.mw-account .xp-history {
+  font: 14px/1.55 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.mw-account .xp-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--rad);
+  padding: 14px 18px;
+  background: var(--well);
+}
+.mw-account .xp-summary h2 { margin: 0; font: 600 14px/1.5 var(--font-sans); color: var(--ink); }
+.mw-account .xp-summary strong { font-size: 22px; line-height: 1.25; color: var(--signal); overflow-wrap: anywhere; }
+.mw-account .xp-summary small { font-size: 13px; }
+.mw-account .xp-summary p { width: 100%; margin: 0; font-size: 13px; color: var(--muted); text-wrap: pretty; }
+.mw-account .xp-history table { width: 100%; border-collapse: collapse; margin: 0; font: inherit; color: var(--ink); }
+.mw-account .xp-history caption { padding: 22px 0 10px; text-align: start; font-weight: 600; }
+.mw-account .xp-history :is(th,td) { padding: 9px 10px; border: 0; border-block-end: 1px solid var(--rule); text-align: start; }
+.mw-account .xp-history th { background: var(--well); color: var(--muted); font-size: 13px; font-weight: 500; }
+.mw-account .xp-history :is(th,td):last-child { text-align: end; }
+.mw-account .xp-history td:last-child { color: var(--signal); font-weight: 650; }
+.mw-account .xp-history time { white-space: nowrap; color: var(--muted); }
+.mw-account .xp-history .empty { margin-top: 16px; }
 .mw-account #wikidot-section .form-row { margin-bottom: 10px; }
 @media (max-width: 540px) {
+  .mw-account .xp-summary { padding: 12px; }
+  .mw-account .xp-history :is(th,td) { padding-inline: 5px; font-size: 13px; overflow-wrap: anywhere; }
   .mw-account .app-shell .app-main { width: calc(100% - 16px); padding: 18px 14px; margin: 12px auto; }
   .mw-account .app-shell .app-header { gap: 8px; padding: 12px; }
   .mw-account .app-shell .app-nav { padding-inline: 8px; }

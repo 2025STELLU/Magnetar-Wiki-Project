@@ -29,7 +29,34 @@
       <div class="action-inline" role="status"><span class="dot"></span><span class="meta">{{.T (printf "settings.%s" .Said)}}</span></div>
       {{end}}
 
-      {{if eq .Tab "email"}}
+      {{if eq .Tab "xp"}}
+      <section class="xp-history" aria-labelledby="xp-title">
+        <div class="xp-summary">
+          <h2 id="xp-title">{{.T "profile.xp-total"}}</h2>
+          <strong>{{.XPTotal}} <small>XP</small></strong>
+          <p>{{.T "profile.xp-scope"}}</p>
+        </div>
+        {{if .XPRecent}}
+        <table>
+          <caption>{{.T "profile.xp-recent" "limit" .XPLimit}}</caption>
+          <thead><tr>
+            <th scope="col">{{.T "profile.xp-day"}}</th>
+            <th scope="col">{{.T "profile.xp-source"}}</th>
+            <th scope="col">{{.T "profile.xp-change"}}</th>
+          </tr></thead>
+          <tbody>
+            {{range .XPRecent}}<tr>
+              <td><time datetime="{{esc .Day}}">{{esc .Day}}</time></td>
+              <td>{{esc .Label}}</td>
+              <td>{{if gt .Amount 0}}+{{end}}{{.Amount}}</td>
+            </tr>{{end}}
+          </tbody>
+        </table>
+        {{else}}
+        <p class="empty">{{.T "profile.xp-empty"}}</p>
+        {{end}}
+      </section>
+      {{else if eq .Tab "email"}}
       <form method="post" action="/-/profile/email" class="profile-form">
         <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
         <div class="form-block">

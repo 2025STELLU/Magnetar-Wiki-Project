@@ -57,6 +57,7 @@ python tools/acceptance/community.py ./dist/magnetar --screenshots /tmp/magnetar
 python tools/acceptance/subsite_ui.py ./dist/magnetar --screenshots /tmp/magnetar-subsites
 python tools/acceptance/subsite_isolation.py ./dist/magnetar
 python tools/acceptance/page_access_preview.py ./dist/magnetar --screenshots /tmp/magnetar-access
+python tools/acceptance/xp_history.py ./dist/magnetar --screenshots /tmp/magnetar-xp
 ```
 
 `editor_library.py` can seed a bookmark on the previous build and check the folder
@@ -74,6 +75,14 @@ membership and sufficient rank. “Manage rules” means permission to change
 at least one ACL action on this page, not site administration. Run
 `TestConsolePagePreview` with the disposable write fixture for additional
 checks: the handler itself only receives a read-only PostgreSQL connection.
+
+`xp_history.py` checks the signed-in Settings → My XP tab with two sessions
+and a subsite. It compares actual check-in and page creation awards, verifies
+the account-wide balance, and checks guest redirects, private cache headers,
+locked-down selectors and the public profile. Ledger rows are newest first;
+their displayed date is the recorded calendar day, not the viewing site's
+time zone. The `TestRecentXP` database fixture covers an imported balance with
+no rows, stable ties and the 20-row limit in a read-only session.
 
 The two subsite suites use a fresh instance and Chromium's loopback
 `*.localhost` hosts. They require no public domain or DNS configuration.

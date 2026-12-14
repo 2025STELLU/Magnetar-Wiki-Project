@@ -51,8 +51,15 @@ var _ http.Handler = (*EditHandler)(nil)
 func NewEdit(d Deps) *EditHandler { return &EditHandler{deps: d} }
 
 func (h *EditHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodPost {
-		w.Header().Set("Allow", "GET, HEAD, POST")
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Add("Vary", "Cookie")
+	history := settingsTab(r) == shell.SettingsTabXP
+	if r.Method != http.MethodGet && r.Method != http.MethodHead && (history || r.Method != http.MethodPost) {
+		allowed := "GET, HEAD"
+		if !history {
+			allowed += ", POST"
+		}
+		w.Header().Set("Allow", allowed)
 		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
 		return
 	}
@@ -61,12 +68,27 @@ func (h *EditHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	current := site.FromContext(ctx)
 	viewer := auth.FromContext(ctx)
 	if current == nil || viewer == nil {
-		redirect(w, loginPath+"?to="+url.QueryEscape(EditPrefix), http.StatusFound)
+		path := EditPrefix
+		if history {
+			path += "?tab=" + shell.SettingsTabXP
+		}
+		redirect(w, loginPath+"?to="+url.QueryEscape(path), http.StatusFound)
 		return
 	}
 	loc := h.deps.Bundle.For(ctx)
 
-	token := csrf.Issue(w, r)
+	var token string
+	if history {
+		// This is a private view of the signed-in account. There is no
+		// target, paging, filter or form, even for an administrator.
+		query, err := url.ParseQuery(r.URL.RawQuery)
+		if err != nil || len(query) != 1 || len(query["tab"]) != 1 {
+			http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
+			return
+		}
+	} else {
+		token = csrf.Issue(w, r)
+	}
 
 	var problem string
 	if r.Method == http.MethodPost {
@@ -203,6 +225,7 @@ func splitFullName(value string) (first, last string) {
 
 var settingsTabList = []struct{ tab, label string }{
 	{shell.SettingsTabBasic, "profile.tab-basic"},
+	{shell.SettingsTabXP, "profile.tab-xp"},
 	{shell.SettingsTabEmail, "profile.tab-email"},
 	{shell.SettingsTabPassword, "profile.tab-password"},
 	{shell.SettingsTabName, "profile.tab-name"},
@@ -238,6 +261,9 @@ func settingsTabs(loc *i18n.Localizer, active string) []shell.ProfileTab {
 func (h *EditHandler) page(r *http.Request, loc *i18n.Localizer, current *db.Site,
 	viewer *db.User, token, problem string) (string, error) {
 
+	if settingsTab(r) == shell.SettingsTabXP {
+		return h.xpPage(r, loc, current, viewer)
+	}
 	profile, err := h.deps.DB.ProfileByID(r.Context(), viewer.ID)
 	if err != nil {
 		return "", err
@@ -279,8 +305,11 @@ func (h *EditHandler) page(r *http.Request, loc *i18n.Localizer, current *db.Sit
 		Saved:          problem == "" && r.URL.Query().Get("saved") == "1",
 	}
 
-	data.Tabs = settingsTabs(loc, data.Tab)
+	return h.renderSettings(r, loc, current, data)
+}
 
+func (h *EditHandler) renderSettings(r *http.Request, loc *i18n.Localizer, current *db.Site, data shell.ProfileEdit) (string, error) {
+	data.Tabs = settingsTabs(loc, data.Tab)
 	render := shell.New(loc, h.deps.Assets)
 	content, err := render.ProfileEdit(data)
 	if err != nil {
