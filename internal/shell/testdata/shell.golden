@@ -1570,15 +1570,34 @@
 
 === not_found
 
-    <p id="404-message">[page.not-found page=<em>no-such-page</em>]
+    <section class="mw-missing" aria-labelledby="mw-missing-title">
+        <span class="mw-missing-code" aria-hidden="true">404</span>
+        <h1 id="mw-missing-title">[system.not-found-title]</h1>
+        <p id="404-message" class="mw-missing-message">[page.not-found page=<em>no-such-page</em>]</p>
+        <div class="mw-missing-actions">
+            <a href="/search:site">[page.search-placeholder]</a>
+            <a href="/">[system.back-home]</a>
+        </div>
+    </section>
+
 
 === not_found_escaped
 
-    <p id="404-message">[page.not-found page=<em>a&amp;b&lt;c&gt;&#x27;d&#x27;</em>]
+    <section class="mw-missing" aria-labelledby="mw-missing-title">
+        <span class="mw-missing-code" aria-hidden="true">404</span>
+        <h1 id="mw-missing-title">[system.not-found-title]</h1>
+        <p id="404-message" class="mw-missing-message">[page.not-found page=<em>a&amp;b&lt;c&gt;&#x27;d&#x27;</em>]</p>
+        <div class="mw-missing-actions">
+            <a href="/search:site">[page.search-placeholder]</a>
+            <a href="/">[system.back-home]</a>
+        </div>
+    </section>
+
 
 === not_found_create
 
     <div id="create-new-page" data-config="{&quot;page_id&quot;: &quot;new-page&quot;, &quot;pathParams&quot;: {&quot;a&quot;: &quot;b&quot;}}"></div>
+
 
 === forbidden
 <p id="404-message">[page.forbidden page=<em>secret:page</em>]

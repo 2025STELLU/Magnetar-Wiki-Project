@@ -1,20 +1,21 @@
 import { t } from '~util/i18n'
 import { sprintf } from 'sprintf-js'
-import { ModuleRateResponse, ratePage } from '../api/rate'
+import { ModuleRateResponse, notifyInlineRatingChange, ratePage } from '../api/rate'
 import { showErrorModal } from '../util/wikidot-modal'
+import { allowInlineRating, bindInlineRating } from './rate-inline-sync'
 
-async function onClick(e: MouseEvent, pageId: string, vote: number | null): Promise<ModuleRateResponse> {
+async function onClick(e: MouseEvent, pageId: string, vote: number | null): Promise<ModuleRateResponse | undefined> {
   e.preventDefault()
   e.stopPropagation()
   try {
     return await ratePage({ pageId, value: vote })
   } catch (e) {
     showErrorModal(e.error || t('common.server-unreachable'))
-    throw e
+    return undefined
   }
 }
 
-function updateRating(number: HTMLElement, votes: HTMLElement, popularity: HTMLElement, control: HTMLElement, votesData: ModuleRateResponse) {
+function updateRating(number: HTMLElement, votes: HTMLElement, popularity: HTMLElement, control: HTMLElement, votesData: Pick<ModuleRateResponse, 'rating' | 'voteCount' | 'popularity'>) {
   number.textContent = votesData.voteCount ? sprintf('%.1f', votesData.rating) : '—'
   votes.textContent = sprintf('%d', votesData.voteCount)
   popularity.textContent = sprintf('%d', votesData.popularity)
@@ -22,7 +23,7 @@ function updateRating(number: HTMLElement, votes: HTMLElement, popularity: HTMLE
 }
 
 export function makeStarsRateModule(node: HTMLElement) {
-  if ((node as any)._rateStars) {
+  if (node.hasAttribute('data-rating-managed') || (node as any)._rateStars) {
     return
   }
   ;(node as any)._rateStars = true
@@ -39,10 +40,24 @@ export function makeStarsRateModule(node: HTMLElement) {
   let originalRateWidth = control.style.width
   let rateWith: number | null = null
 
-  const callback = function (votesData: ModuleRateResponse) {
-    updateRating(number, votes, popularity, control, votesData)
+  const confirm = (values: Pick<ModuleRateResponse, 'rating' | 'voteCount' | 'popularity'>, ownVote?: number | null) => {
+    updateRating(number, votes, popularity, control, values)
     originalRateWidth = control.style.width
-    window.postMessage({ type: 'rate_updated' })
+    if (ownVote !== undefined) control.style.setProperty('--rated-var', ownVote === null ? '#000000' : '#f0ac00')
+  }
+  bindInlineRating(node, values => {
+    if (values.mode === 'stars') confirm(values, values.ownVote)
+  })
+  // The stars remain visible as a read-only illustration of the score.
+  if (!allowInlineRating(node, [cancel])) {
+    rateWrapper.style.cursor = 'default'
+    return
+  }
+
+  const callback = function (votesData?: ModuleRateResponse) {
+    if (!votesData) return
+    confirm(votesData)
+    notifyInlineRatingChange(pageId)
   }
 
   rateWrapper.addEventListener('mousemove', e => {

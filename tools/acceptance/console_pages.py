@@ -15,9 +15,11 @@ FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 ENTRY = """
 import * as React from 'react'
 import { createRoot } from 'react-dom/client'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import ConsolePages from './reactive/pages/console/ConsolePages'
 const root = createRoot(document.getElementById('root'))
-root.render(<ConsolePages />)
+const router = createMemoryRouter([{ path: '/', element: <ConsolePages /> }])
+root.render(<RouterProvider router={router} />)
 window.leaveConsole = () => root.unmount()
 """
 ROWS = [

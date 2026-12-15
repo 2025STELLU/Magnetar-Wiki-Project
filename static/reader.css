@@ -46,7 +46,7 @@
 #header h1 a { display: flex; width: fit-content; align-items: center; gap: 11px; color: inherit; background: none; max-width: 100%; text-decoration: none }
 #header h1 span { min-width: 0 }
 .mw-mark { width: 40px; height: 40px; flex: none; color: var(--mw-accent) }
-#header:has(h2 span:not(:empty)) .mw-mark { margin-bottom: -1.15rem }
+:where(.mw-reader:not(.mw-reading)) #header:has(h2 span:not(:empty)) .mw-mark { margin-bottom: -1.15rem }
 #header h2 { grid-area: tagline; margin: 2px 0 0 51px; color: var(--mw-muted); font: 400 .8rem/1.45 var(--mw-font) }
 #header h2:has(span:empty), #header [id^="header-extra-"] { display: none }
 #search-top-box, #top-bar, #login-status { position: relative; inset: auto; min-width: 0 }
@@ -88,6 +88,8 @@
 #top-bar .mobile-top-bar, #top-bar .open-menu { display: none }
 #top-bar > ul, #top-bar > div > ul { display: flex; flex-wrap: wrap; align-items: center; gap: .22rem }
 #top-bar li { position: relative; float: none; margin: 0 }
+/* Move a whole label to the next row before wrapping the label itself. */
+#top-bar > ul > li, #top-bar > div > ul > li { flex: none; max-inline-size: 100%; min-inline-size: 0 }
 #top-bar li ul { display: none; width: min(15rem, 86vw); z-index: 5 }
 #top-bar li li ul { position: static; width: auto; padding: 0 0 0 1rem; border: 0; box-shadow: none; display: none }
 #top-bar li li.mw-menu-open > ul { display: block }
@@ -161,6 +163,9 @@
 #page-content > h1 { font-size: clamp(1.45rem,2.6vw,1.95rem) }
 #page-content > h2 { font-size: clamp(1.3rem,2.1vw,1.55rem) }
 #page-content > h3 { font-size: 1.16em }
+/* An explicit page title already sits above the article's own headings. */
+#page-title:not([style*="display: none"]) ~ #page-content > h1 { font-size: clamp(1.33rem,2.25vw,1.7rem) }
+#page-title:not([style*="display: none"]) ~ #page-content > h2 { font-size: clamp(1.25rem,1.75vw,1.46rem) }
 #page-content > :where(p,ul,ol) { margin-block: .9em }
 #page-content :where(img,video,iframe,svg,canvas) { max-width: 100% }
 #page-content :where(blockquote) { background: var(--mw-bg); border: 0; border-inline-start: 3px solid var(--mw-accent); padding: .35rem 1.25rem; margin: 1.25em 0; border-radius: 0 6px 6px 0 }
@@ -180,13 +185,35 @@
 #license-area { padding-bottom: 2rem }
 #mw-top { float: right; margin-left: .6rem; text-decoration: none }
 
-@media (min-width: 1250px) {
-  #header:not(:has(#top-bar li:nth-child(5))) {
-    grid-template-columns: minmax(13rem,.9fr) minmax(14rem,1fr) minmax(14rem,1.25fr) minmax(22rem,1.3fr);
+/* The system fallback is short; a site's own 404 keeps the standard reader. */
+#main-content:has(> #page-content > .mw-missing) { min-block-size: 0 }
+.mw-missing { padding-block: .35rem; overflow-wrap: anywhere }
+.mw-missing-code {
+  display: inline-block; padding: .12rem .55rem;
+  color: var(--mw-accent); background: var(--mw-soft); border-radius: .35rem;
+  font-size: .75rem; font-weight: 700; letter-spacing: .12em; font-variant-numeric: tabular-nums;
+}
+#mw-missing-title { margin: .45rem 0 .3rem; font-size: clamp(1.35rem,2.3vw,1.85rem); line-height: 1.25 }
+.mw-missing-message { margin: 0; color: var(--mw-muted) }
+.mw-missing em { color: var(--mw-text); font-style: normal; font-weight: 650 }
+.mw-missing-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-block-start: .9rem }
+.mw-missing-actions a {
+  display: inline-flex; box-sizing: border-box; align-items: center; min-block-size: 44px; padding: .3rem .72rem;
+  border: 1px solid var(--mw-border); border-radius: calc(var(--mw-radius) * .65);
+  font-size: .875rem; line-height: 1.5; text-decoration: none;
+}
+.mw-missing-actions a:first-child { color: var(--mw-accent-text); background: var(--mw-accent); border-color: var(--mw-accent) }
+.mw-missing-actions a:first-child:hover { filter: brightness(1.08) }
+.mw-missing-actions a:not(:first-child):hover { background: var(--mw-soft) }
+
+@media (min-width: 78.125em) {
+  #header:not(:has(#top-bar > ul > li:nth-child(5), #top-bar > .top-bar > ul > li:nth-child(5))) {
+    grid-template-columns: minmax(min(12rem,18%),.9fr) fit-content(min(24rem,31%)) minmax(min(13rem,19%),22rem) minmax(min(19rem,25%),1.2fr);
     grid-template-areas: "brand menu search account" "tagline menu search account";
     padding-block: 1rem;
   }
   #top-bar { margin: 0 }
+  #top-bar > ul > li > a, #top-bar > div > ul > li > a { padding-inline: .72em }
 }
 @media (min-width: 801px) and (max-width: 1100px) {
   #header { grid-template-columns: minmax(0, 1fr) minmax(0,1.1fr); grid-template-areas: "brand account" "tagline account" "menu search"; padding-bottom: .75rem }
@@ -215,10 +242,15 @@
 }
 @media (max-width: 570px) {
   #header { grid-template-columns: minmax(0,1fr); grid-template-areas: "brand" "tagline" "account" "search" "menu" }
+  #header:not(:has(.printuser)) {
+    grid-template-columns: minmax(0,1fr) fit-content(48%);
+    grid-template-areas: "brand account" "tagline account" "search search" "menu menu";
+    column-gap: .6rem;
+    padding-top: .5rem;
+  }
   #login-status { justify-self: stretch; justify-content: start; margin-top: .45rem; gap: .25rem; font-size: .82rem }
-  #login-status:not(:has(.printuser)) { justify-self: end; grid-area: brand; margin: 0 }
-  #header:not(:has(.printuser)) h1 { margin-right: 9.2rem }
-  #header:not(:has(.printuser)) h2 { margin-right: 9.2rem }
+  #login-status:not(:has(.printuser)) { justify-self: end; justify-content: end; gap: .3rem; margin: 0 }
+  #login-status:not(:has(.printuser)) > a { min-block-size: 40px }
   #login-status .btn { padding-inline: .42rem }
   #login-status .printuser { gap: .25rem }
   #account-topbutton { margin-left: auto }
@@ -226,9 +258,10 @@
   #header h1 a { gap: 7px }
   #header h2 { margin: 1px 0 0 39px; font-size: .73rem }
   .mw-mark { width: 32px; height: 32px }
-  #top-bar { font-size: .82rem }
-  #top-bar li a { padding: .5rem .52rem }
-  #mw-reader-tools { font-size: .8rem; gap: 4px }
+  #search-top-box { margin-top: .4rem }
+  #top-bar { margin-block: .15rem .2rem; font-size: .82rem }
+  #top-bar li a { min-block-size: 40px; box-sizing: border-box; padding: .55rem .52rem }
+  #mw-reader-tools { font-size: .8rem; gap: 4px; padding-block: .25rem }
   #mw-reader-tools :is(button,summary) { padding-inline: .35rem }
   #main-content { padding: 1rem }
 }
@@ -241,8 +274,6 @@
   #login-status .checkin-widget .btn { padding-inline: 5px }
   #login-status { gap: 2px }
   #account-topbutton { padding-inline: 8px }
-  #header:not(:has(.printuser)) :is(h1,h2) { margin-right: 0 }
-  #login-status:not(:has(.printuser)) { grid-area: account; justify-self: start; margin-top: .5rem }
   #mw-reader-tools :is(button,summary) { padding-inline: .3rem }
   #mw-reader-tools .fas { display: none }
 }

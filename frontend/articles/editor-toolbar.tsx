@@ -91,6 +91,18 @@ const Panel = styled.div`
     align-items: center;
   }
 
+  .mw-markup-panels {
+    display: grid;
+  }
+  .mw-markup-panels > .mw-markup-row {
+    grid-area: 1 / 1;
+    align-self: start;
+  }
+  .mw-markup-panels > [aria-hidden='true'] {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
   button {
     display: inline-flex;
     align-items: center;
@@ -167,7 +179,7 @@ const Panel = styled.div`
         transform: translateY(0);
       }
     }
-    .mw-markup-row[role='tabpanel'] {
+    .mw-markup-row[role='tabpanel']:not([aria-hidden='true']) {
       animation: mw-tools-reveal 190ms ease-out;
     }
     button {
@@ -186,6 +198,10 @@ const Panel = styled.div`
       transform: scale(0.96);
       box-shadow: none;
     }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    /* Cancel transitions already in flight when the preference changes. */
+    button { transition: none; }
   }
   @media (any-pointer: coarse) {
     button {
@@ -291,8 +307,8 @@ export const EditorToolbar = React.memo(({ disabled, onInsert }: Props) => {
   const [group, setGroup] = React.useState<Category>('text')
   const id = React.useId()
 
-  const command = (kind: Format) => (
-    <button key={kind} type="button" data-markup={kind} disabled={disabled} onMouseDown={e => e.preventDefault()} onClick={() => onInsert(kind)}>
+  const command = (kind: Format, inactive = false) => (
+    <button key={kind} type="button" data-markup={kind} disabled={disabled || inactive} onMouseDown={e => e.preventDefault()} onClick={() => onInsert(kind)}>
       {icon(kind)}
       {t('articles.editor.' + kind)}
     </button>
@@ -301,7 +317,7 @@ export const EditorToolbar = React.memo(({ disabled, onInsert }: Props) => {
   return (
     <Panel className="editor-tools" role="group" aria-label={t('articles.editor.tools')}>
       <div className="mw-markup-row" role="group" aria-label={t('articles.editor.common')} onKeyDown={e => moveInGroup(e)}>
-        {pinned.map(command)}
+        {pinned.map(kind => command(kind))}
       </div>
       <div className="mw-markup-tabs" role="tablist" aria-label={t('articles.editor.categories')} onKeyDown={e => moveInGroup(e, setGroup)}>
         {groups.map(category => (
@@ -311,7 +327,7 @@ export const EditorToolbar = React.memo(({ disabled, onInsert }: Props) => {
             data-toolset={category}
             id={id + category}
             role="tab"
-            aria-controls={id + 'panel'}
+            aria-controls={id + category + '-panel'}
             aria-selected={group === category}
             tabIndex={group === category ? 0 : -1}
             onClick={() => setGroup(category)}
@@ -328,8 +344,21 @@ export const EditorToolbar = React.memo(({ disabled, onInsert }: Props) => {
           </button>
         ))}
       </div>
-      <div key={group} className="mw-markup-row" role="tabpanel" aria-labelledby={id + group} id={id + 'panel'} onKeyDown={e => moveInGroup(e)}>
-        {categories[group].map(command)}
+      <div className="mw-markup-panels">
+        {/* Measure the tallest category without making hidden controls reachable. */}
+        {groups.map(category => (
+          <div
+            key={category}
+            className="mw-markup-row"
+            role="tabpanel"
+            aria-labelledby={id + category}
+            aria-hidden={category !== group}
+            id={id + category + '-panel'}
+            onKeyDown={e => moveInGroup(e)}
+          >
+            {categories[category].map(kind => command(kind, category !== group))}
+          </div>
+        ))}
       </div>
     </Panel>
   )

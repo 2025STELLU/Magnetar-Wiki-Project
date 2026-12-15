@@ -1,7 +1,7 @@
 import { t } from '~util/i18n'
 import { attachHovertip } from '~util/hovertip'
 import { installDockHints } from '~util/dock-hints'
-import { followPanelHeight } from '~util/tool-panel-motion'
+import { animatePanelHeight, followPanelHeight, keepTriggerVisible, prefersReducedMotion, revealPanel } from '~util/tool-panel-motion'
 import React, { useEffect, useState } from 'react'
 import ReactDOM from 'react-dom'
 import { sprintf } from 'sprintf-js'
@@ -19,6 +19,7 @@ import ArticleLock from '../articles/article-lock'
 import ArticleParent from '../articles/article-parent'
 import ArticleFavourite, { usePageFavourite } from '../articles/article-favourite'
 import ArticleRating from '../articles/article-rating'
+import { usePageRating } from '../articles/article-rating-model'
 import ArticleRename from '../articles/article-rename'
 import ArticleSource from '../articles/article-source'
 import ArticleTags from '../articles/article-tags'
@@ -33,9 +34,11 @@ interface Props {
   tagable?: boolean
   rating?: number
   ratingVotes?: number
+  ratingPopularity?: number
   ratingMode?: RatingMode
   pathParams?: { [key: string]: string }
   canRate?: boolean
+  isAnonymous?: boolean
   canDelete?: boolean
   canComment?: boolean
   canViewComments?: boolean
@@ -109,6 +112,29 @@ const BUTTON_HINTS: [string, string][] = [
   ['delete-button', 'page-options.hint.delete'],
 ]
 
+const PANEL_LABELS: Record<keyof typeof PANEL_TRIGGERS, string> = {
+  rating: 'page-options.rate',
+  favourite: 'page-options.favourite',
+  comments: 'page-options.discuss',
+  tags: 'page-options.tags',
+  history: 'page-options.history',
+  source: 'page-options.source',
+  parent: 'page-options.parent',
+  child: 'page-options.new-child',
+  lock: 'page-options.lock',
+  rename: 'page-options.rename',
+  files: 'page-options.files',
+  delete: 'page-options.delete',
+  backlinks: 'page-options.backlinks',
+  authorship: 'page-options.authorship',
+}
+
+const onLinkSpace = (e: React.KeyboardEvent<HTMLAnchorElement>) => {
+  if (e.key !== ' ') return
+  e.preventDefault()
+  if (!e.repeat) e.currentTarget.click()
+}
+
 const PageOptions: React.FC<Props> = ({
   pageId,
   optionsEnabled,
@@ -117,11 +143,13 @@ const PageOptions: React.FC<Props> = ({
   tagable,
   rating,
   ratingVotes,
+  ratingPopularity,
   ratingMode,
   favourites,
   isFavourited,
   pathParams,
   canRate,
+  isAnonymous,
   canDelete,
   canComment,
   canViewComments,
@@ -139,39 +167,89 @@ const PageOptions: React.FC<Props> = ({
   pageInfo,
 }: Props) => {
   const [subView, selectSubView] = useState<SubViewType>(null)
+  const [closingTool, setClosingTool] = useState(false)
+  const reader = document.body.classList.contains('mw-reader')
   const panelRef = React.useRef<HTMLDivElement>(null)
   const previousHeight = React.useRef<number | null>(null)
+  const keyboardOpen = React.useRef(false)
+  const closedTrigger = React.useRef<HTMLElement | null>(null)
+  const panelMotion = React.useRef<ReturnType<typeof followPanelHeight> | null>(null)
+  const cancelScroll = React.useRef<(() => void) | null>(null)
+  const closing = React.useRef<(() => void) | null>(null)
+  const getTrigger = (tool: keyof typeof PANEL_TRIGGERS) => {
+    const trigger = document.getElementById(PANEL_TRIGGERS[tool])
+    // Collapsing "More" must not send keyboard focus to an inert action.
+    return trigger && !trigger.closest('[inert], [hidden]')
+      ? trigger
+      : document.getElementById('more-options-button')
+  }
   React.useLayoutEffect(() => {
     const panel = panelRef.current
+    const stage = panel?.parentElement
     const from = previousHeight.current
     previousHeight.current = null
-    if (panel) return followPanelHeight(panel, from)
+    if (!panel || !stage) {
+      if (document.activeElement === closedTrigger.current) keepTriggerVisible(closedTrigger.current)
+      closedTrigger.current = null
+      return
+    }
+    if (keyboardOpen.current) panel.focus({ preventScroll: true })
+    keyboardOpen.current = false
+    const motion = followPanelHeight(stage, panel, from)
+    panelMotion.current = motion
+    cancelScroll.current = revealPanel(panel)
+    return () => {
+      closing.current?.()
+      closing.current = null
+      cancelScroll.current?.()
+      cancelScroll.current = null
+      motion.dispose()
+      panelMotion.current = null
+    }
   }, [subView])
 
-  const closing = React.useRef<Animation | null>(null)
   const setSubView = useConstCallback((next: SubViewType) => {
-    // Reopening the same tool during its exit keeps the same DOM node.
-    // Cancel the pending unmount and restore keyboard access immediately.
+    const panel = panelRef.current
+    // Capture the actual frame before cancelling an exit or changing tool.
+    const height = panel?.parentElement?.getBoundingClientRect().height ?? null
     const exit = closing.current
     if (exit) {
+      exit()
       closing.current = null
-      exit.onfinish = exit.oncancel = null
-      exit.cancel()
-      if (panelRef.current) panelRef.current.inert = false
+      setClosingTool(false)
+      if (panel) panel.inert = false
     }
-    // Sample the painted frame before React replaces the keyed panel.
-    if (next !== subView) previousHeight.current = panelRef.current?.getBoundingClientRect().height ?? null
-    selectSubView(next)
+    const keyboard = next !== null && next !== 'edit' && document.activeElement === getTrigger(next) &&
+      Boolean(document.activeElement?.matches(':focus-visible'))
+    if (next === subView && panel) {
+      cancelScroll.current?.()
+      if (keyboard) panel.focus({ preventScroll: true })
+      if (exit && height !== null) panelMotion.current?.resize(height)
+      cancelScroll.current = revealPanel(panel)
+      return
+    }
+    if (next !== subView) {
+      closedTrigger.current = null
+      previousHeight.current = height
+      keyboardOpen.current = keyboard
+      selectSubView(next)
+    }
   })
   const [extOptions, setExtOptions] = useState(false)
   const [isNewEditor, setIsNewEditor] = useState(false)
-  const [isNowWatching, setIsNowWatching] = useState(isWatching)
+  const [isNowWatching, setIsNowWatching] = useState(Boolean(isWatching))
+  const [watchPending, setWatchPending] = useState(false)
+  const [watchError, setWatchError] = useState('')
+  const watchInFlight = React.useRef(false)
   const comments = useArticleComments(pageId, subView === 'comments', commentCount ?? 0, commentThread)
   const favourite = usePageFavourite(pageId, subView === 'favourite', {
     favourited: Boolean(isFavourited),
     favourites: favourites ?? 0,
   })
-  const [isSaving, setSaving] = useState(false)
+  const mayVote = Boolean(canRate && !isAnonymous)
+  const pageRating = usePageRating(pageId, subView === 'rating', {
+    mode: ratingMode ?? 'disabled', rating: rating ?? 0, voteCount: ratingVotes ?? 0, popularity: ratingPopularity ?? 0,
+  }, mayVote, Boolean(canResetVotes))
   const [error, setError] = useState('')
   const [onCancelNewEditor, setOnCancelNewEditor] = useState<() => void>()
 
@@ -240,29 +318,52 @@ const PageOptions: React.FC<Props> = ({
       onCancelNewEditor()
     }
     setIsNewEditor(false)
+    if (closing.current) return
     const panel = panelRef.current
-    const active = document.activeElement
-    if (subView && subView !== 'edit' && panel?.contains(active) && active?.matches('.action-area-close, .buttons .btn-danger')) {
-      const trigger = document.getElementById(PANEL_TRIGGERS[subView]) ?? document.getElementById('more-options-button')
-      trigger?.focus({ preventScroll: true })
+    const stage = panel?.parentElement
+    const trigger = subView && subView !== 'edit' ? getTrigger(subView) : null
+    cancelScroll.current?.()
+    cancelScroll.current = null
+
+    const restoreFocus = panel?.contains(document.activeElement)
+    if (restoreFocus) trigger?.focus({ preventScroll: true })
+    const unmount = () => {
+      // Restore visibility after React has removed the panel, not while the
+      // disappearing height still contributes to the scroll range.
+      closedTrigger.current = restoreFocus ? trigger : null
+      selectSubView(null)
+      setClosingTool(false)
     }
-    if (!panel?.animate || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
-      setSubView(null)
+    if (!panel || !stage || !stage.animate || prefersReducedMotion()) {
+      unmount()
       return
     }
-    if (panel.inert) return
+
+    const from = stage.getBoundingClientRect().height
+    const style = getComputedStyle(stage)
+    const collapsed = [style.paddingTop, style.paddingBottom, style.borderTopWidth, style.borderBottomWidth]
+      .reduce((sum, value) => sum + (parseFloat(value) || 0), 0)
     panel.inert = true
-    const exit = panel.animate([{ opacity: 0, transform: 'translateY(4px)' }], {
-      duration: 120,
-      easing: 'ease-in',
-      fill: 'forwards',
+    setClosingTool(true)
+    panelMotion.current?.stop()
+    const height = animatePanelHeight(stage, from, collapsed, true)
+    const fade = panel.animate([{ opacity: getComputedStyle(panel).opacity }, { opacity: 0 }], {
+      duration: 175, easing: 'ease-out', fill: 'both',
     })
-    closing.current = exit
-    exit.onfinish = exit.oncancel = () => {
-      if (closing.current !== exit) return
-      closing.current = null
-      if (panel === panelRef.current) selectSubView(null)
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const finish = () => {
+      if (closing.current === cancel) unmount()
     }
+    const onPreference = () => { if (preference.matches) finish() }
+    const cancel = () => {
+      height.onfinish = null
+      height.cancel()
+      fade.cancel()
+      preference.removeEventListener?.('change', onPreference)
+    }
+    closing.current = cancel
+    height.onfinish = finish
+    preference.addEventListener?.('change', onPreference)
   })
 
   const onHistory = useConstCallback(e => {
@@ -325,31 +426,33 @@ const PageOptions: React.FC<Props> = ({
     setSubView('authorship')
   })
 
-  const onWatch = useConstCallback(e => {
+  const onWatch = useConstCallback(async (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault()
     e.stopPropagation()
+    if (watchInFlight.current) return
 
-    let request: NotificationSubscriptionData = {}
-
-    if (e.target.id === 'watchPage') request = { pageId }
-    else if (e.target.id === 'watchThread') request = { forumThreadId: +(pathParams?.t ?? '-1') }
-
+    const request: NotificationSubscriptionData = e.currentTarget.id === 'watchThread'
+      ? { forumThreadId: +(pathParams?.t ?? '-1') }
+      : { pageId }
     const action = isNowWatching ? unsubscribeFromNotifications : subscribeToNotifications
 
-    let loadDelay = setTimeout(() => {
-      setSaving(true)
-    }, 1000)
-    action(request)
-      .then(() => {
-        setIsNowWatching(!isNowWatching)
-      })
-      .catch(e => {
-        setError(e.error || t('common.server-unreachable'))
-      })
-      .finally(() => {
-        clearTimeout(loadDelay)
-        setSaving(false)
-      })
+    // A ref gates same-frame activations before React can show aria-busy.
+    watchInFlight.current = true
+    setWatchPending(true)
+    setWatchError('')
+    try {
+      const result = await action(request)
+      if (result?.status !== 'ok') {
+        setWatchError(t('page-options.watch-error'))
+        return
+      }
+      setIsNowWatching(!isNowWatching)
+    } catch (error: any) {
+      setWatchError(error?.error || t('page-options.watch-error'))
+    } finally {
+      watchInFlight.current = false
+      setWatchPending(false)
+    }
   })
 
   const onCloseError = useConstCallback(() => {
@@ -357,53 +460,24 @@ const PageOptions: React.FC<Props> = ({
   })
 
   const moreRef = React.useRef<HTMLDivElement>(null)
-  const [moreMounted, setMoreMounted] = useState(false)
   React.useLayoutEffect(() => {
-    const row = moreRef.current
-    if (!row) return
-    row.inert = !extOptions
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-    if (!row.animate || !document.body.classList.contains('mw-reader') ||
-        reduced.matches) {
-      if (!extOptions) setMoreMounted(false)
-      return
-    }
-    const animation = row.animate([
-      { opacity: 0, transform: 'translateY(-5px)', clipPath: 'inset(0 0 55% round 10px)' },
-      { opacity: 1, transform: 'translateY(0)', clipPath: 'inset(0 round 10px)' },
-    ], {
-      duration: extOptions ? 255 : 155,
-      direction: extOptions ? 'normal' : 'reverse',
-      easing: extOptions ? 'cubic-bezier(.2,.8,.2,1)' : 'ease-in',
-      fill: 'backwards',
-    })
-    if (!extOptions) animation.onfinish = () => setMoreMounted(false)
-    const onPreferenceChange = () => {
-      if (!reduced.matches) return
-      animation.onfinish = null
-      animation.cancel()
-      if (!extOptions) setMoreMounted(false)
-    }
-    reduced.addEventListener?.('change', onPreferenceChange)
-    return () => {
-      reduced.removeEventListener?.('change', onPreferenceChange)
-      animation.onfinish = null
-      animation.cancel()
-    }
-  }, [extOptions, moreMounted])
-
-  const toggleExtOptions = useConstCallback(e => {
+    if (moreRef.current) moreRef.current.inert = !extOptions
+  }, [extOptions, subView, isNewEditor])
+  const toggleExtOptions = useConstCallback((e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault()
     e.stopPropagation()
-    setMoreMounted(true)
-    setExtOptions(!extOptions)
+    if (extOptions && moreRef.current?.contains(document.activeElement)) {
+      e.currentTarget.focus({ preventScroll: true })
+    }
+    setExtOptions(open => !open)
   })
 
   const renderRating = useConstCallback(() => {
-    if (ratingMode === 'updown') {
+    const { mode, rating, voteCount } = pageRating.snapshot
+    if (mode === 'updown') {
       return sprintf('%+d', rating)
-    } else if (ratingMode === 'stars') {
-      return ratingVotes ? sprintf('%.1f', rating) : '—'
+    } else if (mode === 'stars') {
+      return voteCount ? sprintf('%.1f', rating) : '—'
     } else {
       return 'n/a'
     }
@@ -411,10 +485,11 @@ const PageOptions: React.FC<Props> = ({
 
   const renderSubView = useConstCallback(() => {
     const content = pickSubView()
-    const inline = subView && subView !== 'edit' && document.body.classList.contains('mw-reader')
+    const inline = subView && subView !== 'edit' && reader ? subView : null
     return ReactDOM.createPortal(
       inline ? (
-        <div key={subView} ref={panelRef} className="mw-tool-panel" data-tool={subView}>
+        <div key={inline} ref={panelRef} className="mw-tool-panel" data-tool={inline}
+          role="region" aria-label={t(PANEL_LABELS[inline])} tabIndex={-1}>
           {content}
         </div>
       ) : content,
@@ -440,9 +515,9 @@ const PageOptions: React.FC<Props> = ({
       case 'rating':
         return (
           <ArticleRating
-            pageId={pageId}
-            rating={rating ?? 0}
-            canEdit={Boolean(editable)}
+            model={pageRating}
+            canRate={mayVote}
+            isAnonymous={Boolean(isAnonymous)}
             canResetVotes={Boolean(canResetVotes)}
             onClose={onCancelSubView}
           />
@@ -495,7 +570,7 @@ const PageOptions: React.FC<Props> = ({
   const panelAttrs = (tool: keyof typeof PANEL_TRIGGERS) => ({
     id: PANEL_TRIGGERS[tool],
     'aria-controls': 'action-area',
-    'aria-expanded': subView === tool,
+    'aria-expanded': subView === tool && !closingTool,
   })
 
   if (subView === 'edit') return renderSubView()
@@ -525,24 +600,29 @@ const PageOptions: React.FC<Props> = ({
   return (
     <>
       {info}
-      {canWatch && (
+      {canWatch && (pageId === 'forum:thread' || !pageId.startsWith('forum:')) && (
         <div className="page-watch-options">
-          {pageId === 'forum:thread' && (
-            <a href="#" id="watchThread" data-watching={isNowWatching} onClick={onWatch}>
-              {isNowWatching ? t('page-options.watch-stop') : t('page-options.watch-start')}
-            </a>
-          )}
-          {!pageId.startsWith('forum:') && (
-            <a href="#" id="watchPage" data-watching={isNowWatching} onClick={onWatch}>
-              {isNowWatching ? t('page-options.watch-stop') : t('page-options.watch-start')}
-            </a>
-          )}
+          <a href="#" role="button" id={pageId === 'forum:thread' ? 'watchThread' : 'watchPage'}
+            data-watching={isNowWatching} aria-busy={watchPending} aria-disabled={watchPending}
+            aria-describedby={watchError ? 'mw-watch-error' : undefined}
+            onClick={onWatch} onKeyDown={onLinkSpace}>
+            {reader && (
+              <svg className="mw-watch-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path className="mw-watch-bell" d="M18 9a6 6 0 0 0-12 0c0 5-2 7-2 7h16s-2-2-2-7M10 20a2 2 0 0 0 4 0"
+                  fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                <path className="mw-watch-check" d="m5 12 4.5 4.5L19 7" pathLength="1"
+                  fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            )}
+            <span className="mw-watch-labels">
+              <span>{t(isNowWatching ? 'page-options.watch-stop' : 'page-options.watch-start')}</span>
+              {reader && <span className="mw-watch-reserve" aria-hidden="true">
+                {t(isNowWatching ? 'page-options.watch-start' : 'page-options.watch-stop')}
+              </span>}
+            </span>
+          </a>
+          {watchError && <p id="mw-watch-error" role="alert">{watchError}</p>}
         </div>
-      )}
-      {isSaving && (
-        <WikidotModal isLoading>
-          <p>{t('page-options.saving')}</p>
-        </WikidotModal>
       )}
       {error && (
         <WikidotModal buttons={[{ title: t('page-options.error-dismiss'), onClick: onCloseError }]} isError>
@@ -557,7 +637,7 @@ const PageOptions: React.FC<Props> = ({
             {t('page-options.edit')}
           </a>
         )}
-        {ratingMode != 'disabled' && (
+        {(pageRating.snapshot.mode !== 'disabled' || subView === 'rating') && (
           <a {...panelAttrs('rating')} className="btn btn-default" href="#" onClick={onRate}>
             {t('page-options.rate')} ({renderRating()})
           </a>
@@ -582,51 +662,53 @@ const PageOptions: React.FC<Props> = ({
         <a {...panelAttrs('files')} className="btn btn-default" href="#" onClick={onFiles}>
           {t('page-options.files')}
         </a>
-        <a id="more-options-button" className="btn btn-default" href="#" aria-expanded={extOptions} aria-controls={moreMounted ? 'page-options-bottom-2' : undefined} onClick={toggleExtOptions}>
+        <a id="more-options-button" className="btn btn-default" href="#" role="button" aria-expanded={extOptions} aria-controls="page-options-bottom-2" onClick={toggleExtOptions} onKeyDown={onLinkSpace}>
           <svg className="mw-dock-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path d="M3.5 6 8 10.5 12.5 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           {t('page-options.more')}
         </a>
       </div>
-      {moreMounted && (
-        <div id="page-options-bottom-2" ref={moreRef} className="page-options-bottom form-actions">
-          <a {...panelAttrs('backlinks')} className="btn btn-default" href="#" onClick={onBacklinks}>
-            {t('page-options.backlinks')}
-          </a>
-          <a {...panelAttrs('source')} className="btn btn-default" href="#" onClick={onSource}>
-            {t('page-options.source')}
-          </a>
-          <a {...panelAttrs('authorship')} className="btn btn-default" href="#" onClick={onAuthorship}>
-            {t('page-options.authorship')}
-          </a>
-          {editable && (
-            <a {...panelAttrs('parent')} className="btn btn-default" href="#" onClick={onParent}>
-              {t('page-options.parent')}
+      <div className="mw-more-disclosure" data-expanded={extOptions} hidden={!reader && !extOptions}>
+        <div className="mw-more-clip" ref={moreRef} aria-hidden={!extOptions}>
+          <div id="page-options-bottom-2" className="page-options-bottom form-actions">
+            <a {...panelAttrs('backlinks')} className="btn btn-default" href="#" onClick={onBacklinks}>
+              {t('page-options.backlinks')}
             </a>
-          )}
-          {canCreateHere && (
-            <a {...panelAttrs('child')} className="btn btn-default" href="#" onClick={onChild}>
-              {t('page-options.new-child')}
+            <a {...panelAttrs('source')} className="btn btn-default" href="#" onClick={onSource}>
+              {t('page-options.source')}
             </a>
-          )}
-          {lockable && (
-            <a {...panelAttrs('lock')} className="btn btn-default" href="#" onClick={onLock}>
-              {t('page-options.lock')}
+            <a {...panelAttrs('authorship')} className="btn btn-default" href="#" onClick={onAuthorship}>
+              {t('page-options.authorship')}
             </a>
-          )}
-          {canRename && (
-            <a {...panelAttrs('rename')} className="btn btn-default" href="#" onClick={onRename}>
-              {t('page-options.rename')}
-            </a>
-          )}
-          {(canRename || canDelete) && (
-            <a {...panelAttrs('delete')} className="btn btn-default" href="#" onClick={onDelete}>
-              {t('page-options.delete')}
-            </a>
-          )}
+            {editable && (
+              <a {...panelAttrs('parent')} className="btn btn-default" href="#" onClick={onParent}>
+                {t('page-options.parent')}
+              </a>
+            )}
+            {canCreateHere && (
+              <a {...panelAttrs('child')} className="btn btn-default" href="#" onClick={onChild}>
+                {t('page-options.new-child')}
+              </a>
+            )}
+            {lockable && (
+              <a {...panelAttrs('lock')} className="btn btn-default" href="#" onClick={onLock}>
+                {t('page-options.lock')}
+              </a>
+            )}
+            {canRename && (
+              <a {...panelAttrs('rename')} className="btn btn-default" href="#" onClick={onRename}>
+                {t('page-options.rename')}
+              </a>
+            )}
+            {(canRename || canDelete) && (
+              <a {...panelAttrs('delete')} className="btn btn-default" href="#" onClick={onDelete}>
+                {t('page-options.delete')}
+              </a>
+            )}
+          </div>
         </div>
-      )}
+      </div>
       {renderSubView()}
     </>
   )

@@ -3,7 +3,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: .42rem .8rem;
+  --mw-dock-row-gap: .42rem;
+  gap: var(--mw-dock-row-gap) .8rem;
   margin-top: 1.4rem;
   border-top: 1px solid var(--mw-border);
   padding-top: .72rem;
@@ -26,9 +27,62 @@
 .mw-reader #page-options-container > .page-watch-options {
   font-size: .84rem;
   text-align: start;
+  position: relative;
 }
 .mw-reader #page-options-container > .page-watch-options:empty { display: none }
-.mw-reader #page-options-container > .page-options-bottom {
+.mw-reader .page-watch-options .mw-watch-icon {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  overflow: visible;
+}
+.mw-reader .page-watch-options .mw-watch-labels { display: inline-grid }
+.mw-reader .page-watch-options .mw-watch-labels > span { grid-area: 1 / 1 }
+.mw-reader .page-watch-options .mw-watch-reserve { visibility: hidden }
+.mw-reader .page-watch-options > [aria-busy=true] { cursor: progress }
+.mw-reader .page-watch-options > [aria-busy=true] .mw-watch-icon { opacity: .58 }
+.mw-reader .page-watch-options .mw-watch-bell { transform-origin: 50% 25% }
+.mw-reader .page-watch-options .mw-watch-check {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+}
+.mw-reader .page-watch-options > [data-watching=true] .mw-watch-bell { opacity: 0 }
+.mw-reader .page-watch-options > [data-watching=true] .mw-watch-check { stroke-dashoffset: 0; opacity: 1 }
+.mw-reader .page-watch-options #mw-watch-error {
+  position: absolute;
+  z-index: 2;
+  inset-block-end: calc(100% + .35rem);
+  inset-inline-end: 0;
+  margin: 0;
+  inline-size: max-content;
+  max-inline-size: min(68vw, 24rem);
+  box-sizing: border-box;
+  padding: .45rem .66rem;
+  border: 1px solid var(--mw-border);
+  border-radius: calc(var(--mw-radius) * .7);
+  background: var(--mw-surface);
+  color: var(--mw-text);
+  box-shadow: var(--mw-shadow);
+  overflow-wrap: anywhere;
+}
+.mw-reader #page-options-container > .mw-more-disclosure {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-block-start: calc(-1 * var(--mw-dock-row-gap));
+}
+.mw-reader #page-options-container > .mw-more-disclosure[data-expanded=true] {
+  grid-template-rows: 1fr;
+}
+.mw-reader .mw-more-clip {
+  min-block-size: 0;
+  overflow: hidden;
+  overflow: clip;
+  opacity: 0;
+  visibility: hidden;
+}
+.mw-reader .mw-more-disclosure[data-expanded=true] .mw-more-clip { opacity: 1; visibility: visible }
+.mw-reader #page-options-container :is(#page-options-bottom,#page-options-bottom-2) {
   margin: 0;
   text-align: start;
   gap: .22rem;
@@ -38,13 +92,15 @@
   background: var(--mw-surface);
   font-variant-numeric: tabular-nums;
 }
-.mw-reader #page-options-container > #page-options-bottom-2 {
+.mw-reader #page-options-container #page-options-bottom-2 {
   background: var(--mw-surface);
   background: color-mix(in srgb, var(--mw-bg) 58%, var(--mw-surface));
   gap: .22rem;
   padding: .28rem;
+  margin-block-start: var(--mw-dock-row-gap);
 }
 .mw-reader #page-options-container > :is(.page-watch-options,.page-options-bottom) > a,
+.mw-reader #page-options-container #page-options-bottom-2 > a,
 .mw-reader #footer > #mw-top {
   display: inline-flex;
   align-items: center;
@@ -71,7 +127,7 @@
   border-color: var(--mw-border);
   color: var(--mw-accent);
 }
-.mw-reader #page-options-container > :is(.page-options-bottom,.page-watch-options) > a:is(:hover,:focus-visible,[aria-expanded=true],[data-watching=true]),
+.mw-reader #page-options-container :is(.page-options-bottom,.page-watch-options) > a:is(:hover,:focus-visible,[aria-expanded=true],[data-watching=true]),
 .mw-reader #footer > #mw-top:is(:hover,:focus-visible) {
   color: var(--mw-accent);
   background: var(--mw-soft);
@@ -91,30 +147,30 @@
 }
 .mw-reader #page-options-container :is(.page-options-bottom, .page-watch-options) > a:focus-visible,
 .mw-reader #footer > #mw-top:focus-visible {
-  outline: 2px solid var(--mw-accent);
-  outline-offset: 2px;
+  outline: 2px solid var(--mw-muted);
+  outline-offset: 1px;
 }
-.mw-reader #page-options-container > #page-options-bottom-2 > a {
+.mw-reader #page-options-container #page-options-bottom-2 > a {
   flex: 1 0 auto;
   min-height: 34px;
   padding: .32rem .55rem;
   font-size: .81rem;
   font-weight: 500;
 }
-.mw-reader #page-options-container > #page-options-bottom-2 > a::before {
+.mw-reader #page-options-container #page-options-bottom-2 > a::before {
   color: var(--mw-muted);
   font-size: .75rem;
 }
-.mw-reader #page-options-container > #page-options-bottom-2 > a:is(:hover,:focus-visible,[aria-expanded=true])::before {
+.mw-reader #page-options-container #page-options-bottom-2 > a:is(:hover,:focus-visible,[aria-expanded=true])::before {
   color: currentColor;
 }
-.mw-reader #page-options-container > #page-options-bottom-2 > #delete-button {
+.mw-reader #page-options-container #page-options-bottom-2 > #delete-button {
   color: color-mix(in srgb, #cf334c 63%, var(--mw-text));
 }
-.mw-reader #page-options-container > #page-options-bottom-2 > #delete-button::before {
+.mw-reader #page-options-container #page-options-bottom-2 > #delete-button::before {
   color: currentColor;
 }
-.mw-reader #page-options-container > #page-options-bottom-2 > #delete-button:is(:hover,:focus-visible,[aria-expanded=true]) {
+.mw-reader #page-options-container #page-options-bottom-2 > #delete-button:is(:hover,:focus-visible,[aria-expanded=true]) {
   background: color-mix(in srgb, #e8455a 9%, var(--mw-surface));
   border-color: color-mix(in srgb, #e8455a 32%, transparent);
 }
@@ -131,12 +187,10 @@
 }
 
 /* 图标独立于可见标签，保留原来的快捷键和按钮 ID */
-.mw-reader #page-options-container > :is(.page-options-bottom,.page-watch-options) > a::before {
+.mw-reader #page-options-container .page-options-bottom > a::before {
   content: var(--mw-dock-icon, none) / "";
   font: 900 .82rem/1 "Font Awesome 5 Free";
 }
-.mw-reader #page-options-container :is(#watchPage,#watchThread) { --mw-dock-icon: "\f0f3" }
-.mw-reader #page-options-container :is(#watchPage,#watchThread)[data-watching=true] { --mw-dock-icon: "\f00c" }
 .mw-reader #page-options-container #edit-button { --mw-dock-icon: "\f303" }
 .mw-reader #page-options-container #pagerate-button { --mw-dock-icon: "\f080" }
 .mw-reader #page-options-container #favourite-button { --mw-dock-icon: "\f005" }
@@ -203,18 +257,22 @@
 @supports (container-type: inline-size) {
   .mw-reader #page-options-container:has(> #page-options-bottom) { container-type: inline-size }
   @container (max-width: 57rem) {
-    .mw-reader #page-options-container > #page-options-bottom-2 {
+    .mw-reader #page-options-container #page-options-bottom-2 {
       display: grid;
       grid-template-columns: repeat(4, minmax(0,1fr));
     }
   }
   @container (max-width: 35rem) {
-    .mw-reader #page-options-container > #page-options-bottom-2 {
+    .mw-reader #page-options-container #page-options-bottom-2 {
       grid-template-columns: repeat(auto-fit,minmax(min(100%,7.5rem),1fr));
     }
   }
 }
 @media (max-width: 600px) {
+  .mw-reader .page-watch-options #mw-watch-error {
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+  }
   .mw-reader #page-options-container > .page-options-bottom {
     display: grid;
     grid-template-columns: repeat(auto-fit,minmax(min(100%,7.5rem),1fr));
@@ -222,7 +280,7 @@
   .mw-reader #page-options-container > #page-options-bottom > #more-options-button {
     margin-inline-start: 0;
   }
-  .mw-reader #page-options-container > #page-options-bottom-2 > a,
+  .mw-reader #page-options-container #page-options-bottom-2 > a,
   .mw-reader #page-options-container > :is(.page-watch-options,.page-options-bottom) > a,
   .mw-reader #footer > #mw-top {
     min-height: 44px;
@@ -231,6 +289,30 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .mw-reader #page-options-container > .mw-more-disclosure {
+    transition: grid-template-rows .22s cubic-bezier(.22,.72,.22,1);
+  }
+  .mw-reader .mw-more-clip { transition: opacity .16s ease-out, visibility 0s .22s }
+  .mw-reader .mw-more-disclosure[data-expanded=true] .mw-more-clip { transition-delay: 0s }
+  .mw-reader .page-watch-options .mw-watch-bell { transition: opacity .13s ease-out }
+  .mw-reader .page-watch-options .mw-watch-check {
+    transition: opacity .11s ease-out, stroke-dashoffset .22s ease-out;
+  }
+  .mw-reader .page-watch-options > [data-watching=true] .mw-watch-check {
+    transition-delay: .065s;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .mw-reader .page-watch-options > [data-watching=false][aria-busy=false]:hover .mw-watch-bell {
+      animation: mw-watch-ring .5s ease-in-out;
+    }
+  }
+  @keyframes mw-watch-ring {
+    0%, 100% { transform: rotate(0) }
+    22% { transform: rotate(14deg) }
+    50% { transform: rotate(-10deg) }
+    76% { transform: rotate(5deg) }
+  }
+
   .mw-reader #odialog-hovertips > #mw-dock-hint {
     transition: opacity .29s ease-out, transform .32s cubic-bezier(.2,.8,.2,1), visibility 0s;
   }
@@ -255,4 +337,16 @@
   .mw-reader #footer > #mw-top { transition: background-color .16s, border-color .16s }
   .mw-reader #footer > #mw-top i { transition: transform .18s ease-out }
   .mw-reader #footer > #mw-top:hover i { transform: translateY(-2px) }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Specify the property as well as duration so a live preference change
+     cancels transitions that were already started by the dock. */
+  .mw-reader #page-options-container :is(.btn, .mw-dock-chevron, .mw-more-disclosure, .mw-more-clip, .mw-watch-bell, .mw-watch-check),
+  .mw-reader #page-options-container > .page-watch-options > a,
+  .mw-reader #odialog-hovertips > #mw-dock-hint,
+  .mw-reader #footer > #mw-top,
+  .mw-reader #footer > #mw-top i {
+    transition: none;
+  }
+  .mw-reader .page-watch-options .mw-watch-bell { animation: none }
 }

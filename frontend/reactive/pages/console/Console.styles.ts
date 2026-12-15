@@ -567,6 +567,75 @@ export const Label = styled.label`
 export const Input = styled.input`
   width: 100%;
 `
+
+export const DetailHeader = styled.header`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 16px 0 4px;
+  h2 {
+    min-width: 0;
+    margin: 0;
+    scroll-margin-block-start: 12px;
+    font-size: 18px;
+  }
+  button {
+    min-height: 44px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--accent);
+    cursor: pointer;
+  }
+  button:hover:not(:disabled) {
+    background: var(--wash);
+  }
+  button:disabled {
+    color: var(--muted);
+    cursor: not-allowed;
+  }
+`
+
+export const PermissionLeave = styled.dialog`
+  width: min(440px, calc(100% - 28px));
+  inset: 0;
+  margin: auto;
+  padding: 20px clamp(14px, 4vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 16px 60px #101e3852;
+  animation: ${appear} 160ms ease-out;
+  &::backdrop {
+    background: #101e387a;
+  }
+  h2 {
+    margin: 0;
+    font-size: 18px;
+  }
+  p {
+    margin: 8px 0 16px;
+    color: var(--muted);
+  }
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  button {
+    min-height: 44px;
+  }
+  button[data-discard] {
+    border: 1px solid #deb8bc;
+    background: #fff2f3;
+    color: #882833;
+  }
+`
 const Scroll = styled.div`
   overflow-x: auto;
   overscroll-behavior-inline: contain;

@@ -35,6 +35,7 @@ import { makeTopBar } from './articles/top-bar'
 import AdminSusUsers from './entrypoints/admin-sus-users'
 import { renderTo } from '~util/react-render-into'
 import { setLanguage } from '~util/i18n'
+import { isSiteSearchPath } from '~util/site-search'
 
 // The page already declares its language for the browser, so the bundle reads
 // the same attribute instead of being told a second time.
@@ -117,7 +118,11 @@ window.addEventListener('DOMContentLoaded', () => {
       } else if (node.classList.contains('w-admin-sus-users')) {
         renderTo(node, <AdminSusUsers />)
       } else if (node.classList.contains('w-search-module')) {
-        renderTo(node, <SearchModule {...JSON.parse(node.dataset.config!)} />)
+        const config = JSON.parse(node.dataset.config!)
+        // Extra modules on the same page still keep independent form state.
+        const ownsAddress = config.siteSearch === true && isSiteSearchPath(location.pathname) &&
+          document.querySelector('#page-content .w-search-module') === node
+        renderTo(node, <SearchModule {...config} ownsAddress={ownsAddress} />)
       }
     } catch (e) {
       console.error('Failed to process node', node, e)

@@ -1,3 +1,5 @@
+import { isSiteSearchPath } from '~util/site-search'
+
 // Keep the original page structure available for community themes.
 export function makeReader() {
   if (!document.body.classList.contains('mw-reader')) return
@@ -112,8 +114,15 @@ export function makeReader() {
   })
 
   // Current-page styling is separate from hover and never changes link targets.
+  let currentPath = location.pathname
+  const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+  if (currentPath === '/' && canonical) {
+    try { currentPath = new URL(canonical.href).pathname } catch { /* Keep the root alias. */ }
+  }
   for (const link of document.querySelectorAll<HTMLAnchorElement>('#top-bar a[href],#side-bar a[href]')) {
-    if (link.origin === location.origin && link.pathname === location.pathname && !link.hash && !link.search) {
+    const samePage = link.pathname === location.pathname || link.pathname === currentPath
+    const searchPage = isSiteSearchPath(currentPath) && link.pathname === '/search:site'
+    if (link.origin === location.origin && (samePage || searchPage) && !link.hash && !link.search) {
       link.setAttribute('aria-current', 'page')
     }
   }

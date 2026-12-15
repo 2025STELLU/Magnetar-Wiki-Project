@@ -1,5 +1,6 @@
 import * as React from 'react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Blocker, BlockerFunction, useBlocker } from 'react-router-dom'
 import { ConsolePage, ConsolePageDetail, deletePage, getPageDetail, listPages } from '~api/console-pages'
 import useConstCallback from '~util/const-callback'
 import { APIError } from '~util/fetch-util'
@@ -14,6 +15,43 @@ function formatTime(iso: string): string {
   return isNaN(d.getTime()) ? iso : d.toLocaleString()
 }
 
+function PermissionLeaveDialog({ blocker, saving }: { blocker: Extract<Blocker, { state: 'blocked' }>; saving: boolean }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const stayButton = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    dialog.current?.showModal()
+    stayButton.current?.focus()
+  }, [])
+  function stay() {
+    dialog.current?.close()
+    blocker.reset()
+  }
+  function leave() {
+    dialog.current?.close()
+    blocker.proceed()
+  }
+  return (
+    <Styled.PermissionLeave
+      ref={dialog}
+      aria-labelledby="acl-leave-title"
+      aria-describedby="acl-leave-desc"
+      onCancel={event => {
+        event.preventDefault()
+        stay()
+      }}
+    >
+      <h2 id="acl-leave-title">{t(saving ? 'console.acl.wait_title' : 'console.acl.leave_title')}</h2>
+      <p id="acl-leave-desc">{t(saving ? 'console.acl.wait_desc' : 'console.acl.leave_desc')}</p>
+      <footer>
+        <Styled.Button ref={stayButton} type="button" onClick={stay}>{t('console.acl.stay')}</Styled.Button>
+        {!saving && (
+          <Styled.Button data-discard="" type="button" onClick={leave}>{t('console.acl.leave')}</Styled.Button>
+        )}
+      </footer>
+    </Styled.PermissionLeave>
+  )
+}
+
 const ConsolePages: React.FC = () => {
   const [query, setQuery] = useState('')
   const listRequest = React.useRef<AbortController>()
@@ -24,14 +62,27 @@ const ConsolePages: React.FC = () => {
   const [canManage, setCanManage] = useState(false)
   const [aclDirty, setAclDirty] = useState(false)
   const [aclSaving, setAclSaving] = useState(false)
+  const acl = useRef({ dirty: false, saving: false })
+  const detailHeading = useRef<HTMLHeadingElement>(null)
+  const selectedRow = useRef<HTMLButtonElement>(null)
   const [detailDenied, setDetailDenied] = useState(false)
   const onAclState = useConstCallback((dirty: boolean, saving: boolean) => {
+    acl.current = { dirty, saving }
     setAclDirty(dirty)
     setAclSaving(saving)
   })
+  // Keep both PUSH and POP in the existing route until the owner decides.
+  const shouldBlock = useCallback<BlockerFunction>(
+    ({ currentLocation, nextLocation }) => currentLocation.pathname !== nextLocation.pathname && (acl.current.dirty || acl.current.saving),
+    [],
+  )
+  const blocker = useBlocker(shouldBlock)
+  useEffect(() => {
+    if (blocker.state === 'blocked' && !aclDirty && !aclSaving) blocker.reset()
+  }, [blocker, aclDirty, aclSaving])
   const leavePage = () => {
     if (deleting || aclSaving || (aclDirty && !window.confirm(t('console.acl.discard')))) return false
-    setAclDirty(false)
+    onAclState(false, false)
     setDetailDenied(false)
     setConfirmingDelete(false)
     return true
@@ -45,6 +96,14 @@ const ConsolePages: React.FC = () => {
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+
+  const focusDetail = useCallback(() => {
+    detailHeading.current?.focus({ preventScroll: true })
+    detailHeading.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
+  }, [])
+  useLayoutEffect(() => {
+    if (selectedName != null) focusDetail()
+  }, [selectedName, focusDetail])
 
   const loadList = useConstCallback((q: string, off: number) => {
     listRequest.current?.abort()
@@ -116,8 +175,8 @@ const ConsolePages: React.FC = () => {
   })
 
   const pickPage = (name: string) => {
-    if (name === selectedName || !leavePage()) return
-    loadDetail(name)
+    if (name === selectedName) focusDetail()
+    else if (leavePage()) loadDetail(name)
   }
   const selectedPage = pages.find(p => p.name === selectedName)
 
@@ -165,6 +224,7 @@ const ConsolePages: React.FC = () => {
       <Styled.H1>{t('console.pages.title')}</Styled.H1>
       <Styled.Desc>{t('console.pages.desc')}</Styled.Desc>
       {notice && <Styled.Notice $kind={notice.kind === 'ok' ? 'ok' : undefined}>{notice.text}</Styled.Notice>}
+      {blocker.state === 'blocked' && <PermissionLeaveDialog blocker={blocker} saving={aclSaving} />}
 
       <div style={{ display: 'flex', gap: 8, margin: '12px 0' }}>
         <Styled.Input
@@ -205,7 +265,13 @@ const ConsolePages: React.FC = () => {
                   style={{ cursor: 'pointer', background: selectedName === p.name ? '#f0f6ff' : undefined }}
                 >
                   <td style={{ fontFamily: 'monospace' }}>
-                    <Styled.RowButton type="button" disabled={deleting || aclSaving}>
+                    <Styled.RowButton
+                      ref={selectedName === p.name ? selectedRow : undefined}
+                      type="button"
+                      disabled={deleting || aclSaving}
+                      aria-expanded={selectedName === p.name}
+                      aria-controls={selectedName === p.name ? 'console-page-detail' : undefined}
+                    >
                       {p.name}
                     </Styled.RowButton>
                   </td>
@@ -231,8 +297,16 @@ const ConsolePages: React.FC = () => {
       )}
 
       {selectedName != null && (
-        <>
-          <Styled.H1 style={{ fontSize: 18, marginTop: 16 }}>{t('console.pages.detail_title', { name: selectedName })}</Styled.H1>
+        <section id="console-page-detail" aria-labelledby="console-page-detail-title">
+          <Styled.DetailHeader>
+            <h2 id="console-page-detail-title" tabIndex={-1} ref={detailHeading}>{t('console.pages.detail_title', { name: selectedName })}</h2>
+            <button type="button" disabled={deleting || aclSaving} onClick={() => {
+              selectedRow.current?.focus({ preventScroll: true })
+              selectedRow.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+            }}>
+              <i className="fas fa-arrow-up" aria-hidden="true" /> {t('console.pages.back_to_row')}
+            </button>
+          </Styled.DetailHeader>
           {canManage && selectedPage && (
             <ConsolePagePermissions key={selectedPage.id} name={selectedName} pageId={selectedPage.id}
               disabled={deleting || confirmingDelete} onState={onAclState} onSaved={() => loadDetail(selectedName)} />
@@ -290,7 +364,7 @@ const ConsolePages: React.FC = () => {
               )}
             </>
           ) : null}
-        </>
+        </section>
       )}
     </>
   )

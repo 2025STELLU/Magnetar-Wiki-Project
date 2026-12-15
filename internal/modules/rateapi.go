@@ -61,8 +61,12 @@ func rateGetVotes(env module.Env, _ map[string]string) (wikijson.Object, error) 
 	withDate := perms.Resolve(subject, nil).Has(perms.ViewVotesTimestamp)
 
 	out := make(wikijson.Array, 0, len(votes))
+	var ownVote any
 	for i := range votes {
 		vote := votes[i]
+		if env.User != nil && vote.User.ID == env.User.ID {
+			ownVote = vote.Rate
+		}
 		user, err := env.Data.UserJSON(&vote.User)
 		if err != nil {
 			return nil, err
@@ -88,6 +92,8 @@ func rateGetVotes(env module.Env, _ map[string]string) (wikijson.Object, error) 
 	return wikijson.Object{
 		{Key: "pageId", Value: article.FullName()},
 		{Key: "votes", Value: out},
+		{Key: "voteCount", Value: rating.Votes},
+		{Key: "ownVote", Value: ownVote},
 		{Key: "rating", Value: rating.Value},
 		{Key: "popularity", Value: rating.Popularity},
 		{Key: "mode", Value: rating.Mode},

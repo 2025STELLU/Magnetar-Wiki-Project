@@ -81,40 +81,6 @@ export function removeMessage() {
   unmountFromRoot(node)
 }
 
-export function showPreviewMessage() {
-  const onDown = () => {
-    setTimeout(() => {
-      const editor = document.getElementById('edit-page-form')
-      if (editor) {
-        editor.scrollIntoView({ block: 'center' })
-        document.getElementById('edit-page-textarea')?.focus({ preventScroll: true })
-      } else window.scrollTo(window.scrollX, document.body.scrollHeight)
-    }, 1)
-  }
-
-  const onClose = () => {
-    removeMessage()
-  }
-
-  const message = (
-    <WikidotMessage
-      buttons={[
-        { title: t('util.wikidot-message.to-editor'), onClick: onDown },
-        { title: t('util.wikidot-message.dismiss'), onClick: onClose },
-      ]}
-    >
-      {t('util.wikidot-message.preview-note')}
-      <br />
-      {t('util.wikidot-message.unsaved-note')}
-    </WikidotMessage>
-  )
-
-  addMessage(message)
-  setTimeout(() => {
-    getMessageContainer()?.scrollIntoView({ block: 'start' })
-  }, 1)
-}
-
 export function showVersionMessage(num: number, date: Date, user: UserData, pageId: string) {
   const onDown = () => {
     setTimeout(() => {

@@ -9,7 +9,7 @@ export interface ModuleRateResponse {
   voteCount: number
 
   popularity: number
-  mode: RatingMode
+  ratingMode: RatingMode
 }
 
 export interface ModuleRateVote {
@@ -25,6 +25,8 @@ export interface ModuleRateVotesResponse {
   rating: number
   mode: RatingMode
   votes: Array<ModuleRateVote>
+  voteCount: number
+  ownVote: number | null
   popularity: number
 }
 
@@ -41,6 +43,10 @@ export async function fetchPageRating(pageId: string) {
   return await callModule<ModuleRateResponse>({ module: 'rate', method: 'get_rating', pageId })
 }
 
-export async function fetchPageVotes(pageId: string) {
-  return await callModule<ModuleRateVotesResponse>({ module: 'rate', method: 'get_votes', pageId })
+export async function fetchPageVotes(pageId: string, signal?: AbortSignal) {
+  return await callModule<ModuleRateVotesResponse>({ module: 'rate', method: 'get_votes', pageId }, signal)
+}
+
+export function notifyInlineRatingChange(pageId: string) {
+  window.postMessage({ type: 'rate_updated', pageId }, window.location.origin)
 }

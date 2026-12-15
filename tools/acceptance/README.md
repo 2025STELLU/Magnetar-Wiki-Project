@@ -53,17 +53,29 @@ Additional end-to-end suites:
 ```sh
 node tools/acceptance/editor-markup.cjs
 python tools/acceptance/editor_library.py ./dist/magnetar --previous ./old/magnetar
+python tools/acceptance/dock_motion.py ./dist/magnetar
 python tools/acceptance/community.py ./dist/magnetar --screenshots /tmp/magnetar-community
+python tools/acceptance/rating_dock.py ./dist/magnetar --screenshots /tmp/magnetar-ratings
 python tools/acceptance/subsite_ui.py ./dist/magnetar --screenshots /tmp/magnetar-subsites
 python tools/acceptance/subsite_isolation.py ./dist/magnetar
 python tools/acceptance/page_access_preview.py ./dist/magnetar --screenshots /tmp/magnetar-access
+python tools/acceptance/console_permission_navigation.py ./dist/magnetar --screenshots /tmp/magnetar-console-navigation
 python tools/acceptance/xp_history.py ./dist/magnetar --screenshots /tmp/magnetar-xp
 ```
 
 `editor_library.py` can seed a bookmark on the previous build and check the folder
-migration. `community.py` checks the workbench, revision thanks, wall, comments,
+migration. `dock_motion.py` measures the article dock's geometry, keyboard focus
+and rapid direction changes. It confirms that watching survives reloads and
+stays unchanged on slow, failed, or malformed responses. It also compares
+default and reduced motion in desktop and touch-sized Chromium contexts.
+`community.py` checks the workbench, revision thanks, wall, comments,
 blog and anonymous access. Omit `--previous` for a fresh database; optionally
 pass it to the community suite to cover upgrading an existing wiki.
+
+`rating_dock.py` checks guest and member actions, binary and half-star votes,
+withdrawing a vote, administrator reset and the wiki-text rating module. Its
+local response harness checks that pending, aborted and failed requests leave
+confirmed numbers consistent, and verifies the resulting PostgreSQL rows.
 
 `page_access_preview.py` compares the page console's read-only access check
 with actual edits. It covers a role denial, a saved personal exception, a
@@ -75,6 +87,12 @@ membership and sufficient rank. “Manage rules” means permission to change
 at least one ACL action on this page, not site administration. Run
 `TestConsolePagePreview` with the disposable write fixture for additional
 checks: the handler itself only receives a read-only PostgreSQL connection.
+
+`console_permission_navigation.py` exercises the console through a real
+page list on touch and desktop viewports. Selection focuses the details,
+the return control focuses the chosen row, and cancelling navigation via
+the sidebar, search or browser Back keeps the draft with no write. A
+confirmed exit discards only the draft; a pending save is not interrupted.
 
 `xp_history.py` checks the signed-in Settings → My XP tab with two sessions
 and a subsite. It compares actual check-in and page creation awards, verifies

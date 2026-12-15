@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { HelmetProvider } from 'react-helmet-async'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { createBrowserRouter, createRoutesFromElements, Route, RouterProvider } from 'react-router-dom'
 import { ThemeProvider } from 'styled-components'
 import ConfigContextProvider from '~reactive/config'
 import { IConfigContext } from '~reactive/config/ConfigContext.types'
@@ -23,23 +23,31 @@ export default function ReactivePage() {
     return null
   }
 
+  return <AuthenticatedPage config={config} />
+}
+
+const routes = createRoutesFromElements(
+  <>
+    <Route path={`${Paths.notifications}/*`} element={<Notifications />} />
+    <Route path={Paths.messages} element={<Messages />} />
+    <Route path={`${Paths.messages}/:user_id`} element={<Messages />} />
+    <Route path={Paths.favourites} element={<Favourites />} />
+    <Route path={Paths.ratings} element={<Ratings />} />
+    <Route path={Paths.likedPosts} element={<LikedPosts />} />
+    <Route path={Paths.myTickets} element={<MyTickets />} />
+    <Route path={Paths.myTicket} element={<MyTicket />} />
+    <Route path={`${Paths.console}/*`} element={<Console />} />
+  </>,
+)
+
+function AuthenticatedPage({ config }: { config: IConfigContext }) {
+  const [router] = React.useState(() => createBrowserRouter(routes, { basename: '/-' }))
+
   return (
     <HelmetProvider>
       <ConfigContextProvider config={config}>
         <ThemeProvider theme={SYSTEM_THEME}>
-          <BrowserRouter basename="/-">
-            <Routes>
-              <Route path={`${Paths.notifications}/*`} element={<Notifications />} />
-              <Route path={Paths.messages} element={<Messages />} />
-              <Route path={`${Paths.messages}/:user_id`} element={<Messages />} />
-              <Route path={Paths.favourites} element={<Favourites />} />
-              <Route path={Paths.ratings} element={<Ratings />} />
-              <Route path={Paths.likedPosts} element={<LikedPosts />} />
-              <Route path={Paths.myTickets} element={<MyTickets />} />
-              <Route path={Paths.myTicket} element={<MyTicket />} />
-              <Route path={`${Paths.console}/*`} element={<Console />} />
-            </Routes>
-          </BrowserRouter>
+          <RouterProvider router={router} />
         </ThemeProvider>
       </ConfigContextProvider>
     </HelmetProvider>

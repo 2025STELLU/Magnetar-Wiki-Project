@@ -811,7 +811,7 @@
   "page.engine-credit": "本网站基于 {project}，由 Firmament 于 2026 年基于 {upstream} 修改并独立维护，非上游官方项目。",
   "page.engine-license": "网站软件采用 {license} 授权；网页文本按下方内容授权说明处理。",
   "page.default-content-license": "除非本页作者另有明确声明，本页文本默认采用 {link} 授权。作者另有声明的，以其声明为准；第三方内容遵循其原有许可。本条不适用于网站软件。",
-  "page.not-found": "您请求的页面 {page} 不存在",
+  "page.not-found": "请求的页面：{page}",
   "page.page-info": "页面版本：{rev}，最后编辑：{date}",
   "page.search-placeholder": "搜索本站",
   "page.search-submit": "搜索",

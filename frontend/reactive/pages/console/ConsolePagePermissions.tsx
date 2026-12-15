@@ -53,8 +53,8 @@ const ConsolePagePermissions: React.FC<Props> = ({ name, pageId, disabled, onSta
   const assigned = rules.filter(r => subjectKey(r) === chosen)
 
   React.useEffect(() => () => current.current?.abort(), [])
+  React.useLayoutEffect(() => onState(dirty, saving), [dirty, saving, onState])
   React.useEffect(() => {
-    onState(dirty, saving)
     if (!dirty && !saving) return
     const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault()
@@ -62,7 +62,7 @@ const ConsolePagePermissions: React.FC<Props> = ({ name, pageId, disabled, onSta
     }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty, saving, onState])
+  }, [dirty, saving])
 
   const choose = (subject: PageSubject) => {
     if (subject.role_id != null) {

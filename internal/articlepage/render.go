@@ -203,9 +203,8 @@ func (h *Handler) missingBody(req *request) (body, error) {
 		return *written, nil
 	}
 
-	// The name is left out because the view never puts it in this template's
-	// context, so the message it renders has an empty slot where it goes.
 	html, err := h.shell(req.loc).NotFound(shell.NotFound{
+		PageID:      req.name,
 		AllowCreate: allow,
 		Options:     options,
 	})

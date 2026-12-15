@@ -13,6 +13,6 @@ export interface ModuleRenderResponse {
   result: string
 }
 
-export async function callModule<T>(request: ModuleRequest) {
-  return await wFetch<T>(`/pw-api/modules`, { method: 'POST', sendJson: true, body: request })
+export async function callModule<T>(request: ModuleRequest, signal?: AbortSignal) {
+  return await wFetch<T>(`/pw-api/modules`, { method: 'POST', sendJson: true, body: request, signal })
 }

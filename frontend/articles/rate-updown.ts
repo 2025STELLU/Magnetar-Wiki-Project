@@ -1,19 +1,20 @@
 import { t } from '~util/i18n'
-import { ModuleRateResponse, ratePage } from '../api/rate'
+import { ModuleRateResponse, notifyInlineRatingChange, ratePage } from '../api/rate'
 import { showErrorModal } from '../util/wikidot-modal'
+import { allowInlineRating, bindInlineRating } from './rate-inline-sync'
 
-async function onClick(e: MouseEvent, pageId: string, vote: number | null): Promise<ModuleRateResponse> {
+async function onClick(e: MouseEvent, pageId: string, vote: number | null): Promise<ModuleRateResponse | undefined> {
   e.preventDefault()
   e.stopPropagation()
   try {
     return await ratePage({ pageId, value: vote })
   } catch (e) {
     showErrorModal(e.error || t('common.server-unreachable'))
-    throw e
+    return undefined
   }
 }
 
-function updateRating(element: HTMLElement, votesData: ModuleRateResponse) {
+function updateRating(element: HTMLElement, votesData: Pick<ModuleRateResponse, 'rating'>) {
   let rating = String(votesData.rating)
   if (votesData.rating >= 0) {
     rating = '+' + rating
@@ -22,7 +23,7 @@ function updateRating(element: HTMLElement, votesData: ModuleRateResponse) {
 }
 
 export function makeUpDownRateModule(node: HTMLElement) {
-  if ((node as any)._rate) {
+  if (node.hasAttribute('data-rating-managed') || (node as any)._rate) {
     return
   }
   ;(node as any)._rate = true
@@ -34,9 +35,15 @@ export function makeUpDownRateModule(node: HTMLElement) {
   const ratedown: HTMLElement = node.querySelector('.ratedown a')!
   const cancel: HTMLElement = node.querySelector('.cancel a')!
 
-  const callback = function (votesData: ModuleRateResponse) {
+  bindInlineRating(node, values => {
+    if (values.mode === 'updown') updateRating(number, values)
+  })
+  if (!allowInlineRating(node, [rateup.parentElement!, ratedown.parentElement!, cancel.parentElement!])) return
+
+  const callback = function (votesData?: ModuleRateResponse) {
+    if (!votesData) return
     updateRating(number, votesData)
-    window.postMessage({ type: 'rate_updated' })
+    notifyInlineRatingChange(pageId)
   }
 
   rateup.addEventListener('click', e => onClick(e, pageId, 1).then(callback))

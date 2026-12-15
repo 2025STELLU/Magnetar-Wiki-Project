@@ -159,7 +159,8 @@ def page_dock(p, output):
     p.set_viewport_size({"width": 375, "height": 812})
     layout(p, "page-options-open", 375, output)
     more.press("Enter")
-    expect(row).to_have_count(0)
+    expect(row).to_be_hidden()
+    expect(row.locator("..")).to_have_js_property("inert", True)
     expect(more).to_have_attribute("aria-expanded", "false")
     print("PASS delayed compact hint, escape, balanced options dock and reduced motion", flush=True)
 

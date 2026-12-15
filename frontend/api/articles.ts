@@ -116,6 +116,6 @@ export async function fetchArticleVotes(pageId: string): Promise<ModuleRateVotes
   return await wFetch<ModuleRateVotesResponse>(`/pw-api/articles/${pageId}/votes`)
 }
 
-export async function deleteArticleVotes(pageId: string): Promise<ModuleRateVotesResponse> {
-  return await wFetch<ModuleRateVotesResponse>(`/pw-api/articles/${pageId}/votes`, { method: 'DELETE' })
+export async function deleteArticleVotes(pageId: string): Promise<{ status: 'ok' }> {
+  return await wFetch(`/pw-api/articles/${pageId}/votes`, { method: 'DELETE' })
 }

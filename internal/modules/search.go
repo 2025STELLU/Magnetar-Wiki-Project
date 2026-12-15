@@ -13,8 +13,12 @@ func init() { module.Register("search", renderSearch) }
 
 func renderSearch(env module.Env, params map[string]string, _ string) (string, error) {
 	var path page.PathParams
+	siteSearch := false
 	if env.Page != nil {
 		path = env.Page.PathParams
+		// Only the reserved, outer search page may own the browser address.
+		// An included search or a category template may render in any article.
+		siteSearch = env.Page.Depth == 0 && env.Page.Article != nil && env.Page.Article.FullName() == "search:site"
 	}
 	fromPath := func(key string) string { return strings.TrimSpace(path.Get(key)) }
 
@@ -26,6 +30,9 @@ func renderSearch(env module.Env, params map[string]string, _ string) (string, e
 		{Key: "author", Value: fromPath("author")},
 		{Key: "datefrom", Value: fromPath("datefrom")},
 		{Key: "dateto", Value: fromPath("dateto")},
+	}
+	if siteSearch {
+		config = append(config, wikijson.Field{Key: "siteSearch", Value: true}, wikijson.Field{Key: "defaultQ", Value: strings.TrimSpace(params["q"])})
 	}
 	encoded, err := wikijson.Marshal(config)
 	if err != nil {

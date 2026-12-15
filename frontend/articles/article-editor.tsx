@@ -1,6 +1,7 @@
 import { editor } from 'monaco-editor'
 import * as React from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import styled from 'styled-components'
 import { t } from '~util/i18n'
 import { createArticle, fetchArticle, updateArticle } from '../api/articles'
@@ -8,8 +9,7 @@ import { makePreview } from '../api/preview'
 import useConstCallback from '../util/const-callback'
 import Loader from '../util/loader'
 import { LocalEditor as Editor } from '../util/local-editor'
-import { removeMessage, showPreviewMessage } from '../util/wikidot-message'
-import WikidotModal from '../util/wikidot-modal'
+import { EditorError, EditorErrorDialog, EditorPreviewNotice, EditorReceipt } from './editor-feedback'
 import { EditorToolbar } from './editor-toolbar'
 import { Format, formatSelection } from './markup'
 
@@ -22,6 +22,12 @@ interface Props {
   previewTitleElement?: HTMLElement | (() => HTMLElement)
   previewBodyElement?: HTMLElement | (() => HTMLElement)
   previewStyleElements?: () => HTMLStyleElement[]
+}
+
+type Draft = { title: string; source: string }
+
+function matchesDraft(first: Draft | null, second: Draft) {
+  return first?.title === second.title && first?.source === second.source
 }
 
 function guessTitle(pageId: string) {
@@ -182,6 +188,7 @@ const Styles = styled.section`
     color: var(--muted);
   }
   #edit-preview-button {
+    min-inline-size: 7.5rem;
     background: var(--soft);
     color: var(--ink);
     border-color: color-mix(in srgb, var(--accent) 25%, var(--paper));
@@ -269,14 +276,49 @@ const Styles = styled.section`
     scrollbar-width: thin;
     tab-size: 2;
   }
+  #edit-page-form :is(#edit-page-title, #edit-page-comments, #edit-page-textarea):focus {
+    outline: none;
+    border-color: color-mix(in srgb, var(--muted) 58%, var(--line));
+  }
   .editor-toggle:focus-visible,
-  #edit-page-form :is(#edit-page-title, #edit-page-comments, #edit-page-textarea, .editor-actions input, .editor-tools button):focus-visible {
+  &[data-keyboard-focus] #edit-page-form :is(#edit-page-title, #edit-page-comments, #edit-page-textarea):focus-visible,
+  #edit-page-form :is(.editor-actions input, .editor-tools button, .editor-preview-state button):focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
-  #edit-page-form #edit-page-textarea:focus-visible {
+  &[data-keyboard-focus] #edit-page-form #edit-page-textarea:focus-visible {
     outline-offset: -2px;
   }
+  @media (forced-colors: active) {
+    #edit-page-form :is(#edit-page-title, #edit-page-comments, #edit-page-textarea):focus-visible {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+  .editor-preview-state {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 2px 12px;
+    margin-block-start: 7px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .editor-preview-state[data-stale='true'] {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .editor-preview-state button {
+    min-block-size: 28px;
+    padding: 2px 0;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    cursor: pointer;
+    font: 600 13px/1.4 var(--mw-font, system-ui, sans-serif);
+  }
+  .editor-preview-state button:hover { text-decoration: underline; }
   .advanced-editor.fullscreen {
     position: fixed;
     inset: 0;
@@ -322,6 +364,10 @@ const Styles = styled.section`
       min-width: 44px;
     }
   }
+  @media (any-pointer: coarse) {
+    .editor-keyboard-help { display: none; }
+    .editor-preview-state button { min-block-size: 44px; }
+  }
   @media (max-width: 440px) {
     --editor-inset: 8px;
     .editor-actions {
@@ -333,8 +379,10 @@ const Styles = styled.section`
       font-size: 12px;
       text-wrap: balance;
     }
-    .editor-actions input {
+    .editor-actions input,
+    #edit-preview-button {
       flex: 1;
+      min-inline-size: 44px;
       padding: 0.45rem 0.35rem;
     }
   }
@@ -350,27 +398,34 @@ const ArticleEditor: React.FC<Props> = ({
   previewBodyElement,
   previewStyleElements,
 }) => {
-  const [title, setTitle] = useState(() => (isNew ? guessTitle(pageId) : ''))
-  const [source, setSource] = useState('')
+  const [draft, setDraft] = useState<Draft>(() => ({ title: isNew ? guessTitle(pageId) : '', source: '' }))
+  const { title, source } = draft
+  const currentDraft = useRef(draft)
+  const initial = useRef(draft)
   const [comment, setComment] = useState('')
   const [loading, setLoading] = useState(!isNew)
-  const [saving, setSaving] = useState(false)
-  const [savingSuccess, setSavingSuccess] = useState(false)
-  const [error, setError] = useState('')
-  const [fatalError, setFatalError] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const saveRequest = useRef(false)
+  const redirectTimer = useRef<number>()
+  const [error, setError] = useState<EditorError | null>(null)
   const [fullscreenEditor, setFullScreenEditor] = useState(false)
-  const [previewOriginalTitle, setPreviewOriginalTitle] = useState<string>()
-  const [previewOriginalTitleDisplay, setPreviewOriginalTitleDisplay] = useState<string>()
-  const previewOriginalBody = useRef<Node[] | null>(null)
-  const previewGeneration = useRef(0)
+  const [previewRequested, setPreviewRequested] = useState(false)
+  const [previewDraft, setPreviewDraft] = useState<Draft | null>(null)
+  const previewRequest = useRef<AbortController | null>(null)
   const [previewing, setPreviewing] = useState(false)
+  const previewStale = previewRequested && !matchesDraft(previewDraft, draft)
   const [editorReady, setEditorReady] = useState(false)
   const [advanced, setAdvanced] = useState(!!useAdvancedEditor)
+  const editorSection = useRef<HTMLElement>(null)
   const sourceRef = useRef<HTMLTextAreaElement>(null)
-  const initial = useRef({ title, source: '' })
-  const dirty = !saved && !loading && (title !== initial.current.title || source !== initial.current.source || !!comment)
-  const locked = loading || saving || saved || fatalError
+  const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null)
+  const noticeRef = useRef<HTMLDivElement>(null)
+  const actionTrigger = useRef<HTMLElement | null>(null)
+  const mounted = useRef(false)
+  const saving = saveStatus === 'saving'
+  const saved = saveStatus === 'saved'
+  const dirty = !saved && !loading && (!matchesDraft(initial.current, draft) || !!comment)
+  const locked = loading || saveStatus !== 'idle' || error?.kind === 'load'
   const stats = React.useMemo(() => {
     let chars = 0
     let lines = 1
@@ -380,10 +435,12 @@ const ArticleEditor: React.FC<Props> = ({
     }
     return { chars, lines }
   }, [source])
-  const previewOriginalStyles = useRef<HTMLStyleElement[]>([])
+  const beforePreview = useRef<{
+    title?: { element: HTMLElement; nodes: Node[]; display: string }
+    content?: { element: HTMLElement; nodes: Node[] }
+    styles: { element: HTMLStyleElement; disabled: boolean }[]
+  } | null>(null)
   const previewStyles = useRef<HTMLStyleElement[]>([])
-
-  const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null)
 
   const monacoOptions: editor.IStandaloneEditorConstructionOptions = {
     wordWrap: 'on',
@@ -397,35 +454,55 @@ const ArticleEditor: React.FC<Props> = ({
   }
 
   useEffect(() => {
-    setPreviewOriginalTitle(getElement(previewTitleElement)?.innerText)
-    setPreviewOriginalTitleDisplay(getElement(previewTitleElement)?.style?.display)
-    document.getElementById('edit-page-form')?.closest('section')?.scrollIntoView({ block: 'start' })
-    previewOriginalStyles.current = previewStyleElements?.() ?? []
-
+    mounted.current = true
+    editorSection.current?.scrollIntoView({ block: 'start' })
+    const section = editorSection.current
+    const keyboard = (event: KeyboardEvent) => {
+      if (event.key === 'Tab') section?.setAttribute('data-keyboard-focus', '')
+    }
+    const pointer = () => section?.removeAttribute('data-keyboard-focus')
+    document.addEventListener('keydown', keyboard, true)
+    document.addEventListener('pointerdown', pointer, true)
     window.addEventListener('beforeunload', handleRefresh)
 
     if (!isNew) {
       setLoading(true)
       fetchArticle(pageId)
         .then(data => {
-          initial.current = { source: data.source ?? '', title: data.title ?? '' }
-          setSource(data.source ?? '')
-          setTitle(data.title ?? '')
+          if (!mounted.current) return
+          const next = { source: data.source ?? '', title: data.title ?? '' }
+          initial.current = currentDraft.current = next
+          setDraft(next)
         })
         .catch(e => {
-          setFatalError(true)
-          setError(e.error || t('common.server-unreachable'))
+          if (mounted.current) setError({ kind: 'load', message: e.error || t('common.server-unreachable') })
         })
         .finally(() => {
-          setLoading(false)
+          if (mounted.current) setLoading(false)
         })
     }
 
     return () => {
-      previewGeneration.current++
+      mounted.current = false
+      discardPendingPreview()
+      restoreArticle()
+      window.clearTimeout(redirectTimer.current)
+      document.removeEventListener('keydown', keyboard, true)
+      document.removeEventListener('pointerdown', pointer, true)
       window.removeEventListener('beforeunload', handleRefresh)
     }
   }, [])
+
+  useLayoutEffect(() => {
+    if (!previewDraft) return
+    const frame = window.requestAnimationFrame(() => {
+      const el = noticeRef.current
+      if (!el || !matchesDraft(previewDraft, currentDraft.current)) return
+      el.focus({ preventScroll: true })
+      el.scrollIntoView({ block: 'start' })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [previewDraft])
 
   const handleRefresh = useConstCallback(event => {
     if (dirty) {
@@ -455,98 +532,125 @@ const ArticleEditor: React.FC<Props> = ({
     })
   })
 
-  const onSubmit = useConstCallback(() => {
-    if (locked || previewing) return
-    setSaving(true)
-    setError('')
-    setSavingSuccess(false)
-
-    const input = {
-      pageId: pageId,
-      title: title,
-      source: source,
-      comment: comment,
-      parent: pathParams?.['parent'],
-    }
-
-    if (isNew) {
-      createArticle(input)
-        .then(() => {
-          setSavingSuccess(true)
-          setSaved(true)
-          setTimeout(() => {
-            setSavingSuccess(false)
-            window.location.href = `/${pageId}`
-          }, 1000)
-        })
-        .catch(e => {
-          setSaved(false)
-          setFatalError(false)
-          setError(e.error || t('common.server-unreachable'))
-        })
-        .finally(() => {
-          setSaving(false)
-        })
-    } else {
-      updateArticle(pageId, input)
-        .then(() => {
-          setSavingSuccess(true)
-          setSaved(true)
-          setTimeout(() => {
-            setSavingSuccess(false)
-            window.scrollTo(window.scrollX, 0)
-            if (pathParams?.['edit']) {
-              window.location.href = `/${pageId}`
-            } else {
-              window.location.reload()
-            }
-          }, 1000)
-        })
-        .catch(e => {
-          setSavingSuccess(false)
-          setFatalError(false)
-          setSaved(false)
-          setError(e.error || t('common.server-unreachable'))
-        })
-        .finally(() => {
-          setSaving(false)
-        })
-    }
-  })
+  const discardPendingPreview = () => {
+    const request = previewRequest.current
+    previewRequest.current = null
+    request?.abort()
+  }
 
   const dropPreviewStyles = () => {
     previewStyles.current.forEach(el => el.remove())
     previewStyles.current = []
   }
 
-  const onPreview = useConstCallback(() => {
-    if (locked || previewing) return
-    setPreviewing(true)
-    const generation = ++previewGeneration.current
-    const data = {
-      pageId: pageId,
-      title: title,
-      source: source,
-      pathParams: pathParams,
+  const restoreArticle = () => {
+    const before = beforePreview.current
+    if (!before) return
+    if (before.title) {
+      before.title.element.replaceChildren(...before.title.nodes)
+      before.title.element.style.display = before.title.display
+    }
+    if (before.content) before.content.element.replaceChildren(...before.content.nodes)
+    dropPreviewStyles()
+    before.styles.forEach(({ element, disabled }) => (element.disabled = disabled))
+    beforePreview.current = null
+  }
+
+  const returnToEditor = useConstCallback(() => {
+    const input = sourceRef.current
+    if (input) {
+      input.scrollIntoView({ block: 'center' })
+      input.focus({ preventScroll: true })
+    } else if (editorRef.current) {
+      editorRef.current.getDomNode()?.scrollIntoView({ block: 'center' })
+      editorRef.current.focus()
+    } else {
+      editorSection.current?.scrollIntoView({ block: 'start' })
+      editorSection.current?.querySelector<HTMLInputElement>('#edit-page-title')?.focus({ preventScroll: true })
+    }
+  })
+
+  const closePreview = useConstCallback((returnTo: 'editor' | 'save') => {
+    discardPendingPreview()
+    restoreArticle()
+    setPreviewRequested(false)
+    setPreviewDraft(null)
+    setPreviewing(false)
+    if (returnTo === 'save') {
+      window.requestAnimationFrame(() => document.getElementById('edit-save-button')?.focus({ preventScroll: true }))
+    } else {
+      returnToEditor()
+    }
+  })
+
+  const onSubmit = useConstCallback((trigger: HTMLElement) => {
+    // Send exactly what was previewed. Deliberate saves that never opened a preview still work.
+    const snapshot = currentDraft.current
+    if (locked || saveRequest.current || previewRequest.current || (previewRequested && !matchesDraft(previewDraft, snapshot))) return
+    saveRequest.current = true
+    actionTrigger.current = trigger
+    setSaveStatus('saving')
+    setError(null)
+
+    const input = {
+      pageId,
+      ...snapshot,
+      comment,
+      parent: pathParams?.['parent'],
     }
 
-    makePreview(data)
-      .then(function (resp) {
-        if (generation !== previewGeneration.current) return
-        showPreviewMessage()
+    const saving = isNew ? createArticle(input) : updateArticle(pageId, input)
+    saving.then(() => {
+      if (!mounted.current) return
+      setSaveStatus('saved')
+      redirectTimer.current = window.setTimeout(() => {
+        if (isNew || pathParams?.['edit']) {
+          window.location.href = `/${pageId}`
+        } else {
+          window.scrollTo(window.scrollX, 0)
+          window.location.reload()
+        }
+      }, 1000)
+    }).catch(e => {
+      if (!mounted.current) return
+      setSaveStatus('idle')
+      setError({ kind: 'save', message: e.error || t('common.server-unreachable') })
+    }).finally(() => {
+      saveRequest.current = false
+    })
+  })
+
+  const onPreview = useConstCallback((trigger: HTMLElement) => {
+    if (locked || saveRequest.current || previewRequest.current) return
+    const request = new AbortController()
+    previewRequest.current = request
+    actionTrigger.current = trigger
+    setPreviewRequested(true)
+    setPreviewing(true)
+    setError(null)
+    const snapshot = { ...currentDraft.current }
+
+    makePreview({ pageId, ...snapshot, pathParams }, request.signal)
+      .then(resp => {
+        // A late response must not repaint the article or jump away from current typing.
+        if (previewRequest.current !== request || !matchesDraft(snapshot, currentDraft.current)) return
         const titleEl = getElement(previewTitleElement)
+        const bodyEl = getElement(previewBodyElement)
+        if (!beforePreview.current) {
+          beforePreview.current = {
+            title: titleEl ? { element: titleEl, nodes: [...titleEl.childNodes], display: titleEl.style.display } : undefined,
+            content: bodyEl ? { element: bodyEl, nodes: [...bodyEl.childNodes] } : undefined,
+            styles: (previewStyleElements?.() ?? []).map(element => ({ element, disabled: element.disabled })),
+          }
+        }
         if (titleEl) {
-          titleEl.innerText = resp.title
+          titleEl.textContent = resp.title
           titleEl.style.display = ''
         }
-        const bodyEl = getElement(previewBodyElement)
-        if (bodyEl) {
-          if (!previewOriginalBody.current) previewOriginalBody.current = Array.from(bodyEl.childNodes)
-          bodyEl.innerHTML = resp.content
-        }
+        if (bodyEl) bodyEl.innerHTML = resp.content
         if (previewStyleElements) {
           dropPreviewStyles()
-          previewOriginalStyles.current.forEach(el => (el.disabled = true))
+          beforePreview.current.styles.forEach(({ element }) => (element.disabled = true))
           previewStyles.current = (resp.styles ?? []).map(css => {
             const el = document.createElement('style')
             el.textContent = css
@@ -554,50 +658,41 @@ const ArticleEditor: React.FC<Props> = ({
             return el
           })
         }
+        setPreviewDraft(snapshot)
       })
       .catch(e => {
-        if (generation === previewGeneration.current) setError(e.error || t('common.server-unreachable'))
+        if (previewRequest.current === request) setError({ kind: 'preview', message: e.error || t('common.server-unreachable') })
       })
       .finally(() => {
-        if (generation === previewGeneration.current) setPreviewing(false)
+        if (previewRequest.current === request) {
+          previewRequest.current = null
+          setPreviewing(false)
+        }
       })
   })
 
-  const onCancel = useConstCallback(e => {
-    if (e) {
-      e.preventDefault()
-      e.stopPropagation()
-    }
+  const onCancel = useConstCallback((event: React.MouseEvent | null) => {
+    event?.preventDefault()
+    event?.stopPropagation()
     if (dirty && !window.confirm(t('articles.editor.discard'))) return
-    previewGeneration.current++
-    removeMessage()
-    const titleEl = getElement(previewTitleElement)
-    if (typeof previewOriginalTitle === 'string' && titleEl) {
-      titleEl.innerText = previewOriginalTitle
-    }
-    if (typeof previewOriginalTitleDisplay === 'string' && titleEl) {
-      titleEl.style.display = previewOriginalTitleDisplay
-    }
-    const bodyEl = getElement(previewBodyElement)
-    if (previewOriginalBody.current && bodyEl) {
-      bodyEl.replaceChildren(...previewOriginalBody.current)
-    }
-    dropPreviewStyles()
-    previewOriginalStyles.current.forEach(el => (el.disabled = false))
-    if (onClose) onClose()
+    discardPendingPreview()
+    restoreArticle()
+    onClose?.()
   })
 
-  const onInputChange = useConstCallback(e => {
-    const { name, value } = e.target
-    if (name === 'title') {
-      setTitle(value)
-    } else if (name === 'comment') {
-      setComment(value)
+  const changeDraft = useConstCallback((change: Partial<Draft>) => {
+    const next = { ...currentDraft.current, ...change }
+    if (matchesDraft(currentDraft.current, next)) return
+    currentDraft.current = next
+    setDraft(next)
+    if (previewRequest.current) {
+      discardPendingPreview()
+      setPreviewing(false)
     }
   })
 
   const onSourceChange = useConstCallback((value: string) => {
-    setSource(value || '')
+    changeDraft({ source: value || '' })
   })
 
   const insertFormat = useConstCallback((kind: Format) => {
@@ -611,7 +706,7 @@ const ArticleEditor: React.FC<Props> = ({
       input.setSelectionRange(edit.start, edit.end)
       // Native insertion preserves the browser's undo stack.
       if (!document.execCommand?.('insertText', false, edit.insert)) input.setRangeText(edit.insert, edit.start, edit.end)
-      setSource(input.value)
+      onSourceChange(input.value)
       input.setSelectionRange(edit.anchor, edit.head)
       return
     }
@@ -644,35 +739,31 @@ const ArticleEditor: React.FC<Props> = ({
       insertFormat(shortcut)
     } else if (key === 'enter' && !previewing) {
       event.preventDefault()
-      onPreview()
+      onPreview(event.currentTarget)
     }
   }
 
   const onCloseError = useConstCallback(() => {
-    setError('')
-    if (fatalError) {
-      onCancel(null)
-    }
+    const fatal = error?.kind === 'load'
+    const trigger = actionTrigger.current
+    setError(null)
+    if (fatal) onCancel(null)
+    window.requestAnimationFrame(() => {
+      const target = fatal ? document.getElementById('edit-button') :
+        trigger?.isConnected && !trigger.matches(':disabled') ? trigger : document.getElementById('edit-preview-button')
+      target?.focus({ preventScroll: true })
+    })
   })
 
+  const previewNoticeTarget = document.getElementById('action-area-top')
+
   return (
-    <Styles aria-labelledby="edit-page-heading">
-      {saving && (
-        <WikidotModal isLoading>
-          <p>{t('articles.editor.saving')}</p>
-        </WikidotModal>
-      )}
-      {savingSuccess && (
-        <WikidotModal>
-          <p>{t('articles.editor.saved')}</p>
-        </WikidotModal>
-      )}
-      {error && (
-        <WikidotModal buttons={[{ title: t('articles.editor.error-dismiss'), onClick: onCloseError }]} isError>
-          <p>
-            <strong>{t('articles.editor.error-label')}</strong> {error}
-          </p>
-        </WikidotModal>
+    <Styles ref={editorSection} aria-labelledby="edit-page-heading">
+      <EditorReceipt status={saveStatus} />
+      {error && <EditorErrorDialog error={error} onDismiss={onCloseError} />}
+      {previewDraft && previewNoticeTarget && createPortal(
+        <EditorPreviewNotice noticeRef={noticeRef} stale={previewStale} onEditor={returnToEditor} onClose={() => closePreview('editor')} />,
+        previewNoticeTarget,
       )}
       <div className="editor-heading">
         <h2 id="edit-page-heading">{t(isNew ? 'articles.editor.title-new' : 'articles.editor.title-edit')}</h2>
@@ -695,7 +786,7 @@ const ArticleEditor: React.FC<Props> = ({
       </div>
       <form id="edit-page-form" onSubmit={e => e.preventDefault()} aria-busy={loading || saving}>
         <label htmlFor="edit-page-title">{t('articles.editor.page-title-label')}</label>
-        <input id="edit-page-title" value={title} onChange={onInputChange} name="title" type="text" maxLength={128} disabled={locked} />
+        <input id="edit-page-title" value={title} onChange={event => changeDraft({ title: event.target.value })} name="title" type="text" maxLength={128} disabled={locked} />
         <label htmlFor={advanced ? undefined : 'edit-page-textarea'}>{t('articles.editor.body')}</label>
         <div id="wd-editor-toolbar-panel" className="wd-editor-toolbar-panel" />
         <EditorToolbar disabled={locked || (advanced && !editorReady)} onInsert={insertFormat} />
@@ -729,10 +820,10 @@ const ArticleEditor: React.FC<Props> = ({
           )}
           <div className="editor-stats" id="edit-stats">
             <span>{t('articles.editor.stats', stats)}</span>
-            {!advanced && <span>{t('articles.editor.shortcuts')}</span>}
+            {!advanced && <span className="editor-keyboard-help">{t('articles.editor.shortcuts')}</span>}
           </div>
           <label htmlFor="edit-page-comments">{t('articles.editor.comment-label')}</label>
-          <textarea id="edit-page-comments" value={comment} onChange={onInputChange} name="comment" rows={2} disabled={locked} />
+          <textarea id="edit-page-comments" value={comment} onChange={event => setComment(event.target.value)} name="comment" rows={2} disabled={locked} />
           {loading && <Loader className="loader" />}
         </div>
         <div className="editor-actions">
@@ -750,8 +841,8 @@ const ArticleEditor: React.FC<Props> = ({
             className="btn btn-primary"
             type="button"
             name="preview"
-            value={t(previewing ? 'articles.editor.previewing' : 'articles.editor.preview')}
-            onClick={onPreview}
+            value={t(previewing ? 'articles.editor.previewing' : previewStale ? 'articles.editor.preview-refresh' : 'articles.editor.preview')}
+            onClick={event => onPreview(event.currentTarget)}
             disabled={locked || previewing}
           />
           <input
@@ -760,10 +851,19 @@ const ArticleEditor: React.FC<Props> = ({
             type="button"
             name="save"
             value={t('articles.editor.save')}
-            onClick={onSubmit}
-            disabled={locked || previewing}
+            onClick={event => onSubmit(event.currentTarget)}
+            disabled={locked || previewing || previewStale}
+            aria-describedby={previewRequested ? 'editor-preview-status' : undefined}
           />
         </div>
+        {previewRequested && (
+          <div className="editor-preview-state" data-stale={previewStale && !previewing}>
+            <span id="editor-preview-status" role="status">
+              {t(previewing ? 'articles.editor.previewing' : previewStale ? 'articles.editor.preview-refresh-required' : 'articles.editor.preview-current')}
+            </span>
+            <button type="button" onClick={() => closePreview('save')} disabled={locked}>{t('articles.editor.preview-close')}</button>
+          </div>
+        )}
       </form>
     </Styles>
   )

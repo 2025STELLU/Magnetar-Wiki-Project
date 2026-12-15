@@ -85,6 +85,12 @@ const Console: React.FC = () => {
   const term = query.trim().toLowerCase()
   const matches = entries.filter(([key, path]) => (label(key) + ' ' + path + ' ' + key).toLowerCase().includes(term))
 
+  const closeMenu = () => {
+    setExpanded(false)
+    setQuery('')
+    main.current?.focus({ preventScroll: true })
+  }
+
   React.useEffect(() => {
     if (previous.current === pathname) return
     previous.current = pathname
@@ -160,10 +166,9 @@ const Console: React.FC = () => {
                 onChange={e => setQuery(e.target.value)}
                 onKeyDown={e => {
                   if (e.key === 'Enter' && !e.nativeEvent.isComposing && term && matches.length) {
-                    navigate(destination(matches[0][1]))
-                    setQuery('')
-                    setExpanded(false)
-                    main.current?.focus()
+                    e.preventDefault()
+                    if (current?.[0] === matches[0][0]) closeMenu()
+                    else navigate(destination(matches[0][1]))
                   }
                 }}
               />
@@ -191,11 +196,10 @@ const Console: React.FC = () => {
                       data-console-route=""
                       to={destination(path)}
                       aria-current={current?.[0] === key ? 'page' : undefined}
-                      onClick={() => {
-                        if (current?.[0] === key) {
-                          setExpanded(false)
-                          setQuery('')
-                          main.current?.focus()
+                      onClick={event => {
+                        if (current?.[0] === key && event.button === 0 && !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey) {
+                          event.preventDefault()
+                          closeMenu()
                         }
                       }}
                     >

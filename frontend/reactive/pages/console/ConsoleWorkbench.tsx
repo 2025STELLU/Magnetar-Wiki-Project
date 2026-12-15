@@ -38,7 +38,7 @@ const groups = [
   {
     key: 'content',
     entries: [
-      ['pages', 'clock'],
+      ['pages', 'file-alt'],
       ['pagecats', 'folder-open', 'page-categories'],
       ['tags', 'tags'],
       ['blog', 'newspaper'],
@@ -285,8 +285,8 @@ export default function ConsoleWorkbench({ stats }: { stats: ConsoleOverview }) 
       .map(([key, icon, path = key]) => {
         const page = key === 'home' || key === 'top' || key === 'side' ? stats.edit_pages[key] : undefined
         if (!page && !stats.tools.includes(key)) return null
-        const name = page || key === 'blog' || key === 'pages' ? label(key) : t('console.nav.' + key)
-        if (!matches(name, key, label(group.key), page || '', key === 'pages' ? t('console.nav.pages') : '')) return null
+        const name = page || key === 'blog' ? label(key) : t('console.nav.' + key)
+        if (!matches(name, key, label(group.key), page || '')) return null
         const content = (
           <>
             <i aria-hidden="true" className={'fas fa-' + icon} />

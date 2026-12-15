@@ -106,14 +106,24 @@ func (r *Renderer) Page(w io.Writer, d Data) error {
 }
 
 func (r *Renderer) NotFound(d NotFound) (string, error) {
+	message := r.loc.T("system.page-not-found")
+	if d.PageID != "" {
+		message = r.loc.T("page.not-found", "page", em(d.PageID))
+	}
 	return r.execute("page_404.html", struct {
 		AllowCreate bool
 		Options     string
+		Heading     string
 		Message     string
+		Search      string
+		Home        string
 	}{
 		AllowCreate: d.AllowCreate,
 		Options:     d.Options,
-		Message:     r.loc.T("page.not-found", "page", em(d.PageID)),
+		Heading:     r.loc.T("system.not-found-title"),
+		Message:     message,
+		Search:      r.loc.T("page.search-placeholder"),
+		Home:        r.loc.T("system.back-home"),
 	})
 }
 

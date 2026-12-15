@@ -1,4 +1,13 @@
 /* MagnetarWiki · inline article tools */
+.mw-reader #action-area:has(> .mw-tool-panel) {
+  display: flow-root;
+  box-sizing: border-box;
+  overflow-anchor: none;
+}
+#action-area > .mw-tool-panel:focus-visible {
+  outline: 2px solid var(--mw-muted);
+  outline-offset: -2px;
+}
 #action-area > .mw-tool-panel {
   --panel-tint: color-mix(in srgb, var(--mw-accent) 6%, var(--mw-surface));
   box-sizing: border-box;
@@ -86,6 +95,7 @@
 #action-area > .mw-tool-panel #source-code textarea { width: 100%; line-height: 1.55; font-family: ui-monospace, monospace; resize: vertical }
 
 /* Rating and favourites */
+.mw-legacy-rating-note { display: inline-block; margin-inline-start: .5em; font-size: .9em }
 #action-area > .mw-tool-panel[data-tool="rating"] {
   --rate-size: 36px;
   padding: 12px clamp(12px, 2vw, 20px) 14px;
@@ -128,14 +138,14 @@
   min-height: var(--rate-size);
   min-width: var(--rate-size);
 }
-#action-area > .mw-tool-panel[data-tool="rating"] :is(.action-area-close, .w-rating-clear-rating-button, .page-rate-widget-box a):focus-visible {
+#action-area > .mw-tool-panel[data-tool="rating"] :is(.action-area-close, .w-rating-clear-rating-button, .page-rate-widget-box button, .mw-rating-choice :is(select,button)):focus-visible {
   outline: 2px solid var(--mw-accent);
   outline-offset: 2px;
 }
 @media (max-width: 720px), (any-pointer: coarse) {
   #action-area > .mw-tool-panel[data-tool="rating"] { --rate-size: 44px }
 }
-#action-area > .mw-tool-panel .page-rate-widget-box :is(.rate-points,a) {
+#action-area > .mw-tool-panel .page-rate-widget-box :is(.rate-points,button) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -147,10 +157,11 @@
   min-height: var(--rate-size, 38px);
   font-weight: 650;
 }
-#action-area > .mw-tool-panel .page-rate-widget-box :is(.rate-points,a:hover) { color: var(--mw-accent-text); background: var(--mw-accent) }
-#action-area > .mw-tool-panel .page-rate-widget-box a { font-size: 18px }
+#action-area > .mw-tool-panel .page-rate-widget-box :is(.rate-points,button[aria-pressed=true],button:not([aria-disabled=true]):hover) { color: var(--mw-accent-text); background: var(--mw-accent) }
+#action-area > .mw-tool-panel .page-rate-widget-box button { border: 1px solid transparent; font-size: 18px; cursor: pointer }
+#action-area > .mw-tool-panel[data-tool="rating"] button[aria-disabled=true] { opacity: .55; cursor: default }
 #action-area > .mw-tool-panel[data-tool="rating"] .rate-points { background-color: var(--mw-accent) !important; border: 0 }
-#action-area > .mw-tool-panel[data-tool="rating"] .page-rate-widget-box a { margin: 0; padding: 0 }
+#action-area > .mw-tool-panel[data-tool="rating"] .page-rate-widget-box button { margin: 0; padding: 0 }
 #action-area > .mw-tool-panel .w-rating-clear-rating-button { width: auto; justify-self: start; font-size: 13px }
 #action-area > .mw-tool-panel .w-rate-dist { flex: 1 1 230px; display: grid; gap: 6px; font: 600 14px/1.5 var(--mw-font); font-variant-numeric: tabular-nums }
 #action-area > .mw-tool-panel .w-rate-row { grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px }
@@ -167,7 +178,32 @@
   margin: 0;
   border-radius: 8px;
 }
-#action-area > .mw-tool-panel .w-stars-rate-module .w-stars-rate-control { border-radius: 7px; box-shadow: none; border-color: var(--mw-border) }
+#action-area > .mw-tool-panel .mw-rating-stars,
+#action-area > .mw-tool-panel .mw-rating-choice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+#action-area > .mw-tool-panel .mw-rating-choice label { display: inline-flex; align-items: center; gap: 6px }
+#action-area > .mw-tool-panel .mw-rating-choice :is(button, select) {
+  display: inline-grid;
+  place-items: center;
+  padding: 3px 8px;
+  min-width: var(--rate-size, 38px);
+  min-height: var(--rate-size, 38px);
+  border: 1px solid var(--mw-border);
+  border-radius: 8px;
+  color: var(--mw-text);
+  background: var(--mw-surface);
+  font: inherit;
+}
+#action-area > .mw-tool-panel .mw-rating-choice button[type=submit] {
+  background: var(--mw-accent);
+  color: var(--mw-accent-text);
+}
+#action-area > .mw-tool-panel .mw-rating-note { margin: 10px 0 0; color: var(--mw-muted); font-size: 14px }
+#action-area > .mw-tool-panel .mw-rating-note a { color: var(--mw-accent) }
 #action-area .mw-page-favourite :is(.mw-fav-controls,.mw-fav-file,form) {
   display: flex;
   align-items: center;
@@ -364,7 +400,7 @@
 @media (prefers-reduced-motion: no-preference) {
   #action-area > .mw-tool-panel { animation: mw-panel-enter 180ms ease-out }
   #action-area > .mw-tool-panel .w-bar-fill { animation: mw-bar-grow 320ms ease-out }
-  #action-area > .mw-tool-panel :is(.btn, .w-favourite-star, .w-rate-module a, .w-rating-clear-rating-button) {
+  #action-area > .mw-tool-panel :is(.btn, .w-favourite-star, .w-rate-module button, .w-rating-clear-rating-button) {
     transition: background-color 140ms, color 140ms, border-color 140ms, transform 140ms;
   }
   #action-area > .mw-tool-panel .w-favourite-star:enabled:hover { transform: translateY(-1px) }

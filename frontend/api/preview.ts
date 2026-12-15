@@ -14,6 +14,6 @@ export interface PreviewResponse {
   styles: string[]
 }
 
-export function makePreview(data: PreviewData) {
-  return wFetch<PreviewResponse>(`/pw-api/preview`, { method: 'POST', sendJson: true, body: data })
+export function makePreview(data: PreviewData, signal?: AbortSignal) {
+  return wFetch<PreviewResponse>(`/pw-api/preview`, { method: 'POST', sendJson: true, body: data, signal })
 }

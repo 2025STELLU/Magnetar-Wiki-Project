@@ -3,18 +3,17 @@ import * as React from 'react'
 import { useEffect, useState } from 'react'
 import { sprintf } from 'sprintf-js'
 import styled from 'styled-components'
-import { deleteArticleVotes } from '../api/articles'
-import { fetchPageVotes, ModuleRateVote, RatingMode } from '../api/rate'
-import useConstCallback from '../util/const-callback'
+import { ModuleRateVote } from '../api/rate'
+import { usePageRating } from './article-rating-model'
 import formatDate from '../util/date-format'
 import Loader from '../util/loader'
 import UserView from '../util/user-view'
 import WikidotModal from '../util/wikidot-modal'
 
 interface Props {
-  pageId: string
-  rating: number
-  canEdit: boolean
+  model: ReturnType<typeof usePageRating>
+  canRate: boolean
+  isAnonymous: boolean
   canResetVotes: boolean
   onClose: () => void
 }
@@ -46,7 +45,9 @@ function RatingIcon({ mark, size = 16, label }: { mark: keyof typeof ratingPaths
   )
 }
 
-function VoteMark({ positive }: { positive: boolean }) {
+function VoteMark({ value }: { value: number }) {
+  if (value === 0) return <span aria-label={t('articles.rating.neutral')}>0</span>
+  const positive = value > 0
   return (
     <RatingIcon
       mark={positive ? 'plus' : 'minus'}
@@ -129,361 +130,204 @@ const Styles = styled.div<{ loading?: boolean }>`
   }
 `
 
-const ArticleRating: React.FC<Props> = ({ pageId, rating: originalRating, canEdit, canResetVotes, onClose: onCloseDelegate }) => {
-  const [loading, setLoading] = useState(false)
-  const [rating, setRating] = useState(originalRating)
-  const [mode, setMode] = useState<RatingMode>('disabled')
-  const [votes, setVotes] = useState<Array<ModuleRateVote>>([])
-  const [popularity, setPopularity] = useState(0)
-  const [error, setError] = useState('')
+const noVotes: ModuleRateVote[] = []
+
+const ArticleRating: React.FC<Props> = ({ model, canRate, isAnonymous, canResetVotes, onClose }) => {
+  const { snapshot, failure, loading, saving, save, reload } = model
+  const { mode, rating, voteCount, popularity, ownVote, votes } = snapshot
   const [deleting, setDeleting] = useState(false)
+  const [stars, setStars] = useState(ownVote ?? 3)
+  useEffect(() => setStars(ownVote ?? 3), [ownVote])
 
-  useEffect(() => {
-    window.addEventListener('message', onRatingUpdated)
-    loadRating()
+  const upDownButtons = () => (
+    <div className="w-rate-module page-rate-widget-box" data-rating-managed="true">
+      <span className="rate-points">
+        {t('articles.rating.updown-label')}<span className="number prw54353" aria-live="polite">{sprintf('%+d', rating)}</span>
+      </span>
+      {canRate && (
+        <>
+          <span className="rateup">
+            <button type="button" aria-label={t('articles.rating.like')} title={t('articles.rating.like')}
+              aria-pressed={ownVote === 1} aria-disabled={saving} onClick={() => void save(1)}>
+              <RatingIcon mark="plus" />
+            </button>
+          </span>
+          <span className="ratedown">
+            <button type="button" aria-label={t('articles.rating.dislike')} title={t('articles.rating.dislike')}
+              aria-pressed={ownVote === -1} aria-disabled={saving} onClick={() => void save(-1)}>
+              <RatingIcon mark="minus" />
+            </button>
+          </span>
+          <span className="cancel">
+            <button type="button" aria-label={t('articles.rating.cancel-vote')} title={t('articles.rating.cancel-vote')}
+              aria-disabled={saving || ownVote === null} onClick={() => { if (ownVote !== null) void save(null) }}>
+              <RatingIcon mark="cross" />
+            </button>
+          </span>
+        </>
+      )}
+    </div>
+  )
 
-    return () => {
-      window.removeEventListener('message', onRatingUpdated)
-    }
-  }, [])
-
-  const loadRating = useConstCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const rating = await fetchPageVotes(pageId)
-      setVotes(rating.votes)
-      setRating(rating.rating)
-      setPopularity(rating.popularity)
-      setMode(rating.mode)
-    } catch (e) {
-      setError(e.error || t('common.server-unreachable'))
-    } finally {
-      setLoading(false)
-    }
-  })
-
-  const onRatingUpdated = useConstCallback((message: MessageEvent) => {
-    if (message.data?.type !== 'rate_updated') {
-      return
-    }
-    loadRating()
-  })
-
-  const onClearRating = useConstCallback(async () => {
-    setLoading(true)
-    setError('')
-    setDeleting(false)
-    try {
-      const rating = await deleteArticleVotes(pageId)
-      setVotes(rating.votes)
-      setRating(rating.rating)
-      setPopularity(rating.popularity)
-      setMode(rating.mode)
-    } catch (e) {
-      setError(e.error || t('common.server-unreachable'))
-    } finally {
-      setLoading(false)
-    }
-  })
-
-  const onAskClearRating = useConstCallback(() => {
-    setDeleting(true)
-  })
-
-  const onCancelClearRating = () => {
-    setDeleting(false)
-  }
-
-  const onClose = useConstCallback(e => {
-    if (e) {
-      e.preventDefault()
-      e.stopPropagation()
-    }
-    if (onCloseDelegate) onCloseDelegate()
-  })
-
-  const onCloseError = useConstCallback(() => {
-    setError('')
-    onClose(null)
-  })
-
-  const renderUserVote = useConstCallback(vote => {
-    if (mode === 'updown') {
-      return <VoteMark positive={vote > 0} />
-    } else if (mode === 'stars') {
-      return sprintf('%.1f', vote)
-    } else {
-      return null
-    }
-  })
-
-  const renderUpDownRating = useConstCallback(() => {
-    return (
-      <div className="w-rate-module page-rate-widget-box" data-page-id={pageId}>
-        <span className="rate-points">
-          {t('articles.rating.updown-label')}<span className="number prw54353">{rating >= 0 ? `+${rating}` : rating}</span>
-        </span>
-        <span className="rateup btn btn-default">
-          <a aria-label={t('articles.rating.like')} title={t('articles.rating.like')} href="#">
-            <RatingIcon mark="plus" />
-          </a>
-        </span>
-        <span className="ratedown btn btn-default">
-          <a aria-label={t('articles.rating.dislike')} title={t('articles.rating.dislike')} href="#">
-            <RatingIcon mark="minus" />
-          </a>
-        </span>
-        <span className="cancel btn btn-default">
-          <a aria-label={t('articles.rating.cancel-vote')} title={t('articles.rating.cancel-vote')} href="#">
-            <RatingIcon mark="cross" />
-          </a>
-        </span>
-      </div>
-    )
-  })
-
-  const renderStarsRating = useConstCallback(() => {
-    return (
-      <div className="w-stars-rate-module" data-page-id={pageId}>
+  const starControls = () => (
+    <div className="mw-rating-stars">
+      <div className="w-stars-rate-module" data-rating-managed="true">
         <div className="w-stars-rate-rating">
-          {t('articles.rating.stars-label')}<span className="w-stars-rate-number">{votes.length ? sprintf('%.1f', rating) : '—'}</span>
-        </div>
-        <div className="w-stars-rate-control">
-          <div className="w-stars-rate-stars-wrapper">
-            <div className="w-stars-rate-stars-view" style={{ width: `${Math.floor(rating * 20)}%` }} />
-          </div>
-          <div className="w-stars-rate-cancel" />
+          {t('articles.rating.stars-label')}
+          <span className="w-stars-rate-number" aria-live="polite">{voteCount ? sprintf('%.1f', rating) : '—'}</span>
         </div>
         <div className="w-stars-rate-votes">
-          <span className="w-stars-rate-number" title={t('articles.rating.votes-title')}>
-            {votes.length}
-          </span>
-          /
-          <span className="w-stars-rate-popularity" title={t('articles.rating.popularity-title')}>
-            {popularity}
-          </span>
-          %
+          <span className="w-stars-rate-number" title={t('articles.rating.votes-title')}>{voteCount}</span> /{' '}
+          <span className="w-stars-rate-popularity" title={t('articles.rating.popularity-title')}>{popularity}</span>%
         </div>
       </div>
-    )
-  })
-
-  const renderUpDownRatingDistribution = useConstCallback(() => {
-    let votesCount = [0, 0]
-
-    votes?.forEach(vote => {
-      if (vote.value > 0) votesCount[1]++
-    })
-
-    votesCount[0] = votes?.length - votesCount[1]
-
-    const maxCount = Math.max(...votesCount)
-
-    return (
-      <div className="w-rate-dist">
-        {!!(votesCount && votesCount.length)}
-        {votesCount.map((stat, i) => (
-          <div className="w-rate-row" key={i}>
-            <div className="w-rate-num"><VoteMark positive={i === 0} /></div>
-            <div className="w-rate-bar">
-              <div className="w-bar-fill" style={{ width: `${maxCount > 0 ? (votesCount[1 - i] * 100) / votes.length : 0}%` }}></div>
-            </div>
-            <div className="w-rate-stat">
-              <div className="w-v-count">{maxCount > 0 ? votesCount[1 - i] : '—'}</div>
-              <div>{maxCount > 0 ? `${Math.round((votesCount[1 - i] * 100) / votes.length)}%` : '—'}</div>
-            </div>
-          </div>
-        ))}
-      </div>
-    )
-  })
-
-  const renderStarsRatingDistribution = useConstCallback(() => {
-    let votesCount = [0, 0, 0, 0, 0, 0]
-
-    votes?.forEach(vote => {
-      let minCount = Math.floor(vote.value)
-      let affectMin = 1.0 - (vote.value - minCount)
-      let affectMax = 1.0 - (minCount + 1.0 - vote.value)
-      votesCount[minCount] += affectMin
-      if (minCount + 1 <= 5) {
-        votesCount[minCount + 1] += affectMax
-      }
-    })
-
-    const maxCount = Math.max(...votesCount)
-
-    return (
-      <div className="w-rate-dist">
-        {!!(votesCount && votesCount.length)}
-        {votesCount.map((stat, i) => (
-          <div className="w-rate-row" key={i}>
-            <div className="w-rate-num w-afterstar">{5 - i}</div>
-            <div className="w-rate-bar">
-              <div className="w-bar-fill" style={{ width: `${maxCount > 0 ? (votesCount[5 - i] * 100) / maxCount : '0'}%` }}></div>
-            </div>
-            <div className="w-rate-stat">
-              <div className="w-v-count">{maxCount > 0 ? `${Math.round((votesCount[5 - i] * 100) / votes.length)}%` : '—'}</div>
-            </div>
-          </div>
-        ))}
-      </div>
-    )
-  })
-
-  const renderRating = useConstCallback(() => {
-    let ratingElement: React.ReactNode
-
-    if (mode === 'updown') {
-      ratingElement = renderUpDownRating()
-    } else if (mode === 'stars') {
-      ratingElement = renderStarsRating()
-    } else {
-      return null
-    }
-
-    if (!ratingElement) {
-      return null
-    }
-
-    return (
-      <div>
-        {ratingElement}
-        {canResetVotes && (
-          <button className="w-rating-clear-rating-button" onClick={onAskClearRating}>
-            {t('articles.rating.reset')}
+      {canRate && (
+        <form className="mw-rating-choice" onSubmit={e => { e.preventDefault(); void save(stars) }}>
+          <label>
+            {t('articles.rating.choose-stars')}
+            <select value={stars} onChange={e => setStars(Number(e.currentTarget.value))} disabled={saving}>
+              {Array.from({ length: 11 }, (_, index) => {
+                const value = index / 2
+                return <option value={String(value)} key={value}>{sprintf('%.1f', value)}</option>
+              })}
+            </select>
+          </label>
+          <button type="submit" aria-disabled={saving}>{t('articles.rating.submit-stars')}</button>
+          <button type="button" aria-label={t('articles.rating.cancel-vote')} title={t('articles.rating.cancel-vote')}
+            aria-disabled={saving || ownVote === null} onClick={() => { if (ownVote !== null) void save(null) }}>
+            <RatingIcon mark="cross" />
           </button>
-        )}
+        </form>
+      )}
+    </div>
+  )
+
+  function renderDistribution() {
+    if (!votes || mode === 'disabled') return null
+    const stars = mode === 'stars'
+    const levels = stars ? [5, 4, 3, 2, 1, 0] : [1, -1]
+    const counts = new Map(levels.map(value => [value, 0]))
+    for (const vote of votes) {
+      if (!stars) {
+        const sign = Math.sign(vote.value)
+        counts.set(sign, (counts.get(sign) ?? 0) + 1)
+      } else {
+        const lower = Math.floor(vote.value)
+        const fraction = vote.value - lower
+        if (counts.has(lower)) counts.set(lower, counts.get(lower)! + (1 - fraction))
+        if (fraction && counts.has(lower + 1)) counts.set(lower + 1, counts.get(lower + 1)! + fraction)
+      }
+    }
+    if (!stars && counts.get(0)) levels.push(0)
+    const max = Math.max(...counts.values())
+    return (
+      <div className="w-rate-dist">
+        {levels.map(level => {
+          const count = counts.get(level) ?? 0
+          const percent = votes.length ? Math.round(count * 100 / votes.length) : 0
+          const fill = stars && max ? count * 100 / max : percent
+          return (
+            <div className="w-rate-row" key={level}>
+              <div className={stars ? 'w-rate-num w-afterstar' : 'w-rate-num'}>{stars ? level : <VoteMark value={level} />}</div>
+              <div className="w-rate-bar"><div className="w-bar-fill" style={{ width: `${fill}%` }} /></div>
+              <div className="w-rate-stat">
+                {!stars && <div className="w-v-count">{votes.length ? count : '—'}</div>}
+                <div>{votes.length ? `${percent}%` : '—'}</div>
+              </div>
+            </div>
+          )
+        })}
       </div>
     )
-  })
-
-  const renderRatingDistribution = useConstCallback(() => {
-    if (mode === 'updown') {
-      return renderUpDownRatingDistribution()
-    } else if (mode === 'stars') {
-      return renderStarsRatingDistribution()
-    } else {
-      return null
-    }
-  })
-
-  const renderVoteDate = useConstCallback((date?: string) => {
-    if (!date) {
-      return null
-    }
-
-    return (
-      <>
-        &nbsp;
-        <span className="admin-vote-date">({date === 'migrated' ? t('articles.rating.migrated') : formatDate(new Date(date))})</span>
-      </>
-    )
-  })
-
-  interface VotesGroup {
-    name: string
-    index: number
-    votes: ModuleRateVote[]
-    isUngrouped: boolean
   }
 
-  const sortVotes = useConstCallback((votes: ModuleRateVote[]) => {
-    const groups: Array<VotesGroup> = []
-    votes.forEach(vote => {
-      if (vote.visualGroup) {
-        const existingGroup = groups.find(x => x.name === vote.visualGroup)
-        if (!existingGroup) {
-          groups.push({
-            name: vote.visualGroup,
-            index: vote.visualGroupIndex || 0,
-            votes: [vote],
-            isUngrouped: false,
-          })
-        } else {
-          existingGroup.votes.push(vote)
-        }
+  function displayVoteGroups() {
+    const groups = new Map<string, { name: string; index: number; votes: ModuleRateVote[] }>()
+    const others: ModuleRateVote[] = []
+    for (const vote of votes ?? noVotes) {
+      if (!vote.visualGroup) {
+        others.push(vote)
+      } else if (groups.has(vote.visualGroup)) {
+        groups.get(vote.visualGroup)!.votes.push(vote)
+      } else {
+        groups.set(vote.visualGroup, { name: vote.visualGroup, index: vote.visualGroupIndex ?? 0, votes: [vote] })
       }
-    })
-    groups.sort((a, b) => {
-      if (a.index < b.index) return -1
-      if (a.index > b.index) return 1
-      return a.name.localeCompare(b.name)
-    })
-    const otherVotes = votes.filter(x => !x.visualGroup)
-    if (otherVotes.length) {
-      groups.push({
-        name: t('articles.rating.other-voters'),
-        index: -1,
-        votes: otherVotes,
-        isUngrouped: true,
-      })
     }
-    return groups
-  })
-
-  const renderCombinedVoteRating = useConstCallback((votes: ModuleRateVote[]) => {
-    if (mode === 'updown') {
-      return votes.reduce((acc, vote) => (acc + vote.value > 0 ? 1 : -1), 0)
-    } else if (mode === 'stars') {
-      const votesCount = votes.length
-      const votesTotal = votes.reduce((acc, vote) => acc + vote.value, 0)
-      if (!votesCount) {
-        return '—'
-      }
-      return sprintf('%.1f', votesTotal / votesCount)
-    } else {
-      return '—'
-    }
-  })
+    const ordered = Array.from(groups.values()).sort((a, b) => a.index - b.index || a.name.localeCompare(b.name))
+    if (others.length) ordered.push({ name: t('articles.rating.other-voters'), index: -1, votes: others })
+    return ordered.map((group, index) => {
+      const total = group.votes.reduce((sum, vote) => sum + vote.value, 0)
+      return (
+        <React.Fragment key={index}>
+          <h2>{group.name} ({mode === 'stars' ? sprintf('%.1f', total / group.votes.length) : total})</h2>
+          {group.votes.map((vote, i) => (
+            <React.Fragment key={vote.user.id ?? i}>
+              <UserView data={vote.user} />
+              &nbsp;{mode === 'stars' ? sprintf('%.1f', vote.value) : <VoteMark value={vote.value} />}
+              {vote.date && (
+                <span className="admin-vote-date">
+                  &nbsp;({vote.date === 'migrated' ? t('articles.rating.migrated') : formatDate(new Date(vote.date))})
+                </span>
+              )}
+              <br />
+            </React.Fragment>
+          ))}
+        </React.Fragment>
+      )
+    })
+  }
 
   return (
     <Styles>
-      {error && (
-        <WikidotModal buttons={[{ title: t('articles.rating.error-dismiss'), onClick: onCloseError }]} isError>
-          <p>
-            <strong>{t('articles.rating.error-label')}</strong> {error}
-          </p>
-        </WikidotModal>
-      )}
       {deleting && (
         <WikidotModal
           buttons={[
-            { title: t('articles.rating.reset-cancel'), onClick: onCancelClearRating },
-            { title: t('articles.rating.reset-confirm'), onClick: onClearRating },
+            { title: t('articles.rating.reset-cancel'), onClick: () => setDeleting(false) },
+            { title: t('articles.rating.reset-confirm'), onClick: () => { setDeleting(false); void save(null, true) } },
           ]}
         >
           <h1>{t('articles.rating.reset-title')}</h1>
           <p>{t('articles.rating.reset-note')}</p>
         </WikidotModal>
       )}
-      <a className="action-area-close btn btn-danger" href="#" onClick={onClose}>
+      <a className="action-area-close btn btn-danger" href="#" onClick={e => { e.preventDefault(); e.stopPropagation(); onClose() }}>
         <RatingIcon mark="cross" size={14} />
         {t('articles.rating.close')}
       </a>
       <h1>{t('articles.rating.title')}</h1>
-      <div className="article-rating-widgets-area" role="group" aria-label={t('articles.rating.rate-label')}>
-        {renderRating()}
-        {renderRatingDistribution()}
-      </div>
-      <div id="who-rated-page-area" className={`${loading ? 'loading' : ''}`}>
-        {loading && <Loader className="loader" />}
-        {sortVotes(votes).map((group: VotesGroup, i: number) => (
-          <React.Fragment key={i}>
-            <h2>
-              {group.name} ({renderCombinedVoteRating(group.votes)})
-            </h2>
-            {group.votes.map((vote, i) => (
-              <React.Fragment key={i}>
-                <UserView data={vote.user} />
-                &nbsp;{renderUserVote(vote.value)}
-                {renderVoteDate(vote.date)}
-                <br />
-              </React.Fragment>
-            ))}
-          </React.Fragment>
-        ))}
+      {mode !== 'disabled' && (
+        <div className="article-rating-widgets-area" role="group" aria-label={t('articles.rating.rate-label')} aria-busy={saving}>
+          <div>
+            {mode === 'updown' ? upDownButtons() : starControls()}
+            {canResetVotes && (
+              <button className="w-rating-clear-rating-button" type="button" aria-disabled={saving || !voteCount}
+                onClick={() => { if (!saving && voteCount) setDeleting(true) }}>
+                {t('articles.rating.reset')}
+              </button>
+            )}
+          </div>
+          {renderDistribution()}
+        </div>
+      )}
+      {mode !== 'disabled' && !canRate && (
+        <p className="mw-rating-note">
+          {isAnonymous ? <a href={`/-/login?to=${encodeURIComponent(window.location.href)}`}>{t('articles.rating.login')}</a>
+            : t('articles.rating.read-only')}
+        </p>
+      )}
+      {mode === 'disabled' && <p className="mw-rating-note">{t('articles.rating.disabled')}</p>}
+      {saving && <p className="mw-rating-note" role="status">{t('articles.rating.saving')}</p>}
+      {failure && (
+        <div className="mw-rating-note" role="alert">
+          <span>{failure.message}</span>{' '}
+          <button type="button" className="w-rating-clear-rating-button" disabled={saving || loading} onClick={reload}>
+            {t('articles.rating.reload')}
+          </button>
+        </div>
+      )}
+      <div id="who-rated-page-area" className={loading && !votes ? 'loading' : undefined} aria-busy={loading}>
+        {loading && !votes && <Loader className="loader" />}
+        {displayVoteGroups()}
       </div>
     </Styles>
   )

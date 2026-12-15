@@ -97,7 +97,9 @@ export default function SubsiteRoles({ site, busy, setBusy }: Props) {
       setMessage(label(assignment ? 'revoked' : 'granted', details))
     } catch (err) {
       const stale = !(err instanceof APIError) || !err.status || err.status >= 500 || [401, 403, 404, 409].includes(err.status)
-      if (stale) setPage(undefined)
+      // A last-admin refusal does not invalidate the list. Keep the form available to add a replacement.
+      const needsReplacement = err instanceof APIError && err.status === 409 && err.fields?.reason === 'last_admin'
+      if (stale && !needsReplacement) setPage(undefined)
       setError(failure(err, 'role_failed'))
     } finally {
       setBusy(false)

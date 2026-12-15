@@ -38,7 +38,7 @@ def workbench(page, output):
     for group in ("wiki", "community", "content"):
         expect(panel.locator(f'[data-group="{group}"]')).to_be_visible()
     for name, path in (("主题管理", "/-/console/themes"), ("顶部导航", "/nav:top/edit/true"),
-                       ("侧栏导航", "/nav:side/edit/true"), ("最近更新", "/-/console/pages"),
+                       ("侧栏导航", "/nav:side/edit/true"), ("页面管理", "/-/console/pages"),
                        ("社区博客", BLOG)):
         expect(panel.get_by_role("link", name=name, exact=True)).to_have_attribute("href", path)
     responsive(page, "workbench", output)

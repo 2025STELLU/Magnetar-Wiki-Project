@@ -59,6 +59,31 @@ func TestRenderSearchLeavesTheModuleParamsUntrimmed(t *testing.T) {
 	}
 }
 
+func TestSearchAddressOwnerIsOnlyTheOuterSiteSearch(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		cat    string
+		depth  int
+		wanted bool
+	}{
+		{"site", "search", 0, true},
+		{"site", "search", 1, false},
+		{"embedded", "_default", 0, false},
+	} {
+		pc := page.NewContext(&db.Article{ID: 1, Name: tc.name, Category: tc.cat}, nil, nil, nil)
+		pc.Depth = tc.depth
+		html, err := renderSearch(module.Env{Page: pc}, map[string]string{"q": "  preset  "}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		marked := strings.Contains(html, `&quot;siteSearch&quot;: true`)
+		defaulted := strings.Contains(html, `&quot;defaultQ&quot;: &quot;preset&quot;`)
+		if marked != tc.wanted || defaulted != tc.wanted {
+			t.Errorf("%s:%s depth %d: wanted address owner %t, got %s", tc.cat, tc.name, tc.depth, tc.wanted, html)
+		}
+	}
+}
+
 func TestSearchExcerptStaysAroundTheWord(t *testing.T) {
 	body := "title\n\n" + strings.Repeat("a", 300) + " needle " + strings.Repeat("b", 300)
 

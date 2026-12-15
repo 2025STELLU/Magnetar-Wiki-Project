@@ -1,5 +1,13 @@
 {{if .AllowCreate}}
     <div id="create-new-page" data-config="{{esc .Options}}"></div>
 {{else}}
-    <p id="404-message">{{.Message}}
+    <section class="mw-missing" aria-labelledby="mw-missing-title">
+        <span class="mw-missing-code" aria-hidden="true">404</span>
+        <h1 id="mw-missing-title">{{esc .Heading}}</h1>
+        <p id="404-message" class="mw-missing-message">{{.Message}}</p>
+        <div class="mw-missing-actions">
+            <a href="/search:site">{{esc .Search}}</a>
+            <a href="/">{{esc .Home}}</a>
+        </div>
+    </section>
 {{end}}

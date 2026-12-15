@@ -1,8 +1,9 @@
 import * as React from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { highlightWords } from '~util/highlight-words'
 import { t } from '~util/i18n'
 import Loader from '~util/loader'
+import { emptySearch, isSiteSearchPath, readSiteSearch, SearchCriteria, siteSearchURL } from '~util/site-search'
 import { searchModule, SearchResultItem } from '../api/search-module'
 import useConstCallback from '../util/const-callback'
 import formatDate from '../util/date-format'
@@ -16,6 +17,12 @@ interface Props {
   author?: string
   datefrom?: string
   dateto?: string
+  ownsAddress?: boolean
+  defaultQ?: string
+}
+
+function filterCount({ author, tags, category, datefrom, dateto }: SearchCriteria): number {
+  return [author, tags, category, datefrom, dateto].filter(value => value.trim()).length
 }
 
 function parseTime(s: string | null): Date | null {
@@ -57,13 +64,18 @@ const SearchModule: React.FC<Props> = ({
   author: initialAuthor,
   datefrom: initialDateFrom,
   dateto: initialDateTo,
+  ownsAddress = false,
+  defaultQ,
 }) => {
-  const [q, setQ] = useState(initialQ || '')
-  const [author, setAuthor] = useState(initialAuthor || '')
-  const [tags, setTags] = useState(defaultTags || '')
-  const [category, setCategory] = useState(defaultCategory || '')
-  const [dateFrom, setDateFrom] = useState(initialDateFrom || '')
-  const [dateTo, setDateTo] = useState(initialDateTo || '')
+  const defaults = { ...emptySearch, q: defaultQ || '', tags: defaultTags || '', category: defaultCategory || '' }
+  const [criteria, setCriteria] = useState<SearchCriteria>(() => ownsAddress
+    ? readSiteSearch(new URL(location.href), defaults)
+    : { ...defaults, q: initialQ || '', author: initialAuthor || '', datefrom: initialDateFrom || '', dateto: initialDateTo || '' })
+  const { q, author, tags, category, datefrom: dateFrom, dateto: dateTo } = criteria
+  const [filtersOpen, setFiltersOpen] = useState(() => filterCount(criteria) > 0)
+  const filtersId = useId()
+  const activeFilters = filterCount(criteria)
+  const addressDirty = useRef(false)
 
   const [results, setResults] = useState<SearchResultItem[]>([])
   const [loading, setLoading] = useState(false)
@@ -78,13 +90,41 @@ const SearchModule: React.FC<Props> = ({
   const hasCriteria = !!(q.trim() || author.trim() || tags.trim() || category.trim() || dateFrom || dateTo)
   const invalidDates = !!(dateFrom && dateTo && dateFrom > dateTo)
 
+  const persistAddress = useConstCallback((next: SearchCriteria) => {
+    if (!ownsAddress || !isSiteSearchPath(location.pathname)) return
+    const current = new URL(location.href)
+    const url = siteSearchURL(current, next, defaults)
+    if (url.href === current.href) return
+    try {
+      // Each established search replaces this page entry; typing is not navigation.
+      history.replaceState(history.state, '', url)
+    } catch {
+      // The search still works in contexts that restrict history mutations.
+    }
+  })
+  const restoreAddress = useConstCallback(() => {
+    if (!isSiteSearchPath(location.pathname)) return
+    const restored = readSiteSearch(new URL(location.href), defaults)
+    addressDirty.current = false
+    setCriteria(restored)
+    setFiltersOpen(filterCount(restored) > 0)
+  })
+  useEffect(() => {
+    if (!ownsAddress) return
+    window.addEventListener('popstate', restoreAddress)
+    return () => window.removeEventListener('popstate', restoreAddress)
+  }, [ownsAddress, restoreAddress])
+
+  const change = (field: keyof SearchCriteria, value: string) => {
+    if (criteria[field] === value) return
+    addressDirty.current = true
+    setCriteria(previous => ({ ...previous, [field]: value }))
+  }
+
   const reset = () => {
-    setQ('')
-    setTags('')
-    setAuthor('')
-    setCategory('')
-    setDateFrom('')
-    setDateTo('')
+    addressDirty.current = false
+    persistAddress(emptySearch)
+    setCriteria(emptySearch)
     input.current?.focus()
   }
 
@@ -130,13 +170,24 @@ const SearchModule: React.FC<Props> = ({
     setLoadingMore(false)
     setError(null)
     setLoading(hasCriteria && !invalidDates)
-    if (!hasCriteria || invalidDates) return
-    const timer = setTimeout(() => runSearch(0, false), 300)
+    const syncAddress = () => {
+      if (!addressDirty.current) return
+      addressDirty.current = false
+      persistAddress(criteria)
+    }
+    if (!hasCriteria || invalidDates) {
+      syncAddress()
+      return
+    }
+    const timer = setTimeout(() => {
+      syncAddress()
+      runSearch(0, false)
+    }, 300)
     return () => {
       clearTimeout(timer)
       seq.current++
     }
-  }, [q, author, tags, category, dateFrom, dateTo])
+  }, [criteria, hasCriteria, invalidDates, persistAddress, runSearch])
 
   const onLoadMore = useConstCallback(() => runSearch(results.length, true))
 
@@ -150,35 +201,52 @@ const SearchModule: React.FC<Props> = ({
           aria-label={t('search.label')}
           value={q}
           placeholder={placeholder || t('search.placeholder')}
-          onChange={e => setQ(e.target.value)}
+          onChange={e => change('q', e.target.value)}
         />
         <button className="w-search-reset" type="button" disabled={!hasCriteria && !q && !tags && !author && !category} onClick={reset}>
           {t('search.reset')}
         </button>
       </div>
 
-      <div className="w-search-filters" role="group" aria-label={t('search.filters')}>
-        <SearchSuggestInput field="author" value={author} placeholder={t('search.author-placeholder')} onChange={setAuthor} />
-        <SearchSuggestInput field="tags" value={tags} placeholder={t('search.tags-placeholder')} onChange={setTags} />
-        <SearchSuggestInput field="category" value={category} placeholder={t('search.category-placeholder')} onChange={setCategory} />
+      <button
+        className="w-search-filter-toggle"
+        type="button"
+        aria-expanded={filtersOpen}
+        aria-controls={filtersId}
+        aria-label={activeFilters ? t('search.filters-active', { count: activeFilters }) : undefined}
+        onClick={() => setFiltersOpen(open => !open)}
+      >
+        <span>{t('search.filters')}</span>
+        {!!activeFilters && <span className="w-search-filter-count" aria-hidden="true">{activeFilters}</span>}
+        <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none">
+          <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      <div id={filtersId} className="w-search-filters" data-open={filtersOpen} role="group" aria-label={t('search.filters')}>
+        <SearchSuggestInput field="author" value={author} placeholder={t('search.author-placeholder')} onChange={value => change('author', value)} />
+        <SearchSuggestInput field="tags" value={tags} placeholder={t('search.tags-placeholder')} onChange={value => change('tags', value)} />
+        <SearchSuggestInput field="category" value={category} placeholder={t('search.category-placeholder')} onChange={value => change('category', value)} />
         <div className="w-search-dates">
-          <input
-            className="w-search-filter w-search-date"
-            type="date"
-            aria-label={t('search.date-from')}
-            aria-invalid={invalidDates}
-            value={dateFrom}
-            onChange={e => setDateFrom(e.target.value)}
-          />
-          <span className="w-search-date-sep">–</span>
-          <input
-            className="w-search-filter w-search-date"
-            type="date"
-            aria-label={t('search.date-to')}
-            aria-invalid={invalidDates}
-            value={dateTo}
-            onChange={e => setDateTo(e.target.value)}
-          />
+          <label className="w-search-date-field">
+            <span>{t('search.date-from')}</span>
+            <input
+              className="w-search-filter w-search-date"
+              type="date"
+              aria-invalid={invalidDates}
+              value={dateFrom}
+              onChange={e => change('datefrom', e.target.value)}
+            />
+          </label>
+          <label className="w-search-date-field">
+            <span>{t('search.date-to')}</span>
+            <input
+              className="w-search-filter w-search-date"
+              type="date"
+              aria-invalid={invalidDates}
+              value={dateTo}
+              onChange={e => change('dateto', e.target.value)}
+            />
+          </label>
         </div>
       </div>
 
@@ -217,10 +285,12 @@ const SearchModule: React.FC<Props> = ({
           <div className="w-search-results">
             {results.map((r, i) => (
               <div className="w-search-result" key={`${r.url}-${i}`}>
-                <a className="w-search-result-title" href={r.url}>
-                  {highlightWords(r.title, r.words)}
+                <a className="w-search-result-link" href={r.url} aria-labelledby={`${filtersId}-result-${i}`}>
+                  <span className="w-search-result-title" id={`${filtersId}-result-${i}`}>
+                    {highlightWords(r.title, r.words)}
+                  </span>
+                  {r.excerpt && <span className="w-search-result-excerpt">{highlightWords(r.excerpt, r.words)}</span>}
                 </a>
-                <div className="w-search-result-excerpt">{highlightWords(r.excerpt, r.words)}</div>
                 <div className="w-search-result-meta">
                   {r.author && (
                     <a className="w-search-result-author" href={r.author.url}>
