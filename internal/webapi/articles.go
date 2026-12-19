@@ -24,12 +24,13 @@ import (
 const ArticlesPrefix = "/pw-api/articles/"
 
 const (
-	tailLinks   = "links"
-	tailVersion = "version"
-	tailVotes   = "votes"
-	tailLog     = "log"
-	tailThanks  = "thanks"
-	tailFiles   = "files"
+	tailLinks           = "links"
+	tailVersion         = "version"
+	tailVotes           = "votes"
+	tailLog             = "log"
+	tailThanks          = "thanks"
+	tailFiles           = "files"
+	tailAttributedFiles = "files-attributed"
 )
 
 type Articles struct {
@@ -81,6 +82,8 @@ func (h *Articles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.answer(w, r, loc, name, h.files)
 	case tail == tailFiles && r.Method == http.MethodPost:
 		h.answer(w, r, loc, name, h.upload)
+	case tail == tailAttributedFiles && r.Method == http.MethodPost:
+		h.answer(w, r, loc, name, h.uploadAttributed)
 	default:
 		h.next.ServeHTTP(w, r)
 	}

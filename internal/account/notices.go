@@ -45,8 +45,8 @@ func (d Deps) sendVerification(r *http.Request, loc *i18n.Localizer, user *db.Us
 		loc.T("email.verify-body", "name", user.DisplayLabel(), "link", url, "site", d.siteTitle(r.Context())))
 }
 
-func (d Deps) sendApproval(r *http.Request, loc *i18n.Localizer, user *db.User, to, pending string) error {
-	url := d.link(r, purposeApprove, user.ID, token.Custom(purposeApprove, id(user.ID), lower(pending)))
+func (d Deps) sendApproval(r *http.Request, loc *i18n.Localizer, user *db.User, to, pending, revision string) error {
+	url := d.link(r, purposeApprove, user.ID, emailPendingValue(purposeApprove, user.ID, pending, revision))
 	return d.Mail.Send(r.Context(), []string{to},
 		loc.T("email.approve-subject", "site", d.siteTitle(r.Context())),
 		loc.T("email.approve-body", "name", user.DisplayLabel(), "email", pending, "link", url, "site", d.siteTitle(r.Context())))

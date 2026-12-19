@@ -326,6 +326,8 @@ type Signup struct {
 	Sent      bool
 	CSRF      string
 	Error     string
+
+	EmailChallenge string
 }
 
 type Notice struct {
@@ -377,6 +379,9 @@ type ProfileEdit struct {
 	EmailVerified bool
 	EmailPending  string
 	CanRename     bool
+
+	EmailChallenge        string
+	EmailChallengePurpose string
 
 	Tab  string
 	Tabs []ProfileTab
@@ -450,6 +455,7 @@ type signupView struct {
 
 func (v signupView) T(id string, args ...any) string { return v.r.loc.T(id, args...) }
 func (v signupView) Asset(name string) string        { return v.r.assets.URL(name) }
+func (v signupView) EmailChallengeDone() string      { return "/-/login" }
 
 type acceptView struct {
 	Accept
@@ -476,6 +482,7 @@ func (v profileEditView) T(id string, args ...any) string { return v.r.loc.T(id,
 func (v profileEditView) Asset(name string) string        { return v.r.assets.URL(name) }
 func (v profileEditView) Initial() string                 { return initial(v.DisplayName) }
 func (v profileEditView) Nav() []ProfileTab               { return v.r.personalNav(v.ProfileURL, navEdit) }
+func (v profileEditView) EmailChallengeDone() string      { return "/-/profile/edit?tab=email" }
 
 type systemView struct {
 	System

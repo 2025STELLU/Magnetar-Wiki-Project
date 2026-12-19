@@ -34,6 +34,8 @@ var _ http.Handler = (*SignupHandler)(nil)
 func NewSignup(d Deps) *SignupHandler { return &SignupHandler{deps: d} }
 
 func (h *SignupHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
 	switch r.URL.Path {
 	case CheckPath:
 		h.check(w, r)
@@ -120,12 +122,8 @@ func (h *SignupHandler) register(w http.ResponseWriter, r *http.Request, loc *i1
 		form.Error = loc.T("signup.error-email-invalid")
 		return false, nil
 	}
-	held, err := h.deps.DB.VerifiedEmailTaken(ctx, form.Email, 0)
-	if err != nil {
-		return false, err
-	}
-	if held {
-		form.Error = loc.T("signup.error-email-taken")
+	if current.EmailPolicy == db.EmailAtSignup && !h.deps.emailCodeReady() {
+		form.Error = loc.T("email.code-unavailable")
 		return false, nil
 	}
 
@@ -204,14 +202,7 @@ func (h *SignupHandler) register(w http.ResponseWriter, r *http.Request, loc *i1
 	if err != nil {
 		return false, err
 	}
-	if err := h.deps.sendVerification(r, loc, user, db.AccountEmail{Email: form.Email}); err != nil {
-		return false, err
-	}
-	if current.EmailPolicy == db.EmailAtSignup {
-		form.Sent = true
-		return false, nil
-	}
-	return true, h.deps.signIn(ctx, w, r, user)
+	return h.finishEmailSignup(w, r, loc, current, form, user)
 }
 
 func (h *SignupHandler) claim(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer,
@@ -248,14 +239,7 @@ func (h *SignupHandler) claim(w http.ResponseWriter, r *http.Request, loc *i18n.
 	if err != nil {
 		return false, err
 	}
-	if err := h.deps.sendVerification(r, loc, user, db.AccountEmail{Email: form.Email}); err != nil {
-		return false, err
-	}
-	if current.EmailPolicy == db.EmailAtSignup {
-		form.Sent = true
-		return false, nil
-	}
-	return true, h.deps.signIn(ctx, w, r, user)
+	return h.finishEmailSignup(w, r, loc, current, form, user)
 }
 
 func (h *SignupHandler) grant(ctx context.Context, configured *int64, userID int64) error {

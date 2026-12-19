@@ -21,7 +21,7 @@ status: 200
                 [module-forumcategory-sort]
                 <div>
                     
-                        <span class="btn btn-primary disabled btn-small btn-sm"><strong>[module-forumcategory-sort-reply]</strong></span>
+                        <span class="btn btn-primary disabled btn-small btn-sm" aria-current="true"><strong>[module-forumcategory-sort-reply]</strong></span>
                     
                     <br>
                     
@@ -208,7 +208,7 @@ status: 200
                     
                     <br>
                     
-                        <span class="btn btn-primary disabled btn-small btn-sm"><strong>[module-forumcategory-sort-start]</strong></span>
+                        <span class="btn btn-primary disabled btn-small btn-sm" aria-current="true"><strong>[module-forumcategory-sort-start]</strong></span>
                     
                 </div>
             </div>
@@ -387,7 +387,7 @@ status: 200
                 [module-forumcategory-sort]
                 <div>
                     
-                        <span class="btn btn-primary disabled btn-small btn-sm"><strong>[module-forumcategory-sort-reply]</strong></span>
+                        <span class="btn btn-primary disabled btn-small btn-sm" aria-current="true"><strong>[module-forumcategory-sort-reply]</strong></span>
                     
                     <br>
                     
@@ -570,7 +570,7 @@ status: 200
                 [module-forumcategory-sort]
                 <div>
                     
-                        <span class="btn btn-primary disabled btn-small btn-sm"><strong>[module-forumcategory-sort-reply]</strong></span>
+                        <span class="btn btn-primary disabled btn-small btn-sm" aria-current="true"><strong>[module-forumcategory-sort-reply]</strong></span>
                     
                     <br>
                     
@@ -753,7 +753,7 @@ status: 200
                 [module-forumcategory-sort]
                 <div>
                     
-                        <span class="btn btn-primary disabled btn-small btn-sm"><strong>[module-forumcategory-sort-reply]</strong></span>
+                        <span class="btn btn-primary disabled btn-small btn-sm" aria-current="true"><strong>[module-forumcategory-sort-reply]</strong></span>
                     
                     <br>
                     
@@ -799,7 +799,7 @@ status: 200
                 [module-forumcategory-sort]
                 <div>
                     
-                        <span class="btn btn-primary disabled btn-small btn-sm"><strong>[module-forumcategory-sort-reply]</strong></span>
+                        <span class="btn btn-primary disabled btn-small btn-sm" aria-current="true"><strong>[module-forumcategory-sort-reply]</strong></span>
                     
                     <br>
                     
@@ -1311,7 +1311,7 @@ status: 200
                 [module-forumcategory-sort]
                 <div>
                     
-                        <span class="btn btn-primary disabled btn-small btn-sm"><strong>[module-forumcategory-sort-reply]</strong></span>
+                        <span class="btn btn-primary disabled btn-small btn-sm" aria-current="true"><strong>[module-forumcategory-sort-reply]</strong></span>
                     
                     <br>
                     
@@ -2295,7 +2295,7 @@ status: 200
                 [module-forumcategory-sort]
                 <div>
                     
-                        <span class="btn btn-primary disabled btn-small btn-sm"><strong>[module-forumcategory-sort-reply]</strong></span>
+                        <span class="btn btn-primary disabled btn-small btn-sm" aria-current="true"><strong>[module-forumcategory-sort-reply]</strong></span>
                     
                     <br>
                     
@@ -2424,7 +2424,7 @@ status: 200
                 [module-forumcategory-sort]
                 <div>
                     
-                        <span class="btn btn-primary disabled btn-small btn-sm"><strong>[module-forumcategory-sort-reply]</strong></span>
+                        <span class="btn btn-primary disabled btn-small btn-sm" aria-current="true"><strong>[module-forumcategory-sort-reply]</strong></span>
                     
                     <br>
                     
@@ -2553,7 +2553,7 @@ status: 200
                 [module-forumcategory-sort]
                 <div>
                     
-                        <span class="btn btn-primary disabled btn-small btn-sm"><strong>[module-forumcategory-sort-reply]</strong></span>
+                        <span class="btn btn-primary disabled btn-small btn-sm" aria-current="true"><strong>[module-forumcategory-sort-reply]</strong></span>
                     
                     <br>
                     
@@ -3537,7 +3537,7 @@ status: 200
                 [module-forumcategory-sort]
                 <div>
                     
-                        <span class="btn btn-primary disabled btn-small btn-sm"><strong>[module-forumcategory-sort-reply]</strong></span>
+                        <span class="btn btn-primary disabled btn-small btn-sm" aria-current="true"><strong>[module-forumcategory-sort-reply]</strong></span>
                     
                     <br>
                     
@@ -4521,7 +4521,7 @@ status: 200
                 [module-forumcategory-sort]
                 <div>
                     
-                        <span class="btn btn-primary disabled btn-small btn-sm"><strong>[module-forumcategory-sort-reply]</strong></span>
+                        <span class="btn btn-primary disabled btn-small btn-sm" aria-current="true"><strong>[module-forumcategory-sort-reply]</strong></span>
                     
                     <br>
                     

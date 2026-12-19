@@ -279,30 +279,41 @@ func (h *EditHandler) page(r *http.Request, loc *i18n.Localizer, current *db.Sit
 	if err != nil {
 		return "", err
 	}
+	tab := settingsTab(r)
+	var challengeID, challengePurpose string
+	if tab == shell.SettingsTabEmail {
+		challengeID, challengePurpose, err = h.deps.DB.ActiveEmailChallenge(r.Context(), current.ID, viewer.ID, time.Now())
+		if err != nil {
+			return "", err
+		}
+	}
+
 	renamedAt, err := h.deps.DB.UsernameChangedAt(r.Context(), viewer.ID)
 	if err != nil {
 		return "", err
 	}
 
 	data := shell.ProfileEdit{
-		AuthIcon:       authIcon(current),
-		DisplayName:    displayName(profile),
-		Avatar:         avatar(profile),
-		ProfileURL:     Prefix + url.PathEscape(profile.Username),
-		FullName:       strings.TrimSpace(profile.FirstName + " " + profile.LastName),
-		Bio:            profile.Bio,
-		AdvancedEditor: pageconfig.PreferenceEnabled(raw),
-		Language:       viewer.Language,
-		Languages:      h.deps.Bundle.Choices(),
-		Email:          state.Email,
-		EmailVerified:  state.VerifiedAt != nil,
-		EmailPending:   state.Pending,
-		CanRename:      renamedAt == nil || time.Since(*renamedAt) >= account.RenameCooldown,
-		Said:           account.Outcome(r.URL.Query().Get("said")),
-		Tab:            settingsTab(r),
-		CSRF:           token,
-		Error:          problem,
-		Saved:          problem == "" && r.URL.Query().Get("saved") == "1",
+		AuthIcon:              authIcon(current),
+		DisplayName:           displayName(profile),
+		Avatar:                avatar(profile),
+		ProfileURL:            Prefix + url.PathEscape(profile.Username),
+		FullName:              strings.TrimSpace(profile.FirstName + " " + profile.LastName),
+		Bio:                   profile.Bio,
+		AdvancedEditor:        pageconfig.PreferenceEnabled(raw),
+		Language:              viewer.Language,
+		Languages:             h.deps.Bundle.Choices(),
+		Email:                 state.Email,
+		EmailVerified:         state.VerifiedAt != nil,
+		EmailPending:          state.Pending,
+		EmailChallenge:        challengeID,
+		EmailChallengePurpose: challengePurpose,
+		CanRename:             renamedAt == nil || time.Since(*renamedAt) >= account.RenameCooldown,
+		Said:                  account.Outcome(r.URL.Query().Get("said")),
+		Tab:                   tab,
+		CSRF:                  token,
+		Error:                 problem,
+		Saved:                 problem == "" && r.URL.Query().Get("saved") == "1",
 	}
 
 	return h.renderSettings(r, loc, current, data)

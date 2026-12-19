@@ -22,6 +22,15 @@ import (
 // The old /-/admin pages stay untouched as a fallback.
 const ConsolePrefix = "/pw-api/console/"
 
+// ConsoleMailStatus classifies SMTP config without probing a relay.
+type ConsoleMailStatus string
+
+const (
+	ConsoleMailDisabled      ConsoleMailStatus = "disabled"
+	ConsoleMailInvalid       ConsoleMailStatus = "invalid"
+	ConsoleMailTLSConfigured ConsoleMailStatus = "tls-configured"
+)
+
 type Console struct {
 	deps Deps
 	next http.Handler
@@ -113,13 +122,27 @@ func (h *Console) overview(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 	}
 	out = append(out, wikijson.Field{Key: "tools", Value: tools},
 		wikijson.Field{Key: "edit_pages", Value: h.workbenchPages(r, subject, held)})
-	body, err := wikijson.Marshal(out)
+	body, err := wikijson.Marshal(consoleMailStatus(out, subject, h.deps.PlatformMailStatus))
 	if err != nil {
 		h.deps.log().Error("marshal console overview", "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
 		return
 	}
 	writeJSON(w, http.StatusOK, body)
+}
+
+// An ordinary admin's ManageSite grant is not an instance superuser grant.
+func consoleMailStatus(out wikijson.Object, subject perms.Subject, status ConsoleMailStatus) wikijson.Object {
+	if subject.Anonymous || subject.UserID <= 0 || !subject.Active || !subject.Superuser {
+		return out
+	}
+	switch status {
+	case ConsoleMailDisabled, ConsoleMailInvalid, ConsoleMailTLSConfigured:
+		return append(out, wikijson.Field{Key: "mail_status", Value: string(status)})
+	default:
+		// Never echo an unknown or accidentally detailed configuration value.
+		return out
+	}
 }
 
 func consoleTools(held, blog perms.Set) []string {

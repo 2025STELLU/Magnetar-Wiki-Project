@@ -239,3 +239,7 @@ body.wikit-page .system-content .content .mw-account :is(.auth-column,.app-shell
 }
 @keyframes mw-account-open { from { opacity: 0; transform: translateY(8px); } }
 @keyframes mw-account-orbit { to { transform: rotate(180deg); } }
+
+.mw-account .profile-email-challenge { margin-top: 24px; }
+.mw-account .email-challenge .email-code-status { min-height: 1.45em; margin: 8px 0 0; }
+.mw-account .email-challenge .email-code-status.is-error { color: var(--danger); }

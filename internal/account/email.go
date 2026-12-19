@@ -36,6 +36,12 @@ var _ http.Handler = (*EmailHandler)(nil)
 func NewEmail(d Deps) *EmailHandler { return &EmailHandler{deps: d} }
 
 func (h *EmailHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == EmailVerifyCodePath || r.URL.Path == EmailResendCodePath {
+		h.code(w, r)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
 	rest, ok := strings.CutPrefix(r.URL.Path, EmailPrefix)
 	if !ok {
 		h.deps.notFound(w, r)
@@ -129,13 +135,16 @@ func (h *EmailHandler) act(r *http.Request, purpose, uid, secret string) (string
 		return "verified", nil
 
 	case purposeApprove:
-		if state.Pending == "" || !h.deps.Tokens.Check(secret, token.Custom(purposeApprove, id(user.ID), lower(state.Pending)), now) {
+		if state.Pending == "" || !h.deps.Tokens.Check(secret, emailPendingValue(purposeApprove, user.ID, state.Pending, state.PendingRevision), now) {
 			return "dead", nil
 		}
-		return "approved", h.deps.sendActivation(r, h.loc(ctx), user, state.Pending)
+		if _, err := h.deps.startEmailCode(r, h.loc(ctx), user, db.EmailCodeActivate, state.Pending, state.PendingRevision); err != nil {
+			return "code-unavailable", nil
+		}
+		return "approved", nil
 
 	case purposeActivate:
-		if state.Pending == "" || !h.deps.Tokens.Check(secret, token.Custom(purposeActivate, id(user.ID), lower(state.Pending)), now) {
+		if state.Pending == "" || !h.deps.Tokens.Check(secret, emailPendingValue(purposeActivate, user.ID, state.Pending, state.PendingRevision), now) {
 			return "dead", nil
 		}
 		taken, err := h.deps.DB.VerifiedEmailTaken(ctx, state.Pending, user.ID)
@@ -146,7 +155,7 @@ func (h *EmailHandler) act(r *http.Request, purpose, uid, secret string) (string
 			return "taken", nil
 		}
 		pending := state.Pending
-		done, err := h.deps.DB.ApplyPendingEmail(ctx, user.ID, pending, now)
+		done, err := h.deps.DB.ApplyPendingEmailRevision(ctx, user.ID, pending, state.PendingRevision, now)
 		if err != nil || !done {
 			return "dead", err
 		}

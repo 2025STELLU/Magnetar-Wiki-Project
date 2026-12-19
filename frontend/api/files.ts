@@ -1,6 +1,14 @@
 import { wFetch, WRequestUploadProgressHandler } from '../util/fetch-util'
 import { UserData } from './user'
 
+export interface FileAttribution {
+  creator?: string
+  source?: string
+  sourceUrl?: string
+  license?: string
+  licenseUrl?: string
+}
+
 export interface ArticleFile {
   id: number
   name: string
@@ -8,6 +16,7 @@ export interface ArticleFile {
   author: UserData
   mimeType: string
   size: number
+  attribution?: FileAttribution
 }
 
 export interface ArticleFiles {
@@ -17,22 +26,36 @@ export interface ArticleFiles {
   hardLimit: number
   softUsed: number
   hardUsed: number
+  attributionUpload?: boolean
 }
 
 export async function fetchArticleFiles(pageId: string): Promise<ArticleFiles> {
   return await wFetch<ArticleFiles>(`/pw-api/articles/${pageId}/files`)
 }
 
-export async function uploadFile(pageId: string, file: File, fileName: string, uploadProgressHandler?: WRequestUploadProgressHandler) {
-  return await wFetch(`/pw-api/articles/${pageId}/files`, {
+export async function uploadFile(
+  pageId: string,
+  file: File,
+  fileName: string,
+  uploadProgressHandler?: WRequestUploadProgressHandler,
+  attribution?: FileAttribution,
+) {
+  const headers: Record<string, string> = { 'X-File-Name': fileName }
+  const endpoint = attribution ? 'files-attributed' : 'files'
+  if (attribution) {
+    headers['X-File-Attribution'] = JSON.stringify(attribution)
+  }
+  const result = await wFetch<{ attributionAccepted?: boolean }>(`/pw-api/articles/${pageId}/${endpoint}`, {
     method: 'POST',
     backend: 'xhr',
     uploadProgressHandler,
     body: file,
-    headers: {
-      'X-File-Name': fileName,
-    },
+    headers,
   })
+  if (attribution && result?.attributionAccepted !== true) {
+    throw new Error('Attribution was not acknowledged')
+  }
+  return result
 }
 
 export async function renameFile(fileId: number, newFileName: string) {

@@ -1,6 +1,9 @@
 import { wFetch } from '../util/fetch-util'
 
+export type ConsoleMailStatus = 'tls-configured' | 'disabled' | 'invalid'
+
 export interface ConsoleOverview {
+  mail_status?: ConsoleMailStatus
   users?: number
   articles?: number
   pending_reports?: number

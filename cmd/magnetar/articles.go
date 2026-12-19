@@ -116,7 +116,16 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 		Log:         log,
 	})
 	items := localitem.Deps{DB: conn, Engine: engine, Bundle: bundle, Icons: icons, Log: log}
-	api := webapi.Deps{DB: conn, Trust: trust, Engine: engine, Bundle: bundle, Icons: icons,
+	mailStatus := webapi.ConsoleMailDisabled
+	sender, mailErr := mail.Open(mailConfig(cfg.Mail))
+	if mailErr != nil {
+		log.Warn("outbound email disabled: invalid SMTP configuration", "err", mailErr)
+		sender = &mail.Console{Log: log}
+		mailStatus = webapi.ConsoleMailInvalid
+	} else if mail.Ready(sender) {
+		mailStatus = webapi.ConsoleMailTLSConfigured
+	}
+	api := webapi.Deps{DB: conn, Trust: trust, Engine: engine, Bundle: bundle, Icons: icons, PlatformMailStatus: mailStatus,
 		Tokens: token.Generator{Secret: secret},
 		Files:  p.Files(), SoftLimit: size.soft, HardLimit: size.hard, Log: log, SubsiteBase: subsiteBase}
 
@@ -181,7 +190,7 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 		DB: conn, Sessions: store, Engine: engine, Icons: icons, Bundle: bundle,
 		Tokens:   token.Generator{Secret: secret},
 		Verifier: verifier,
-		Mail:     mail.New(mailConfig(cfg.Mail)),
+		Mail:     sender,
 		Assets:   static.NewAssets(assets), Trust: trust, Log: log,
 	}
 	stack.login = account.NewLogin(accounts)
@@ -196,7 +205,7 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	adminPages, err := admin.New(admin.Deps{
 		DB: conn, Bundle: bundle, Assets: static.NewAssets(assets), Files: p.Files(),
 		Tokens: token.Generator{Secret: secret}, Articles: stack.articleAPI,
-		Mail: mail.New(mailConfig(cfg.Mail)), Trust: trust, Updates: board, Log: log, SubsiteBase: subsiteBase,
+		Mail: sender, Trust: trust, Updates: board, Log: log, SubsiteBase: subsiteBase,
 	}, next)
 	if err != nil {
 		return nil, err
@@ -300,17 +309,37 @@ func mailConfig(file config.Mail) mail.Config {
 		filePort = strconv.Itoa(file.Port)
 	}
 	port := envOr(envMailPort, filePort)
+	implicit := switchSetting(envMailImplicit, file.ImplicitTLS)
 	if port == "" {
 		port = defaultMailPort
+		if implicit {
+			port = implicitTLSPort
+		}
+	}
+	implicit = implicit || port == implicitTLSPort
+	// STARTTLS is the default. Only an explicit false can choose plaintext
+	// for an existing anonymous relay; it cannot enable account verification.
+	startTLS := true
+	if file.UseTLS != nil {
+		startTLS = *file.UseTLS
+	}
+	if value := os.Getenv(envMailTLS); value != "" {
+		startTLS = value != "false"
+	}
+	password, passwordFile := file.Password, file.PasswordFile
+	envPassword, envPasswordFile := os.Getenv(envMailPassword), os.Getenv(envMailPasswordFile)
+	if envPassword != "" || envPasswordFile != "" {
+		password, passwordFile = envPassword, envPasswordFile
 	}
 	return mail.Config{
-		Host:     envOr(envMailHost, file.Host),
-		Port:     port,
-		Username: envOr(envMailUser, file.Username),
-		Password: envOr(envMailPassword, file.Password),
-		UseTLS:   switchSetting(envMailTLS, file.UseTLS) || port == implicitTLSPort,
-		Implicit: switchSetting(envMailImplicit, file.ImplicitTLS) || port == implicitTLSPort,
-		From:     envOr(envMailFrom, file.From),
+		Host:         envOr(envMailHost, file.Host),
+		Port:         port,
+		Username:     envOr(envMailUser, file.Username),
+		Password:     password,
+		PasswordFile: passwordFile,
+		UseTLS:       startTLS || implicit,
+		Implicit:     implicit,
+		From:         envOr(envMailFrom, file.From),
 	}
 }
 

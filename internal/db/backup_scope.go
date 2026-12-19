@@ -205,6 +205,8 @@ var rules = map[string]rule{
 	"dynamic_preferences_globalpreferencemodel": {left, "", "it belongs to the instance"},
 	"magnetar_update":                           {left, "", "it tracks the release the instance runs, not a site"},
 	"magnetar_claim_code":                       {left, "", "a pending claim code is spent within minutes and tied to no site"},
+	"magnetar_email_challenge":                  {left, "", "pending verification belongs to the original instance and must not travel"},
+	"magnetar_email_budget":                     {left, "", "outbound email budgets are local to the sending instance"},
 }
 
 // An empty return means the table does not travel.
@@ -255,7 +257,11 @@ func peopleFor(ctx context.Context, conn *pgx.Conn, table string, keepPasswords 
 	}
 	// Whoever runs the site now decides who administers it, and a key issued on
 	// the old instance should not open the new one.
-	swap := map[string]string{"is_superuser": `false`, "api_key": `NULL`}
+	swap := map[string]string{
+		"is_superuser": `false`, "api_key": `NULL`,
+		// Keep the current address but not an unfinished binding authorization.
+		"pending_email": `''`, "email_pending_revision": `''`,
+	}
 	if !keepPasswords {
 		// The marker every comparison fails against. The account arrives, but
 		// nobody signs in as it until they reset.

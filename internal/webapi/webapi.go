@@ -53,6 +53,9 @@ type Deps struct {
 	// Empty disables platform subsite management; never default to a request host.
 	SubsiteBase string
 
+	// Safe installation-wide classification captured at startup, not a transport or credentials.
+	PlatformMailStatus ConsoleMailStatus
+
 	// Zero means no ceiling at all, which is what an unconfigured site gets.
 	SoftLimit int64
 	HardLimit int64

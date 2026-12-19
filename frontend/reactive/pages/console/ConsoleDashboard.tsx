@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { useEffect, useState } from 'react'
-import { ConsoleOverview, getConsoleOverview } from '~api/console'
+import styled from 'styled-components'
+import { ConsoleMailStatus, ConsoleOverview, getConsoleOverview } from '~api/console'
 import { t } from '~util/i18n'
 import * as Styled from './Console.styles'
 import ConsoleMagnetar from './ConsoleMagnetar'
@@ -12,6 +13,40 @@ const statsLinks = [
   ['pending_reports', 'reports', 'flag'],
   ['pending_tickets', 'tickets', 'inbox'],
 ] as const
+
+const MailPanel = styled.section`
+  margin-top: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--wash);
+  h2 {
+    margin: 0 0 5px;
+    font-size: 15px;
+  }
+  h2 i {
+    margin-inline-end: 8px;
+  }
+  p {
+    margin: 4px 0 0;
+    color: var(--muted);
+  }
+`
+
+function ConsoleMailSummary({ status }: { status?: ConsoleMailStatus }) {
+  if (status !== 'tls-configured' && status !== 'disabled' && status !== 'invalid') return null
+  return (
+    <MailPanel aria-labelledby="console-mail-title" data-console-mail-status={status}>
+      <h2 id="console-mail-title">
+        <i className="fas fa-envelope" aria-hidden="true" />
+        {t('console.mail.title')}
+      </h2>
+      <strong>{t('console.mail.' + status)}</strong>
+      <p>{t('console.mail.' + status + '.detail')}</p>
+    </MailPanel>
+  )
+}
 
 const ConsoleDashboard: React.FC = () => {
   const [stats, setStats] = useState<ConsoleOverview | null>(null)
@@ -72,6 +107,7 @@ const ConsoleDashboard: React.FC = () => {
                 </Styled.Stat>
               ))}
           </Styled.CardGrid>
+          <ConsoleMailSummary status={stats.mail_status} />
           <ConsoleWorkbench stats={stats} />
         </>
       )}

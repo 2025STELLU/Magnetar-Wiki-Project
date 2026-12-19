@@ -49,18 +49,19 @@ import (
 )
 
 const (
-	envDatabase     = "DATABASE_URL"
-	envSecretKey    = "SECRET_KEY"
-	envGoogleTag    = "GOOGLE_TAG_ID"
-	envUploadLimit  = "MEDIA_UPLOAD_LIMIT"
-	envMailHost     = "EMAIL_HOST"
-	envMailPort     = "EMAIL_PORT"
-	envMailUser     = "EMAIL_USERNAME"
-	envMailPassword = "EMAIL_PASSWORD"
-	envMailTLS      = "EMAIL_USE_TLS"
-	envMailImplicit = "EMAIL_IMPLICIT_TLS"
-	envMailEngine   = "EMAIL_ENGINE"
-	envMailFrom     = "EMAIL_DEFAULT_FROM"
+	envDatabase         = "DATABASE_URL"
+	envSecretKey        = "SECRET_KEY"
+	envGoogleTag        = "GOOGLE_TAG_ID"
+	envUploadLimit      = "MEDIA_UPLOAD_LIMIT"
+	envMailHost         = "EMAIL_HOST"
+	envMailPort         = "EMAIL_PORT"
+	envMailUser         = "EMAIL_USERNAME"
+	envMailPassword     = "EMAIL_PASSWORD"
+	envMailPasswordFile = "EMAIL_PASSWORD_FILE"
+	envMailTLS          = "EMAIL_USE_TLS"
+	envMailImplicit     = "EMAIL_IMPLICIT_TLS"
+	envMailEngine       = "EMAIL_ENGINE"
+	envMailFrom         = "EMAIL_DEFAULT_FROM"
 
 	envWikidotUser      = "MAGNETAR_WIKIDOT_USERNAME"
 	envWikidotPassword  = "MAGNETAR_WIKIDOT_PASSWORD"
@@ -131,6 +132,8 @@ func run(args []string) error {
 		return createSite(args[1:])
 	case "site":
 		return siteCommand(args[1:])
+	case "mail":
+		return mailCommand(args[1:], os.Stdout)
 	case "admin":
 		return adminCommand(args[1:])
 	case "user":
@@ -169,6 +172,7 @@ Commands:
   serve       start the HTTP server
   createsite  create the site this database serves
   site        list the sites in this database or point one at another domain
+  mail check  validate SMTP settings without connecting or sending
   admin       create an administrator or give an account every right
   user        merge two accounts, or delete imported accounts no site uses
   backup      write, check, list or put back a backup

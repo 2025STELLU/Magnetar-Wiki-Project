@@ -10,8 +10,10 @@ import useConstCallback from '../util/const-callback'
 import Loader from '../util/loader'
 import { LocalEditor as Editor } from '../util/local-editor'
 import { EditorError, EditorErrorDialog, EditorPreviewNotice, EditorReceipt } from './editor-feedback'
+import { articleDraftRecovery, canRestoreArticleDraft, loginDraftAccount, sameRecoveryDraft } from './draft-recovery'
 import { EditorToolbar } from './editor-toolbar'
 import { Format, formatSelection } from './markup'
+import { canApplyStarter, needsStarterPreview, starterSource, starterTemplates } from './starter-template'
 
 interface Props {
   pageId: string
@@ -319,6 +321,69 @@ const Styles = styled.section`
     font: 600 13px/1.4 var(--mw-font, system-ui, sans-serif);
   }
   .editor-preview-state button:hover { text-decoration: underline; }
+  .editor-starter {
+    margin-block: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--editor-radius);
+    background: var(--editor-chrome);
+    color: var(--ink);
+  }
+  .editor-starter summary {
+    box-sizing: border-box;
+    min-block-size: 44px;
+    padding: 10px 12px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .editor-starter-options {
+    display: grid;
+    gap: 8px;
+    padding: 0 12px 12px;
+  }
+  .editor-starter select {
+    max-inline-size: 100%;
+    min-block-size: 44px;
+    padding: 4px 8px;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--editor-radius);
+    font: inherit;
+  }
+  .editor-starter figure { margin: 0; }
+  .editor-starter figcaption { color: var(--muted); font-size: 13px; }
+  .editor-starter pre {
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .editor-starter button,
+  button.editor-starter-reset {
+    justify-self: start;
+    min-block-size: 44px;
+  }
+  .editor-starter :is(summary, select, button):focus-visible,
+  button.editor-starter-reset:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .editor-recovery {
+    margin-block: 0.75rem;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--editor-radius);
+    color: var(--ink);
+    background: var(--editor-chrome);
+    font-size: 13px;
+  }
+  .editor-recovery p { margin: 0 0 4px; }
+  .editor-recovery-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .editor-recovery button { min-block-size: 44px; }
+  .editor-recovery button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .advanced-editor.fullscreen {
     position: fixed;
     inset: 0;
@@ -403,6 +468,17 @@ const ArticleEditor: React.FC<Props> = ({
   const currentDraft = useRef(draft)
   const initial = useRef(draft)
   const [comment, setComment] = useState('')
+  const currentComment = useRef('')
+  const recovery = useRef<ReturnType<typeof articleDraftRecovery> | null>(null)
+  const recoveryScope = useRef<Parameters<typeof articleDraftRecovery>[1] | null>(null)
+  const recoveryCheck = useRef<AbortController | null>(null)
+  const [checkingRecovery, setCheckingRecovery] = useState(false)
+  const [recoveryState, setRecoveryState] = useState<'off' | 'ready' | 'unavailable' | 'clear-failed' | 'restore-denied'>('off')
+  const [recoveryOffered, setRecoveryOffered] = useState(false)
+  const keepOffer = useRef(false)
+  const restoredRecovery = useRef(false)
+  const previewedRecovery = useRef<Draft | null>(null)
+  const recoveryPublished = useRef(false)
   const [loading, setLoading] = useState(!isNew)
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
   const saveRequest = useRef(false)
@@ -413,6 +489,12 @@ const ArticleEditor: React.FC<Props> = ({
   const [previewDraft, setPreviewDraft] = useState<Draft | null>(null)
   const previewRequest = useRef<AbortController | null>(null)
   const [previewing, setPreviewing] = useState(false)
+  const [starterID, setStarterID] = useState('')
+  const insertedStarter = useRef<string | null>(null)
+  const previewedStarter = useRef<Draft | null>(null)
+  const starterNeedsPreview = needsStarterPreview(insertedStarter.current, draft, previewedStarter.current)
+  const recoveryNeedsPreview = restoredRecovery.current && !matchesDraft(previewedRecovery.current, draft)
+  const selectedStarter = starterSource(starterID, t)
   const previewStale = previewRequested && !matchesDraft(previewDraft, draft)
   const [editorReady, setEditorReady] = useState(false)
   const [advanced, setAdvanced] = useState(!!useAdvancedEditor)
@@ -464,6 +546,10 @@ const ArticleEditor: React.FC<Props> = ({
     document.addEventListener('keydown', keyboard, true)
     document.addEventListener('pointerdown', pointer, true)
     window.addEventListener('beforeunload', handleRefresh)
+    startRecovery()
+    window.addEventListener('pagehide', flushRecovery)
+    window.addEventListener('pageshow', onRecoveryPageShow)
+    document.addEventListener('visibilitychange', onRecoveryVisibility)
 
     if (!isNew) {
       setLoading(true)
@@ -484,14 +570,24 @@ const ArticleEditor: React.FC<Props> = ({
 
     return () => {
       mounted.current = false
+      recoveryCheck.current?.abort()
       discardPendingPreview()
       restoreArticle()
       window.clearTimeout(redirectTimer.current)
       document.removeEventListener('keydown', keyboard, true)
       document.removeEventListener('pointerdown', pointer, true)
       window.removeEventListener('beforeunload', handleRefresh)
+      window.removeEventListener('pagehide', flushRecovery)
+      window.removeEventListener('pageshow', onRecoveryPageShow)
+      document.removeEventListener('visibilitychange', onRecoveryVisibility)
     }
   }, [])
+
+  useEffect(() => {
+    if (loading || saved || recoveryState === 'off' || !recovery.current || recoveryOffered) return
+    const timer = window.setTimeout(flushRecovery, 400)
+    return () => window.clearTimeout(timer)
+  }, [draft, comment, loading, saved, recoveryOffered, recoveryState])
 
   useLayoutEffect(() => {
     if (!previewDraft) return
@@ -505,6 +601,7 @@ const ArticleEditor: React.FC<Props> = ({
   }, [previewDraft])
 
   const handleRefresh = useConstCallback(event => {
+    flushRecovery()
     if (dirty) {
       event.preventDefault()
       event.returnValue = ''
@@ -570,12 +667,16 @@ const ArticleEditor: React.FC<Props> = ({
     }
   })
 
-  const closePreview = useConstCallback((returnTo: 'editor' | 'save') => {
+  const clearPreview = () => {
     discardPendingPreview()
     restoreArticle()
     setPreviewRequested(false)
     setPreviewDraft(null)
     setPreviewing(false)
+  }
+
+  const closePreview = useConstCallback((returnTo: 'editor' | 'save') => {
+    clearPreview()
     if (returnTo === 'save') {
       window.requestAnimationFrame(() => document.getElementById('edit-save-button')?.focus({ preventScroll: true }))
     } else {
@@ -583,24 +684,179 @@ const ArticleEditor: React.FC<Props> = ({
     }
   })
 
+  const setOffer = (present: boolean) => {
+    keepOffer.current = present
+    setRecoveryOffered(present)
+  }
+
+  const startRecovery = useConstCallback(() => {
+    if (window.location.pathname.startsWith('/-/') || !getElement(previewBodyElement)?.isConnected) return
+    const login = document.querySelector<HTMLElement>('#container > #header > #login-status[data-config]')
+    const account = loginDraftAccount(login?.dataset.config)
+    if (account === undefined) return
+    try {
+      const scope = { site: window.location.origin, account, page: pageId, creating: isNew === true }
+      const store = articleDraftRecovery(window.sessionStorage, scope)
+      const entry = store.read()
+      recoveryScope.current = scope
+      recovery.current = store
+      setOffer(entry !== null)
+      setRecoveryState('ready')
+    } catch {
+      setRecoveryState('unavailable')
+    }
+  })
+
+  const recoveryDraft = () => ({ ...currentDraft.current, comment: currentComment.current })
+
+  const flushRecovery = useConstCallback(() => {
+    const store = recovery.current
+    if (!store || keepOffer.current || loading || error?.kind === 'load' || recoveryPublished.current) return
+    const draft = recoveryDraft()
+    try {
+      if (matchesDraft(initial.current, draft) && draft.comment === '') {
+        store.clear()
+        return
+      }
+      setRecoveryState(store.write(draft) ? 'ready' : 'unavailable')
+    } catch {
+      setRecoveryState('unavailable')
+    }
+  })
+
+  const onRecoveryVisibility = useConstCallback(() => {
+    if (document.visibilityState === 'hidden') flushRecovery()
+  })
+
+  const onRecoveryPageShow = useConstCallback((event: PageTransitionEvent) => {
+    if (!event.persisted) return
+    recoveryCheck.current?.abort()
+    // A frozen page can return after an account switch. Do not use its old login projection.
+    if (recovery.current) {
+      recovery.current = null
+      setOffer(false)
+      setRecoveryState('off')
+    }
+    if (restoredRecovery.current) {
+      restoredRecovery.current = false
+      previewedRecovery.current = null
+      currentComment.current = ''
+      setComment('')
+      changeDraft(initial.current)
+      clearPreview()
+    }
+  })
+
+  const restoreRecoveryDraft = useConstCallback(async () => {
+    const store = recovery.current
+    const scope = recoveryScope.current
+    if (locked || previewRequest.current || saveRequest.current || recoveryCheck.current || !store || !scope ||
+      !keepOffer.current || !getElement(previewBodyElement)?.isConnected) return
+    const request = new AbortController()
+    recoveryCheck.current = request
+    setCheckingRecovery(true)
+    const timer = window.setTimeout(() => request.abort(), 6000)
+    try {
+      // Another tab may have changed the cookie. Check current identity and permission
+      // using a fresh same-site page, in inert markup, before displaying private text.
+      const response = await fetch(window.location.pathname + window.location.search, {
+        cache: 'no-store', credentials: 'same-origin', redirect: 'error',
+        headers: { Accept: 'text/html' }, signal: request.signal,
+      })
+      if (response.status !== 200 && response.status !== 404 && response.status !== 403) throw new Error('draft access check')
+      const template = document.createElement('template')
+      template.innerHTML = await response.text()
+      const login = template.content.querySelector<HTMLElement>('#container > #header > #login-status[data-config]')
+      const options = template.content.querySelector<HTMLElement>('#main-content > #page-options-container[data-config]')
+      if (!mounted.current || request.signal.aborted || recovery.current !== store ||
+        previewRequest.current || saveRequest.current || recoveryPublished.current) return
+      if (response.status !== (scope.creating ? 404 : 200) ||
+        !canRestoreArticleDraft(login?.dataset.config, options?.dataset.config, scope)) {
+        recovery.current = null
+        setOffer(false)
+        setRecoveryState('restore-denied')
+        return
+      }
+      const current = recoveryDraft()
+      if ((!matchesDraft(initial.current, current) || current.comment !== '') &&
+        !window.confirm(t('articles.editor.recovery-replace'))) return
+      const record = store.read()
+      setOffer(false)
+      if (!record) return
+      if (sameRecoveryDraft(record.draft, current)) {
+        store.clear(record.draft)
+        return
+      }
+      clearPreview()
+      insertedStarter.current = null
+      previewedStarter.current = null
+      restoredRecovery.current = true
+      previewedRecovery.current = null
+      changeDraft({ title: record.draft.title, source: record.draft.source })
+      currentComment.current = record.draft.comment
+      setComment(record.draft.comment)
+      returnToEditor()
+    } catch {
+      if (mounted.current && recovery.current === store) setRecoveryState('restore-denied')
+    } finally {
+      window.clearTimeout(timer)
+      if (recoveryCheck.current === request) {
+        recoveryCheck.current = null
+        if (mounted.current) setCheckingRecovery(false)
+      }
+    }
+  })
+
+  const discardRecoveryDraft = useConstCallback(() => {
+    if (locked || !recovery.current || !keepOffer.current) return
+    try {
+      recovery.current.clear()
+      setOffer(false)
+    } catch {
+      setRecoveryState('unavailable')
+    }
+  })
+
+  const forgetRecoveryForEdit = useConstCallback(() => {
+    const store = recovery.current
+    recovery.current = null
+    setOffer(false)
+    try {
+      store?.clear()
+      setRecoveryState('off')
+    } catch {
+      setRecoveryState('clear-failed')
+    }
+  })
+
   const onSubmit = useConstCallback((trigger: HTMLElement) => {
     // Send exactly what was previewed. Deliberate saves that never opened a preview still work.
     const snapshot = currentDraft.current
-    if (locked || saveRequest.current || previewRequest.current || (previewRequested && !matchesDraft(previewDraft, snapshot))) return
+    if (
+      locked || saveRequest.current || previewRequest.current ||
+      needsStarterPreview(insertedStarter.current, snapshot, previewedStarter.current) ||
+      (restoredRecovery.current && !matchesDraft(previewedRecovery.current, snapshot)) ||
+      (previewRequested && !matchesDraft(previewDraft, snapshot))
+    ) return
+    flushRecovery()
+    const store = recovery.current
     saveRequest.current = true
     actionTrigger.current = trigger
     setSaveStatus('saving')
     setError(null)
 
+    const submittedComment = currentComment.current
     const input = {
       pageId,
       ...snapshot,
-      comment,
+      comment: submittedComment,
       parent: pathParams?.['parent'],
     }
 
     const saving = isNew ? createArticle(input) : updateArticle(pageId, input)
     saving.then(() => {
+      recoveryPublished.current = true
+      try { store?.clear({ ...snapshot, comment: submittedComment }) } catch { /* A stored backup must never block a confirmed save. */ }
       if (!mounted.current) return
       setSaveStatus('saved')
       redirectTimer.current = window.setTimeout(() => {
@@ -658,6 +914,8 @@ const ArticleEditor: React.FC<Props> = ({
             return el
           })
         }
+        if (insertedStarter.current !== null && bodyEl?.isConnected) previewedStarter.current = snapshot
+        if (restoredRecovery.current && bodyEl?.isConnected) previewedRecovery.current = snapshot
         setPreviewDraft(snapshot)
       })
       .catch(e => {
@@ -675,6 +933,10 @@ const ArticleEditor: React.FC<Props> = ({
     event?.preventDefault()
     event?.stopPropagation()
     if (dirty && !window.confirm(t('articles.editor.discard'))) return
+    if (!keepOffer.current) {
+      try { recovery.current?.clear() } catch { /* Storage must not block closing the editor. */ }
+    }
+    recovery.current = null
     discardPendingPreview()
     restoreArticle()
     onClose?.()
@@ -685,7 +947,11 @@ const ArticleEditor: React.FC<Props> = ({
     if (matchesDraft(currentDraft.current, next)) return
     currentDraft.current = next
     setDraft(next)
-    if (previewRequest.current) {
+    if (insertedStarter.current !== null && next.source === '') {
+      insertedStarter.current = null
+      previewedStarter.current = null
+      clearPreview()
+    } else if (previewRequest.current) {
       discardPendingPreview()
       setPreviewing(false)
     }
@@ -693,6 +959,29 @@ const ArticleEditor: React.FC<Props> = ({
 
   const onSourceChange = useConstCallback((value: string) => {
     changeDraft({ source: value || '' })
+  })
+
+  const applyStarter = useConstCallback((trigger: HTMLElement) => {
+    if (
+      locked || saveRequest.current || previewRequest.current ||
+      !canApplyStarter(isNew === true, currentDraft.current) || !getElement(previewBodyElement)?.isConnected
+    ) return
+    const text = starterSource(starterID, t)
+    if (!text) return
+    insertedStarter.current = text
+    previewedStarter.current = null
+    changeDraft({ source: text })
+    returnToEditor()
+    onPreview(trigger)
+  })
+
+  const resetStarter = useConstCallback(() => {
+    if (
+      locked || saveRequest.current || previewRequest.current ||
+      insertedStarter.current === null || insertedStarter.current !== currentDraft.current.source
+    ) return
+    changeDraft({ source: '' })
+    returnToEditor()
   })
 
   const insertFormat = useConstCallback((kind: Format) => {
@@ -785,8 +1074,61 @@ const ArticleEditor: React.FC<Props> = ({
         )}
       </div>
       <form id="edit-page-form" onSubmit={e => e.preventDefault()} aria-busy={loading || saving}>
+        {recoveryState !== 'off' && !locked && (
+          <section className="editor-recovery" aria-label={t('articles.editor.recovery-title')}>
+            <p>{t(recoveryState === 'clear-failed' ? 'articles.editor.recovery-clear-failed' :
+              recoveryState === 'restore-denied' ? 'articles.editor.recovery-denied' :
+                recoveryState === 'unavailable' ? 'articles.editor.recovery-unavailable' :
+              recoveryOffered ? 'articles.editor.recovery-offer' : 'articles.editor.recovery-private')}</p>
+            <div className="editor-recovery-actions">
+              {recoveryOffered && (
+                <>
+                  <button type="button" className="editor-toggle" onClick={restoreRecoveryDraft} disabled={previewing || checkingRecovery}>
+                    {t(checkingRecovery ? 'articles.editor.recovery-checking' : 'articles.editor.recovery-restore')}
+                  </button>
+                  <button type="button" className="editor-toggle" onClick={discardRecoveryDraft} disabled={checkingRecovery}>
+                    {t('articles.editor.recovery-discard')}
+                  </button>
+                </>
+              )}
+              {recovery.current && (
+                <button type="button" className="editor-toggle" onClick={forgetRecoveryForEdit} disabled={checkingRecovery}>
+                  {t('articles.editor.recovery-disable')}
+                </button>
+              )}
+            </div>
+          </section>
+        )}
         <label htmlFor="edit-page-title">{t('articles.editor.page-title-label')}</label>
         <input id="edit-page-title" value={title} onChange={event => changeDraft({ title: event.target.value })} name="title" type="text" maxLength={128} disabled={locked} />
+        {canApplyStarter(isNew === true, draft) && getElement(previewBodyElement)?.isConnected && (
+          <details className="editor-starter">
+            <summary>{t('articles.editor.starter-summary')}</summary>
+            <div className="editor-starter-options">
+              <label htmlFor="edit-page-starter">{t('articles.editor.starter-pick')}</label>
+              <select id="edit-page-starter" value={starterID} onChange={event => setStarterID(event.target.value)} disabled={locked || previewing}>
+                <option value="">{t('articles.editor.starter-empty')}</option>
+                {starterTemplates.map(({ id }) => <option key={id} value={id}>{t('articles.editor.starter-' + id)}</option>)}
+              </select>
+              {selectedStarter && (
+                <>
+                  <figure>
+                    <figcaption>{t('articles.editor.starter-source')}</figcaption>
+                    <pre>{selectedStarter}</pre>
+                  </figure>
+                  <button type="button" className="editor-toggle" onClick={event => applyStarter(event.currentTarget)} disabled={locked || previewing}>
+                    {t('articles.editor.starter-apply')}
+                  </button>
+                </>
+              )}
+            </div>
+          </details>
+        )}
+        {insertedStarter.current === source && (
+          <button type="button" className="editor-toggle editor-starter-reset" onClick={resetStarter} disabled={locked || previewing}>
+            {t('articles.editor.starter-reset')}
+          </button>
+        )}
         <label htmlFor={advanced ? undefined : 'edit-page-textarea'}>{t('articles.editor.body')}</label>
         <div id="wd-editor-toolbar-panel" className="wd-editor-toolbar-panel" />
         <EditorToolbar disabled={locked || (advanced && !editorReady)} onInsert={insertFormat} />
@@ -823,7 +1165,10 @@ const ArticleEditor: React.FC<Props> = ({
             {!advanced && <span className="editor-keyboard-help">{t('articles.editor.shortcuts')}</span>}
           </div>
           <label htmlFor="edit-page-comments">{t('articles.editor.comment-label')}</label>
-          <textarea id="edit-page-comments" value={comment} onChange={event => setComment(event.target.value)} name="comment" rows={2} disabled={locked} />
+          <textarea id="edit-page-comments" value={comment} onChange={event => {
+            currentComment.current = event.target.value
+            setComment(event.target.value)
+          }} name="comment" rows={2} disabled={locked} />
           {loading && <Loader className="loader" />}
         </div>
         <div className="editor-actions">
@@ -852,10 +1197,17 @@ const ArticleEditor: React.FC<Props> = ({
             name="save"
             value={t('articles.editor.save')}
             onClick={event => onSubmit(event.currentTarget)}
-            disabled={locked || previewing || previewStale}
-            aria-describedby={previewRequested ? 'editor-preview-status' : undefined}
+            disabled={locked || previewing || previewStale || starterNeedsPreview || recoveryNeedsPreview}
+            aria-describedby={previewRequested ? 'editor-preview-status' :
+              recoveryNeedsPreview ? 'editor-recovery-preview' : starterNeedsPreview ? 'editor-starter-status' : undefined}
           />
         </div>
+        {recoveryNeedsPreview && !previewRequested && (
+          <div id="editor-recovery-preview" className="editor-preview-state" role="status">{t('articles.editor.recovery-preview')}</div>
+        )}
+        {starterNeedsPreview && !previewRequested && (
+          <div id="editor-starter-status" className="editor-preview-state" role="status">{t('articles.editor.starter-preview-required')}</div>
+        )}
         {previewRequested && (
           <div className="editor-preview-state" data-stale={previewStale && !previewing}>
             <span id="editor-preview-status" role="status">

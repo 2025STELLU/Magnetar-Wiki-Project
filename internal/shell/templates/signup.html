@@ -7,7 +7,18 @@
       <div class="auth-heading">
         <h1 class="h1">{{.T "signup.sent-title"}}</h1>
       </div>
-      <p class="meta">{{.T "signup.sent" "email" .Email}}</p>
+      {{if .EmailChallenge}}
+      {{if .Error}}
+      <div class="error-inline" role="alert"><span class="marker" aria-hidden="true">!</span><span>{{esc .Error}}</span></div>
+      <p class="meta">{{esc (.T "email.ui-signup-retry")}}</p>
+      {{else}}
+      <p class="meta">{{esc (.T "signup.sent" "email" .Email)}}</p>
+      <p class="meta">{{esc (.T "email.ui-signup")}}</p>
+      {{end}}
+      {{template "email_challenge" .}}
+      {{else}}
+      <p class="meta">{{esc (.T "signup.sent" "email" .Email)}}</p>
+      {{end}}
       <div class="action-row">
         <a class="link-muted" href="/-/login">{{.T "reset.back-login"}}</a>
       </div>

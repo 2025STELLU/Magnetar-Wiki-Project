@@ -167,7 +167,18 @@ func forumCategoryThreads(env module.Env, view *forumCategoryView, path page.Pat
 		}
 		view.rows = append(view.rows, row)
 	}
-	view.pagination = listpages.Pagination(env.Loc, forumCategoryShortURL(view.category.ID), page, maxPage)
+	if view.byStart {
+		base := forumCategoryStartSortURL(view.category.ID)
+		view.pagination = listpages.PaginationLinks(env.Loc, func(n int) string {
+			if n == 1 {
+				return base
+			}
+			return base + "/p/" + strconv.Itoa(n)
+		}, page, maxPage)
+	} else {
+		// Keep the existing Wikidot-style reply-order links unchanged.
+		view.pagination = listpages.Pagination(env.Loc, forumCategoryShortURL(view.category.ID), page, maxPage)
+	}
 	return nil
 }
 
@@ -219,7 +230,6 @@ func forumCategoryRow(env module.Env, thread db.ForumThread) (forumCategoryThrea
 func forumCategoryHTML(env module.Env, view forumCategoryView) string {
 	category := view.category
 	canonical := forumCategoryURL(category.ID, category.Name)
-	short := forumCategoryShortURL(category.ID)
 
 	var b strings.Builder
 	b.WriteString(`<div class="forum-category-box">` +
@@ -248,7 +258,7 @@ func forumCategoryHTML(env module.Env, view forumCategoryView) string {
 	b.WriteString("\n" + ind20 + `<br>` +
 		"\n" + ind20)
 	b.WriteString("\n" + ind24 +
-		forumSortButton(env, short+"/sort/start", "module-forumcategory-sort-start", !view.byStart) +
+		forumSortButton(env, forumCategoryStartSortURL(category.ID), "module-forumcategory-sort-start", !view.byStart) +
 		"\n" + ind20)
 	b.WriteString("\n" + ind16 + `</div>` +
 		"\n" + ind12 + `</div>` +
@@ -322,8 +332,12 @@ func forumSortButton(env module.Env, href, label string, active bool) string {
 		return `<a href="` + escape.HTML(href) + `" class="btn btn-primary btn-small btn-sm">` +
 			env.Text(label) + `</a>`
 	}
-	return `<span class="btn btn-primary disabled btn-small btn-sm"><strong>` +
+	return `<span class="btn btn-primary disabled btn-small btn-sm" aria-current="true"><strong>` +
 		env.Text(label) + `</strong></span>`
+}
+
+func forumCategoryStartSortURL(id int64) string {
+	return forumCategoryShortURL(id) + "/sort/start"
 }
 
 func forumCategoryShortURL(id int64) string {

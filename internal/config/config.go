@@ -54,14 +54,15 @@ type TLS struct {
 }
 
 type Mail struct {
-	Engine      string `toml:"engine"`
-	Host        string `toml:"host"`
-	Port        int    `toml:"port"`
-	Username    string `toml:"username"`
-	Password    string `toml:"password"`
-	UseTLS      *bool  `toml:"use_tls"`
-	ImplicitTLS *bool  `toml:"implicit_tls"`
-	From        string `toml:"from"`
+	Engine       string `toml:"engine"`
+	Host         string `toml:"host"`
+	Port         int    `toml:"port"`
+	Username     string `toml:"username"`
+	Password     string `toml:"password"`
+	PasswordFile string `toml:"password_file"`
+	UseTLS       *bool  `toml:"use_tls"`
+	ImplicitTLS  *bool  `toml:"implicit_tls"`
+	From         string `toml:"from"`
 }
 
 type Wikidot struct {
@@ -187,12 +188,15 @@ const Template = `# Settings for magnetar. A line starting with # is an example 
 # acme_directory = ""
 
 [mail]
-# smtp sends mail, console writes it into the log instead.
+# smtp sends mail. console disables delivery and logs only a generic notice.
 # engine = "smtp"
 # host = "smtp.example.com"
 # port = 587
 # username = "wiki@example.com"
+# Prefer a secret file readable by the Magnetar process. Do not set both.
+# password_file = "/run/secrets/magnetar-smtp-password"
 # password = ""
+# Port 587 requires STARTTLS by default; port 465 always uses implicit TLS.
 # use_tls = true
 # implicit_tls = false
 # from = "wiki@example.com"

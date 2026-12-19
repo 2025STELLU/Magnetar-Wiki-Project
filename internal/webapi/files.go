@@ -160,6 +160,7 @@ func (h *Articles) files(r *http.Request, _ *i18n.Localizer, name string) (strin
 	body, err := wikijson.Marshal(wikijson.Object{
 		{Key: "pageId", Value: article.FullName()},
 		{Key: "files", Value: rendered},
+		{Key: "attributionUpload", Value: true},
 		{Key: "softLimit", Value: h.deps.SoftLimit},
 		{Key: "hardLimit", Value: h.deps.HardLimit},
 		{Key: "softUsed", Value: live},
@@ -182,17 +183,29 @@ func (h *Articles) fileJSON(r *http.Request, file db.FileRecord) (wikijson.Objec
 	if err != nil {
 		return nil, err
 	}
-	return wikijson.Object{
+	result := wikijson.Object{
 		{Key: "id", Value: file.ID},
 		{Key: "name", Value: file.Name},
 		{Key: "size", Value: file.Size},
 		{Key: "createdAt", Value: isoTime(file.CreatedAt)},
 		{Key: "author", Value: rendered},
 		{Key: "mimeType", Value: file.MimeType},
-	}, nil
+	}
+	if a := file.Attribution; a != nil {
+		result = append(result, wikijson.Field{Key: "attribution", Value: attributionJSON(a)})
+	}
+	return result, nil
 }
 
 func (h *Articles) upload(r *http.Request, loc *i18n.Localizer, name string) (string, int, error) {
+	return h.uploadFile(r, loc, name, false)
+}
+
+func (h *Articles) uploadAttributed(r *http.Request, loc *i18n.Localizer, name string) (string, int, error) {
+	return h.uploadFile(r, loc, name, true)
+}
+
+func (h *Articles) uploadFile(r *http.Request, loc *i18n.Localizer, name string, attributed bool) (string, int, error) {
 	ctx := r.Context()
 	current := site.FromContext(ctx)
 	if current == nil {
@@ -209,6 +222,22 @@ func (h *Articles) upload(r *http.Request, loc *i18n.Localizer, name string) (st
 	}
 	if err := h.mayManageFiles(r, article); err != nil {
 		return "", 0, err
+	}
+
+	var attribution *db.FileAttribution
+	values := r.Header.Values(fileAttributionHeader)
+	if attributed {
+		if len(values) != 1 {
+			return field("error", loc.T("api-file-attribution-invalid")), http.StatusBadRequest, nil
+		}
+		var valid bool
+		attribution, valid = parseFileAttribution(values[0])
+		if !valid {
+			return field("error", loc.T("api-file-attribution-invalid")), http.StatusBadRequest, nil
+		}
+	} else if len(values) > 0 {
+		// Fail closed instead of silently acknowledging unsaved metadata.
+		return field("error", loc.T("api-file-attribution-invalid")), http.StatusBadRequest, nil
 	}
 
 	fileName, ok := uploadName(r)
@@ -242,13 +271,14 @@ func (h *Articles) upload(r *http.Request, loc *i18n.Localizer, name string) (st
 	}
 	at := time.Now().UTC()
 	id, err := h.deps.DB.AddArticleFile(ctx, db.FileWrite{
-		ArticleID: article.ID,
-		Name:      fileName,
-		MediaName: mediaName,
-		MimeType:  uploadMime(r),
-		Size:      size,
-		AuthorID:  userID,
-		At:        at,
+		ArticleID:   article.ID,
+		Name:        fileName,
+		MediaName:   mediaName,
+		MimeType:    uploadMime(r),
+		Size:        size,
+		AuthorID:    userID,
+		At:          at,
+		Attribution: attribution,
 	})
 	if err != nil {
 		_ = paths.In(h.deps.Files).Remove(stored)
@@ -265,6 +295,12 @@ func (h *Articles) upload(r *http.Request, loc *i18n.Localizer, name string) (st
 	}
 	if err := h.notifyRevision(r, article, rev); err != nil {
 		return "", 0, err
+	}
+	if attributed {
+		body, err := wikijson.Marshal(wikijson.Object{
+			{Key: "status", Value: "ok"}, {Key: "attributionAccepted", Value: true},
+		})
+		return body, http.StatusOK, err
 	}
 	return field("status", "ok"), http.StatusOK, nil
 }

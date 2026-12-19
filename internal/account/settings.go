@@ -30,7 +30,7 @@ const RenameCooldown = 30 * 24 * time.Hour
 
 var outcomes = []string{
 	"email-sent", "email-approval-sent", "email-verified-sent", "email-taken",
-	"email-invalid", "email-same", "email-needs-password",
+	"email-invalid", "email-same", "email-needs-password", "email-code-unavailable",
 	"password-changed", "password-wrong", "password-unusable", "password-mismatch", "password-weak",
 	"name-changed", "name-cooldown", "name-taken", "name-invalid",
 }
@@ -113,7 +113,10 @@ func (h *SettingsHandler) email(r *http.Request, loc *i18n.Localizer, user *db.U
 		if state.VerifiedAt != nil {
 			return "email-same", nil
 		}
-		return "email-verified-sent", h.deps.sendVerification(r, loc, user, state)
+		if _, err := h.deps.startEmailCode(r, loc, user, db.EmailCodeVerify, state.Email, ""); err != nil {
+			return "email-code-unavailable", nil
+		}
+		return "email-verified-sent", nil
 	}
 
 	taken, err := h.deps.DB.VerifiedEmailTaken(ctx, wanted, user.ID)
@@ -131,13 +134,26 @@ func (h *SettingsHandler) email(r *http.Request, loc *i18n.Localizer, user *db.U
 	if !proven && state.VerifiedAt == nil {
 		return "email-needs-password", nil
 	}
-	if err := h.deps.DB.SetPendingEmail(ctx, user.ID, wanted); err != nil {
+	if !h.deps.emailCodeReady() {
+		return "email-code-unavailable", nil
+	}
+	revision, err := newEmailPendingRevision()
+	if err != nil {
+		return "", err
+	}
+	if err := h.deps.DB.SetEmailCodePending(ctx, user.ID, wanted, revision); err != nil {
 		return "", err
 	}
 	if proven {
-		return "email-sent", h.deps.sendActivation(r, loc, user, wanted)
+		if _, err := h.deps.startEmailCode(r, loc, user, db.EmailCodeActivate, wanted, revision); err != nil {
+			return "email-code-unavailable", nil
+		}
+		return "email-sent", nil
 	}
-	return "email-approval-sent", h.deps.sendApproval(r, loc, user, state.Email, wanted)
+	if err := h.deps.sendApproval(r, loc, user, state.Email, wanted, revision); err != nil {
+		return "email-code-unavailable", nil
+	}
+	return "email-approval-sent", nil
 }
 
 func (h *SettingsHandler) password(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer, user *db.User) (string, error) {

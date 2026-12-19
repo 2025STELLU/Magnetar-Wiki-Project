@@ -65,7 +65,7 @@
               {{if not .Email}}{{.T "profile.email-none"}}
               {{else if .EmailVerified}}{{esc .Email}} — {{.T "profile.email-verified"}}
               {{else}}{{esc .Email}} — {{.T "profile.email-unverified"}}{{end}}
-              {{if .EmailPending}}<br>{{.T "profile.email-pending" "email" .EmailPending}}{{end}}
+              {{if .EmailPending}}<br>{{esc (.T "profile.email-pending" "email" .EmailPending)}}{{end}}
             </span>
           </div>
           <div class="form-row">
@@ -79,6 +79,12 @@
         </div>
         <button class="btn-primary" type="submit">{{.T "profile.email-submit"}}</button>
       </form>
+      {{if and .EmailChallenge (or (eq .EmailChallengePurpose "verify") (eq .EmailChallengePurpose "activate"))}}
+      <section class="profile-form profile-email-challenge" aria-labelledby="profile-email-challenge-heading">
+        <h2 id="profile-email-challenge-heading" class="label">{{if eq .EmailChallengePurpose "activate"}}{{esc (.T "email.ui-profile-activate")}}{{else}}{{esc (.T "email.ui-profile-verify")}}{{end}}</h2>
+        {{template "email_challenge" .}}
+      </section>
+      {{end}}
       {{else if eq .Tab "password"}}
       <form method="post" action="/-/profile/password" class="profile-form">
         <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">

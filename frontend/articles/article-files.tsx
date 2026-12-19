@@ -2,9 +2,11 @@ import { t } from '~util/i18n'
 import * as React from 'react'
 import { Component } from 'react'
 import styled from 'styled-components'
-import { ArticleFile, deleteFile, fetchArticleFiles, renameFile, uploadFile } from '../api/files'
+import { ArticleFile, deleteFile, fetchArticleFiles, FileAttribution, renameFile, uploadFile } from '../api/files'
 import Loader from '../util/loader'
 import WikidotModal from '../util/wikidot-modal'
+import AttachmentUploader from './file-uploader'
+import { AttachmentAttribution, AttributionFields, prepareFileAttribution } from './file-attribution'
 
 interface Props {
   pageId: string
@@ -18,6 +20,7 @@ interface UploadFileRecord {
   progress: number
   uploading: boolean
   error: string | null
+  attribution?: FileAttribution
 }
 
 interface State {
@@ -29,6 +32,7 @@ interface State {
   hardUsed?: number
   error?: string
   uploadFiles: Array<UploadFileRecord>
+  attributionUpload?: boolean
   optionsIndex: number | null
   renameIndex: number | null
   renameName: string | null
@@ -51,6 +55,33 @@ const Styles = styled.div<{ loading?: boolean }>`
 
   * {
     box-sizing: border-box;
+  }
+
+  .w-file-uploader {
+    display: block;
+    margin-top: 0.15rem;
+    color: var(--muted, inherit);
+    overflow-wrap: anywhere;
+  }
+
+  .w-file-attribution {
+    display: block;
+    margin-top: 0.15rem;
+    overflow-wrap: anywhere;
+  }
+
+  .w-attribution-fields {
+    min-width: 0;
+    border: 0;
+    padding: 0.35rem 0;
+  }
+  .w-attribution-fields label {
+    display: block;
+    margin-top: 0.35rem;
+  }
+  .w-attribution-fields input, .w-attribution-fields select {
+    display: block;
+    max-width: 100%;
   }
 
   .w-upload-files {
@@ -169,8 +200,8 @@ class ArticleFiles extends Component<Props, State> {
     const { pageId } = this.props
     this.setState({ loading: true, error: undefined })
     try {
-      const { files, softLimit, hardLimit, softUsed, hardUsed } = await fetchArticleFiles(pageId)
-      this.setState({ loading: false, error: undefined, files, softLimit, hardLimit, softUsed, hardUsed, optionsIndex: null, renameIndex: null })
+      const { files, softLimit, hardLimit, softUsed, hardUsed, attributionUpload } = await fetchArticleFiles(pageId)
+      this.setState({ loading: false, error: undefined, files, softLimit, hardLimit, softUsed, hardUsed, attributionUpload, optionsIndex: null, renameIndex: null })
     } catch (e) {
       this.setState({ loading: false, error: e.error || t('common.server-unreachable') })
     }
@@ -234,10 +265,15 @@ class ArticleFiles extends Component<Props, State> {
 
   async doUpload(file: UploadFileRecord) {
     const { pageId } = this.props
+    const prepared = prepareFileAttribution(file.attribution)
+    if (!prepared.valid || (prepared.data && !this.state.attributionUpload)) {
+      this.updateFile(file, { error: t('articles.files.attribution-invalid'), uploading: false })
+      return
+    }
     try {
       await uploadFile(pageId, file.file, file.name, (_, total, loaded) => {
         this.updateFile(file, { progress: loaded / total })
-      })
+      }, prepared.data)
       // 文件上传成功
       const uploadFiles = this.state.uploadFiles.filter(x => x.file !== file.file)
       this.setState({ uploadFiles })
@@ -293,6 +329,13 @@ class ArticleFiles extends Component<Props, State> {
                         </a>
                       ) : null}
                     </div>
+                    {this.state.attributionUpload ? (
+                      <AttributionFields
+                        data={file.attribution}
+                        disabled={file.uploading}
+                        onChange={attribution => this.updateFile(file, { attribution, error: null })}
+                      />
+                    ) : null}
                     {file.uploading ? (
                       <>
                         <div className="w-upload-progress">
@@ -464,6 +507,8 @@ class ArticleFiles extends Component<Props, State> {
                             <a href={`/local--files/${pageId}/${encodeURIComponent(file.name)}`} target="_blank">
                               {file.name}
                             </a>
+                            <AttachmentUploader user={file.author} label={t('articles.files.uploader')} />
+                            {file.attribution ? <AttachmentAttribution data={file.attribution} /> : null}
                           </td>
                           <td>{file.mimeType}</td>
                           <td>{this.formatSize(file.size)}</td>

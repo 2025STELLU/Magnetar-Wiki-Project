@@ -1,0 +1,116 @@
+{{define "email_challenge"}}
+<form class="email-challenge" method="post" action="/-/email/verify-code" data-email-challenge
+      data-done="{{esc .EmailChallengeDone}}"
+      data-code-sent="{{esc (.T "email.ui-resent")}}"
+      data-confirming="{{esc (.T "email.ui-confirming")}}"
+      data-sending="{{esc (.T "email.ui-sending")}}"
+      data-error="{{esc (.T "email.ui-error")}}"
+      data-session="{{esc (.T "email.ui-session")}}"
+      data-retry="{{esc (.T "email.ui-retry")}}">
+  <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
+  <input type="hidden" name="email_challenge" value="{{esc .EmailChallenge}}">
+  <div class="form-block">
+    <div class="form-row">
+      <label class="label" for="id_email_code">{{esc (.T "email.ui-code")}}</label>
+      <input type="text" name="email_code" id="id_email_code" autocomplete="one-time-code"
+             autocapitalize="characters" spellcheck="false" maxlength="24" required
+             placeholder="ABCD-2345" aria-describedby="email-code-hint email-code-status">
+      <span class="hint" id="email-code-hint">{{esc (.T "email.ui-code-hint")}}</span>
+    </div>
+  </div>
+  <div class="action-row">
+    <button type="submit" class="btn-primary">{{esc (.T "email.ui-confirm")}}</button>
+    <button type="submit" class="btn-ghost" formaction="/-/email/resend-code" formnovalidate>{{esc (.T "email.ui-resend")}}</button>
+  </div>
+  <p id="email-code-status" class="meta email-code-status" role="status" aria-atomic="true"></p>
+</form>
+<script>
+(function () {
+    const form = document.querySelector('[data-email-challenge]');
+    if (!form || !window.fetch || !window.FormData || !window.URLSearchParams) return;
+    const data = form.dataset;
+    const input = form.elements.email_code;
+    const confirm = form.querySelector('button:not([formaction])');
+    const resend = form.querySelector('button[formaction]');
+    const status = form.querySelector('[role=status]');
+    const resendLabel = resend.textContent;
+    let busy = false;
+    let retryAt = 0;
+    let clock = null;
+
+    function announce(message, bad) {
+        status.textContent = message;
+        status.classList.toggle('is-error', Boolean(bad));
+    }
+
+    function update() {
+        const seconds = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
+        confirm.disabled = busy;
+        resend.disabled = busy || seconds > 0;
+        resend.textContent = seconds ? data.retry.replace('{seconds}', String(seconds)) : resendLabel;
+        if (!seconds && clock !== null) {
+            clearInterval(clock);
+            clock = null;
+        }
+    }
+
+    function cooldown(seconds) {
+        if (!Number.isFinite(seconds) || seconds <= 0) return;
+        retryAt = Math.max(retryAt, Date.now() + Math.min(86400, Math.ceil(seconds)) * 1000);
+        if (clock === null) clock = setInterval(update, 1000);
+        update();
+    }
+
+    input.addEventListener('input', function () { input.removeAttribute('aria-invalid'); });
+
+    form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        const isResend = event.submitter === resend;
+        if (busy || (isResend && Date.now() < retryAt)) return;
+        const body = new URLSearchParams(new FormData(form));
+        if (isResend) body.delete('email_code');
+        input.removeAttribute('aria-invalid');
+        busy = true;
+        update();
+        announce(isResend ? data.sending : data.confirming, false);
+        try {
+            const response = await fetch(isResend ? '/-/email/resend-code' : '/-/email/verify-code', {
+                method: 'POST',
+                headers: {Accept: 'application/json'},
+                credentials: 'same-origin',
+                redirect: 'error',
+                cache: 'no-store',
+                body: body
+            });
+            const result = await response.json().catch(function () { return null; }) || {};
+            if (isResend) {
+                const delay = typeof result.retry_after === 'number' ? result.retry_after :
+                    Number(response.headers.get('Retry-After'));
+                cooldown(delay > 0 ? delay : response.ok && result.ok === true ? 60 : 0);
+            }
+            if (!response.ok || result.ok !== true) {
+                const failure = typeof result.error === 'string' && result.error ? result.error :
+                    response.status === 403 ? data.session : data.error;
+                if (!isResend && typeof result.error === 'string' && response.status !== 403 && response.status < 500) {
+                    input.setAttribute('aria-invalid', 'true');
+                }
+                announce(failure, true);
+                return;
+            }
+            if (isResend) {
+                input.value = '';
+                announce(data.codeSent, false);
+            } else {
+                // The server response cannot choose a navigation target.
+                window.location.assign(data.done === '/-/profile/edit?tab=email' ? data.done : '/-/login');
+            }
+        } catch (_) {
+            announce(data.error, true);
+        } finally {
+            busy = false;
+            update();
+        }
+    });
+})();
+</script>
+{{end}}

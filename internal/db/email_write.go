@@ -10,22 +10,23 @@ import (
 )
 
 type AccountEmail struct {
-	Email      string
-	Pending    string
-	Previous   string
-	VerifiedAt *time.Time
-	ChangedAt  *time.Time
+	Email           string
+	Pending         string
+	Previous        string
+	VerifiedAt      *time.Time
+	ChangedAt       *time.Time
+	PendingRevision string
 }
 
 var qAccountEmail = register("AccountEmail", `
-SELECT email, pending_email, previous_email, email_verified_at, email_changed_at
+SELECT email, pending_email, previous_email, email_verified_at, email_changed_at, email_pending_revision
 FROM web_user
 WHERE id = $1`)
 
 func (d *DB) AccountEmail(ctx context.Context, id int64) (AccountEmail, error) {
 	var a AccountEmail
 	err := d.pool.QueryRow(ctx, qAccountEmail, id).
-		Scan(&a.Email, &a.Pending, &a.Previous, &a.VerifiedAt, &a.ChangedAt)
+		Scan(&a.Email, &a.Pending, &a.Previous, &a.VerifiedAt, &a.ChangedAt, &a.PendingRevision)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AccountEmail{}, ErrNotFound
 	}
@@ -50,7 +51,7 @@ func (d *DB) VerifiedEmailTaken(ctx context.Context, email string, except int64)
 
 var qMarkEmailVerified = register("MarkEmailVerified", `
 UPDATE web_user
-SET email_verified_at = $2, pending_email = ''
+SET email_verified_at = $2, pending_email = '', email_pending_revision = ''
 WHERE id = $1 AND lower(email) = lower($3)`)
 
 func (d *DB) MarkEmailVerified(ctx context.Context, id int64, email string, at time.Time) (bool, error) {
@@ -62,7 +63,7 @@ func (d *DB) MarkEmailVerified(ctx context.Context, id int64, email string, at t
 }
 
 var qSetPendingEmail = register("SetPendingEmail", `
-UPDATE web_user SET pending_email = $2 WHERE id = $1`)
+UPDATE web_user SET pending_email = $2, email_pending_revision = '' WHERE id = $1`)
 
 func (d *DB) SetPendingEmail(ctx context.Context, id int64, email string) error {
 	if _, err := d.pool.Exec(ctx, qSetPendingEmail, id, email); err != nil {
@@ -73,7 +74,7 @@ func (d *DB) SetPendingEmail(ctx context.Context, id int64, email string) error 
 
 var qApplyPendingEmail = register("ApplyPendingEmail", `
 UPDATE web_user
-SET previous_email = email, email = pending_email, pending_email = '',
+SET previous_email = email, email = pending_email, pending_email = '', email_pending_revision = '',
 	email_verified_at = $2, email_changed_at = $2
 WHERE id = $1 AND lower(pending_email) = lower($3)`)
 
@@ -85,9 +86,23 @@ func (d *DB) ApplyPendingEmail(ctx context.Context, id int64, pending string, at
 	return tag.RowsAffected() > 0, nil
 }
 
+var qApplyPendingEmailRevision = register("ApplyPendingEmailRevision", `
+UPDATE web_user
+SET previous_email = email, email = pending_email, pending_email = '', email_pending_revision = '',
+	email_verified_at = $2, email_changed_at = $2
+WHERE id = $1 AND lower(pending_email) = lower($3) AND email_pending_revision = $4`)
+
+func (d *DB) ApplyPendingEmailRevision(ctx context.Context, id int64, pending, revision string, at time.Time) (bool, error) {
+	tag, err := d.pool.Exec(ctx, qApplyPendingEmailRevision, id, at, pending, revision)
+	if err != nil {
+		return false, fmt.Errorf("apply pending email of %d: %w", id, err)
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
 var qRevertEmail = register("RevertEmail", `
 UPDATE web_user
-SET email = previous_email, previous_email = '', pending_email = '',
+SET email = previous_email, previous_email = '', pending_email = '', email_pending_revision = '',
 	email_verified_at = $2, email_changed_at = $2
 WHERE id = $1 AND previous_email <> '' AND lower(previous_email) = lower($3)`)
 
