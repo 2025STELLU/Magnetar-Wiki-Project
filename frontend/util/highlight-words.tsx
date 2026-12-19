@@ -2,25 +2,32 @@ import React from 'react'
 
 export function highlightWords(text: string, words: Array<string>): React.ReactNode {
   const ranges: Array<{ start: number; end: number }> = []
-  const searchText = text.toLowerCase()
-  const searchWords = words.map(x => x.toLowerCase()).filter((x, i, a) => a.indexOf(x) === i)
+  const { searchText, offsets } = lowercaseWithOffsets(text)
+  const searchWords = words.map(x => x.toLowerCase()).filter((x, i, a) => !!x && a.indexOf(x) === i)
   searchWords.forEach(word => {
     const allPositions = findAll(searchText, word)
     allPositions.forEach(pos => {
-      ranges.push({ start: pos, end: pos + word.length })
+      const start = offsets ? offsets.get(pos) : pos
+      const end = offsets ? offsets.get(pos + word.length) : pos + word.length
+      // Case folding can expand a character (for example, İ becomes i + dot).
+      // Only highlight matches that cover whole original characters.
+      if (start !== undefined && end !== undefined) ranges.push({ start, end })
     })
   })
   if (!ranges.length) {
     return text
   }
   ranges.sort((a, b) => a.start - b.start)
-  for (let i = 0; i < ranges.length - 1; i++) {
-    if (ranges[i + 1].start < ranges[i].end) {
-      ranges[i].end = ranges[i + 1].end
-      ranges.splice(i + 1, 1)
-      i--
+  let mergedCount = 0
+  for (const range of ranges) {
+    const previous = ranges[mergedCount - 1]
+    if (previous && range.start < previous.end) {
+      previous.end = Math.max(previous.end, range.end)
+    } else {
+      ranges[mergedCount++] = range
     }
   }
+  ranges.length = mergedCount
   const results: Array<React.ReactNode> = []
   for (let i = 0; i <= ranges.length; i++) {
     if (i === ranges.length) {
@@ -35,6 +42,25 @@ export function highlightWords(text: string, words: Array<string>): React.ReactN
     )
   }
   return results
+}
+
+function lowercaseWithOffsets(text: string): { searchText: string; offsets?: Map<number, number> } {
+  const searchText = text.toLowerCase()
+  if (searchText.length === text.length) return { searchText }
+
+  // Preserve whole-string case-folding behavior (including contextual Greek
+  // sigma) while mapping the expanded lowercase indices back to source offsets.
+  const offsets = new Map<number, number>()
+  let loweredOffset = 0
+  for (let sourceOffset = 0; sourceOffset < text.length;) {
+    const character = String.fromCodePoint(text.codePointAt(sourceOffset)!)
+    const loweredLength = character.toLowerCase().length
+    offsets.set(loweredOffset, sourceOffset)
+    loweredOffset += loweredLength
+    offsets.set(loweredOffset, sourceOffset + character.length)
+    sourceOffset += character.length
+  }
+  return { searchText, offsets }
 }
 
 function findAll(text: string, word: string): Array<number> {
