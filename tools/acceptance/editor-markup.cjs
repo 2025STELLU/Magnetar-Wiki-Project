@@ -44,4 +44,5 @@ assert.deepEqual(apply('outdent', ' one\n\ttwo\nrest', 0, 10), ['one\ntwo\nrest'
 assert.deepEqual(apply('indent', '\nrest', 0, 0), [' \nrest', ''])
 assert.deepEqual(apply('center', 'beforeafter', 6, 6), ['before\n[[=]]\nsample\n[[/=]]\nafter', 'sample'])
 assert.ok(apply('table', 'one\ntwo\nrest', 0, 8)[0].includes('|| two ||'))
+assert.deepEqual(apply('code', '星🌊\nrest\r\n', 0, 4), ['[[code]]\r\n星🌊\r\n[[/code]]\r\nrest\r\n', '星🌊'])
 console.log('PASS', Object.keys(formats).length, 'editor operations, source preservation, UTF-16 selections and CRLF')

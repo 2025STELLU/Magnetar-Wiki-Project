@@ -109,7 +109,7 @@ export function formatSelection(text: string, start: number, end: number, kind: 
     body = placeholder
   }
   const endsInBreak = selected.endsWith('\n') && mode === 'block'
-  if (endsInBreak) body = body.slice(0, -eol.length)
+  if (endsInBreak) body = body.slice(0, body.endsWith('\r\n') ? -2 : -1)
   if (kind === 'table') body = body.replace(/\r?\n/g, formats.table.after + '\n|| ')
   if (mode === 'lines') body = body.replace(/\r?\n(?=.)/g, '\n' + before)
   const leadingBody = newline(leading + before)

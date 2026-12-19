@@ -52,7 +52,7 @@ export default function formatDate(date: Date, format: string = '%Y.%m.%d %H:%M'
 
   var hour24 = date.getHours()
   var hour12 = date.getHours() % 12
-  var isPM = hour24 > 12 // false = am
+  var isPM = hour24 >= 12 // false = am
   if (!hour12) hour12 = 12
 
   // sorry for comments in russian, ported from another project, cba replacing.
@@ -83,7 +83,7 @@ export default function formatDate(date: Date, format: string = '%Y.%m.%d %H:%M'
   var s = format
   s = s
     .replace(/%h/g, '%b')
-    .replace(/%r/g, '%I:%M:%s %p')
+    .replace(/%r/g, '%I:%M:%S %p')
     .replace(/%R/g, '%H:%M')
     .replace(/%a/g, days[dayWeekU])
     .replace(/%d/g, padString('00', date.getDate().toString()))
@@ -92,7 +92,7 @@ export default function formatDate(date: Date, format: string = '%Y.%m.%d %H:%M'
     .replace(/%w/g, String(dayWeekW))
     .replace(/%b/g, months[date.getMonth()])
     .replace(/%m/g, padString('00', (date.getMonth() + 1).toString()))
-    .replace(/%C/g, String(Math.ceil(date.getFullYear() / 100)))
+    .replace(/%C/g, String(Math.floor(date.getFullYear() / 100)))
     .replace(/%y/g, padString('00', date.getFullYear().toString().substring(2)))
     .replace(/%Y/g, padString('0000', date.getFullYear().toString()))
     .replace(/%H/g, padString('00', date.getHours().toString()))
