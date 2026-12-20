@@ -271,5 +271,10 @@
   "notifications.kind-work_update": "Work updates",
   "notifications.item.type-work-update": "Work update",
   "notifications.item.work-published": "{actor} published {title}",
-  "notifications.item.work-chapter": "{series}: {actor} published {title}"
+  "notifications.item.work-chapter": "{series}: {actor} published {title}",
+  "avatar-crop.title": "Crop your avatar",
+  "avatar-crop.zoom": "Zoom",
+  "avatar-crop.hint": "Drag to move, scroll or use the slider to zoom.",
+  "avatar-crop.cancel": "Cancel",
+  "avatar-crop.use": "Use this"
 }

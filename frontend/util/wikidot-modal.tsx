@@ -57,11 +57,11 @@ const Styles = styled.div`
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #0000007f;
+    padding: 16px;
+    background: #00000080;
   }
   .owindow {
-    max-width: 50em;
-    width: auto;
+    position: relative;
   }
   .buttons-hr {
     margin-left: 0;

@@ -15,8 +15,15 @@ export const Brand = styled.a`
   gap: 10px;
   text-decoration: none;
   color: ${({ theme }) => theme.barForeground};
-
-  &:hover { text-decoration: none; }
+  /* Legacy and site theme link rules paint a box behind links; the brand in
+     the bar stays bare like the other account pages. */
+  &&, &&:is(:hover, :focus, :active, :visited) {
+    background: transparent;
+    color: ${({ theme }) => theme.barForeground};
+    text-decoration: none;
+    box-shadow: none;
+  }
+  && span { background: transparent; }
 `
 
 export const BrandLogo = styled.img`

@@ -350,3 +350,18 @@
   }
   .mw-reader .page-watch-options .mw-watch-bell { animation: none }
 }
+
+/* Files: on hover the paperclip grows out of its own centre, its wire
+   revealed from the middle outwards, then settles with a small tilt. */
+.mw-reader #page-options-container #files-button::before { display: inline-block }
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .mw-reader #page-options-container #files-button:is(:hover,:focus-visible)::before {
+    animation: mw-clip-grow .48s cubic-bezier(.2,.9,.25,1.25) both;
+  }
+}
+@keyframes mw-clip-grow {
+  0%   { transform: scale(.2) rotate(-35deg); clip-path: circle(0% at 50% 50%); opacity: .3 }
+  55%  { transform: scale(1.12) rotate(6deg); clip-path: circle(60% at 50% 50%); opacity: 1 }
+  80%  { transform: scale(.97) rotate(-3deg) }
+  100% { transform: scale(1) rotate(0); clip-path: circle(75% at 50% 50%) }
+}

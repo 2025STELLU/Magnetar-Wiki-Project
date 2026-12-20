@@ -67,8 +67,9 @@ td {
 a{
 	color: #00A;
 }
+/* Magnetar: no grey box behind hovered links; themes add their own hover. */
 a:hover{
-	background-color: #EEE;
+	background-color: transparent;
 }
 
 h1 a{
@@ -402,11 +403,11 @@ a.newpage{
 	padding: 0 0.5em;
 	float:right;
 	
-	background-color: #FFF;
+	background-color: var(--mw-surface, #FFF);
 }
 
 #edit-section-content{
-	border: 1px solid #66A;
+	border: 1px solid var(--mw-accent, #66A);
 	padding: 0 1em;
 }
 
@@ -461,9 +462,10 @@ a.newpage{
 .preview-message{
 	position: absolute;
 	right: 2em;
-	border: 1px dashed #888;
+	border: 1px dashed var(--mw-border, #888);
 	padding: 0.5em 1em;
-	background-color: #FDD;
+	background-color: var(--mw-surface, #FDD);
+	color: var(--mw-text, inherit);
 	max-width: 20em;
 	opacity: 0.9;
 	filter: alpha(opacity=90);
@@ -473,17 +475,19 @@ a.newpage{
 #page-version-info{
 	position: absolute;
 	right: 2em;
-	border: 1px dashed #888;
+	border: 1px dashed var(--mw-border, #888);
 	padding: 0.5em 1em;
-	background-color: #EEF;
+	background-color: var(--mw-surface, #EEF);
+	color: var(--mw-text, inherit);
 	max-width: 20em;
 	opacity: 0.95;
 	filter: alpha(opacity=95);
 }
 
 #lock-info{
-	background-color: #F3F3F3;
-	border: 1px solid #CCC;
+	background-color: var(--mw-soft, #F3F3F3);
+	color: var(--mw-text, inherit);
+	border: 1px solid var(--mw-border, #CCC);
 	padding: 0.5em 1em;
 	margin: 1em 0;
 }
@@ -542,8 +546,9 @@ table.wiki-content-table th{
 #toc{
 	margin: 1em auto 1em 0;
 	padding: 0em 0.5em;
-	border: 1px dashed gray;
-	background-color: #F7F7F7;
+	border: 1px solid var(--mw-border, gray);
+	background-color: var(--mw-surface, #F7F7F7);
+	color: var(--mw-text, inherit);
 	display: table;
 	
 }
@@ -1031,7 +1036,8 @@ a.avatar-hover div span{
 	padding: 0.5em 1em;
 	margin: 0 1em;
 	
-	background-color: white;
+	background-color: var(--mw-surface, white);
+	color: var(--mw-text, inherit);
 	opacity: 0.9;
 	filter: alpha(opacity=90);
 	z-index: 30;
@@ -1189,36 +1195,37 @@ div.buttons input, input.button, button, file, a.button{
 	margin: 0 2px;
 	padding: 0px 0.5em;
 	text-decoration: none;
-	background-color: #F4F4F4;
-	border: 1px solid #AAA;
-	color: #000;
+	background-color: var(--mw-soft, #F4F4F4);
+	border: 1px solid var(--mw-border, #AAA);
+	color: var(--mw-text, #000);
 }
 div.buttons input:hover, input.button:hover, button:hover,  a.button:hover{
-	background-color: #DDD;
-	color: #000;
+	background-color: var(--mw-soft, #DDD);
+	border-color: var(--mw-accent, #AAA);
+	color: var(--mw-accent, #000);
 }
 
 input.button.disabled, div.buttons input.disabled{
-	background-color: #F7F7F7;
-	color: #BBB;
+	background-color: var(--mw-bg, #F7F7F7);
+	color: var(--mw-muted, #BBB);
 }
 input.button.disabled:hover, div.buttons input.disabled:hover{
-	background-color: #F7F7F7;
-	color: #BBB;
+	background-color: var(--mw-bg, #F7F7F7);
+	color: var(--mw-muted, #BBB);
 }
 
 
 input.checkbox{
-	background-color: #FFF;
-	color: #000;
+	background-color: var(--mw-surface, #FFF);
+	color: var(--mw-text, #000);
 }
 
 input.text{
-	border: 1px solid #777;
+	border: 1px solid var(--mw-border, #777);
 	margin: 0 1px;
 	padding: 1px 2px;
-	background-color: #FFF;
-	color: #000;
+	background-color: var(--mw-surface, #FFF);
+	color: var(--mw-text, #000);
 }
 
 input.text.invalid{
@@ -1229,16 +1236,17 @@ textarea{
 	font-family: verdana,arial,helvetica,sans-serif;
 	padding: 2px;
 	font-size: 100%;
-	border: 1px solid #777;
-	background-color: #FFF;
-	color: #000;
+	border: 1px solid var(--mw-border, #777);
+	background-color: var(--mw-surface, #FFF);
+	color: var(--mw-text, #000);
 }
 
 div.note{
 	font-size: 90%;
 	margin: 1em; padding: 0 1em;
-	border: 1px solid #EEE;
-	background-color: #F4F4F4;
+	border: 1px solid var(--mw-border, #EEE);
+	background-color: var(--mw-soft, #F4F4F4);
+	color: var(--mw-text, inherit);
 }
 
 div.note-block{
@@ -1851,8 +1859,9 @@ version: 2.3.1
 }
 
 .yui-ac-content{
-	border:1px solid #404040;
-	background:#fff;
+	border:1px solid var(--mw-border, #404040);
+	background: var(--mw-surface, #fff);
+	color: var(--mw-text, inherit);
 }
 
 .autocomplete-list ul{
@@ -2628,7 +2637,7 @@ table#odialog-box-container td div{
 
 #lightbox-container-image-box {
 	position: relative;
-	background-color: #fff;
+	background-color: var(--mw-surface, #fff);
 	width: 250px;
 	height: 250px;
 	margin: 0 auto;
@@ -2678,7 +2687,8 @@ table#odialog-box-container td div{
 
 #lightbox-container-image-data-box {
 	font: 10px Verdana, Helvetica, sans-serif;
-	background-color: #fff;
+	background-color: var(--mw-surface, #fff);
+	color: var(--mw-text, inherit);
 	margin: 0 auto;
 	line-height: 1.4em;
 	overflow: auto;
@@ -3324,3 +3334,74 @@ table.guest-commenting td label.hint {
 }
 
 /* END of PageRateWidgetModule.css fragment */
+
+/* Magnetar: legacy dialogs, hovertips and the shader follow the theme. The
+   --mw-* tokens come from the reader theme and its presets; system pages fall
+   back to the account shell's tokens, then to plain light values. */
+.owindow, .hovertip, .box444 {
+  --dlg-surface: var(--mw-surface, var(--paper, #fff));
+  --dlg-text: var(--mw-text, var(--ink, #1d2433));
+  --dlg-muted: var(--mw-muted, var(--muted, #5b6476));
+  --dlg-border: var(--mw-border, var(--rule, #d5dbe5));
+  --dlg-soft: var(--mw-soft, var(--well, #eef2f8));
+  --dlg-accent: var(--mw-accent, #3758c6);
+  --dlg-accent-text: var(--mw-accent-text, #fff);
+  --dlg-radius: var(--mw-radius, var(--rad, 12px));
+  color: var(--dlg-text);
+  background: var(--dlg-surface);
+  border: 1px solid var(--dlg-border);
+  border-radius: var(--dlg-radius);
+  box-shadow: 0 18px 48px #0000004d, 0 2px 6px #0000002e;
+  font-family: var(--mw-font, var(--font-sans, inherit));
+}
+.owindow { width: min(34em, calc(100vw - 32px)); max-width: calc(100vw - 32px); overflow: hidden }
+.owindow .title {
+  padding: 12px 18px 0;
+  background: transparent;
+  color: var(--dlg-text);
+  font-size: 1.05em;
+}
+.owindow .content { padding: 18px 20px; color: var(--dlg-text) }
+.owindow .content :is(h1, h2, h3, strong, b) { color: var(--dlg-text) }
+.owindow .content :is(p, li) { color: var(--dlg-text) }
+.owindow.error .content :is(h1, h2, strong, b, .title) { color: var(--mw-danger, var(--danger, #d64545)) }
+.owindow .content a:not(.btn) { color: var(--dlg-accent) }
+.owindow hr, .owindow .buttons-hr { border: 0; border-top: 1px solid var(--dlg-border); background: none; height: 0; margin: 14px 0 }
+.owindow .button-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  text-align: right;
+  background: transparent;
+}
+.owindow .button-bar :is(a, input, button),
+.owindow .button-bar .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--dlg-border);
+  border-radius: 8px;
+  background: var(--dlg-soft);
+  color: var(--dlg-text);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+}
+.owindow .button-bar :is(a, input, button):hover { border-color: var(--dlg-accent); color: var(--dlg-accent); background: var(--dlg-soft) }
+.owindow .button-bar :is(.btn-primary, .btn-primary:hover) { background: var(--dlg-accent); border-color: transparent; color: var(--dlg-accent-text) }
+.owindow .button-bar .btn-danger { background: var(--mw-danger, var(--danger, #d64545)); border-color: transparent; color: #fff }
+.owindow .close { color: var(--dlg-muted) }
+.owindow.owait .content { min-width: 12em; text-align: center }
+.odialog-shader { background: #000; opacity: .55 }
+.hovertip { padding: 6px 10px; font-size: 13px; line-height: 1.5 }
+.hovertip .title { color: var(--dlg-text); padding: 0 0 4px }
+.box444 .button-bar { background: var(--dlg-soft); border-top: 1px solid var(--dlg-border) }
