@@ -11,14 +11,14 @@
 #action-area > .mw-tool-panel {
   --panel-tint: color-mix(in srgb, var(--mw-accent) 6%, var(--mw-surface));
   box-sizing: border-box;
-  margin-block: 16px 6px;
-  padding: clamp(14px, 2.2vw, 24px);
+  margin-block: 12px 6px;
+  padding: 10px clamp(12px, 2vw, 16px) 12px;
   border: 1px solid var(--mw-border);
   border-radius: var(--mw-radius);
   background: var(--mw-surface);
   background: linear-gradient(var(--panel-tint), var(--mw-surface) 90px);
   color: var(--mw-text);
-  font: 15px/1.65 var(--mw-font);
+  font: 14px/1.55 var(--mw-font);
   overflow-wrap: anywhere;
   box-shadow: 0 5px 16px #102c5509;
 }
@@ -26,11 +26,11 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0 0 16px;
+  margin: 0 0 6px;
   padding: 0;
   border: 0;
-  min-height: 36px;
-  font-size: clamp(18px, 2vw, 21px);
+  min-height: 30px;
+  font-size: 16px;
   letter-spacing: .025em;
 }
 #action-area > .mw-tool-panel .action-area-close + h1::before {
@@ -42,13 +42,13 @@
   background: var(--mw-accent);
 }
 #action-area > .mw-tool-panel :is(#who-rated-page-area, #revision-list) h2,
-#action-area > .mw-tool-panel[data-tool="backlinks"] h2 { font-size: 1.05em; margin-block: 18px 6px }
+#action-area > .mw-tool-panel[data-tool="backlinks"] h2 { font-size: 14px; margin-block: 10px 4px }
 #action-area > .mw-tool-panel :is(.buttons, .form-actions) {
   display: flex;
   justify-content: flex-end;
   flex-wrap: wrap;
-  gap: 8px;
-  margin: 16px 0 0;
+  gap: 6px;
+  margin: 8px 0 0;
   padding: 0;
   background: transparent;
   border: none;
@@ -57,21 +57,21 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
+  min-height: 30px;
   max-width: 100%;
   margin: 0;
   box-sizing: border-box;
-  padding: 6px 13px;
+  padding: 3px 11px;
   border: 1px solid var(--mw-border);
   background: var(--mw-surface);
-  border-radius: 9px;
+  border-radius: 7px;
   color: var(--mw-text);
-  font: 500 14px/1.4 var(--mw-font);
+  font: 500 13px/1.4 var(--mw-font);
   cursor: pointer;
   text-decoration: none;
 }
 #action-area > .mw-tool-panel .action-area-close { float: right; gap: 6px; margin-left: 8px }
-#action-area > .mw-tool-panel .action-area-close::before { content: "×"; font-size: 18px; line-height: 1 }
+#action-area > .mw-tool-panel .action-area-close::before { content: "×"; font-size: 15px; line-height: 1 }
 #action-area > .mw-tool-panel .buttons .btn-primary { background: var(--mw-accent); color: var(--mw-accent-text); border-color: transparent }
 #action-area > .mw-tool-panel :is(.action-area-close, .buttons .btn, .w-rating-clear-rating-button, .w-upload-btn, .page-files .btn):enabled:hover,
 #action-area > .mw-tool-panel a:is(.action-area-close, .w-upload-btn, .page-files .btn):hover {
@@ -80,13 +80,13 @@
   color: var(--mw-accent);
 }
 #action-area > .mw-tool-panel .buttons :disabled { opacity: .58; cursor: not-allowed }
-#action-area > .mw-tool-panel table.form { width: 100%; margin: 10px 0; border: 0 }
-#action-area > .mw-tool-panel table.form td { padding: 5px; border: none; background: transparent }
+#action-area > .mw-tool-panel table.form { width: auto; max-width: 100%; margin: 4px 0; border: 0 }
+#action-area > .mw-tool-panel table.form td { padding: 3px 12px 3px 0; border: none; background: transparent }
 #action-area > .mw-tool-panel table.form td:first-child { color: var(--mw-muted) }
 #action-area > .mw-tool-panel :is(table.form input.text, table.form select, #source-code textarea) {
   max-width: 100%;
   box-sizing: border-box;
-  padding: 9px 12px;
+  padding: 5px 10px;
   background: var(--mw-surface);
   border: 1px solid var(--mw-border);
   border-radius: 9px;
@@ -153,6 +153,7 @@
    a laptop with a touch panel keeps the compact row. */
 @media (max-width: 720px), (pointer: coarse) {
   #action-area > .mw-tool-panel[data-tool="rating"] { --rate-size: 40px }
+  #action-area > .mw-tool-panel :is(.action-area-close, .buttons .btn, .w-rating-clear-rating-button, .w-upload-btn, .page-files .btn) { min-height: 40px }
 }
 #action-area > .mw-tool-panel .page-rate-widget-box :is(.rate-points,button) {
   display: inline-flex;
@@ -493,3 +494,4 @@
   #action-area .mw-comment-post[data-new="true"] { animation: mw-comment-arrive 1.2s ease-out }
   @keyframes mw-comment-arrive { from { background: var(--panel-tint); transform: translateY(4px) } }
 }
+#action-area > .mw-tool-panel :where(p) { margin-block: 4px }

@@ -1572,5 +1572,10 @@
   "notifications.kind-work_update": "作品更新",
   "notifications.item.type-work-update": "作品更新",
   "notifications.item.work-published": "{actor} 发布了新作品 {title}",
-  "notifications.item.work-chapter": "《{series}》更新：{actor} 发布了 {title}"
+  "notifications.item.work-chapter": "《{series}》更新：{actor} 发布了 {title}",
+  "avatar-crop.title": "裁剪头像",
+  "avatar-crop.zoom": "缩放",
+  "avatar-crop.hint": "拖动图片调整位置，滚轮或滑块缩放。",
+  "avatar-crop.cancel": "取消",
+  "avatar-crop.use": "使用这张"
 }

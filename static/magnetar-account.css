@@ -243,3 +243,54 @@ body.wikit-page .system-content .content .mw-account :is(.auth-column,.app-shell
 .mw-account .profile-email-challenge { margin-top: 24px; }
 .mw-account .email-challenge .email-code-status { min-height: 1.45em; margin: 8px 0 0; }
 .mw-account .email-challenge .email-code-status.is-error { color: var(--danger); }
+
+/* Avatar cropper on the settings page. */
+.mw-avatar-crop {
+  --c-surface: var(--mw-surface, var(--paper, #fff));
+  --c-text: var(--mw-text, var(--ink, #1d2433));
+  --c-muted: var(--mw-muted, var(--muted, #5b6476));
+  --c-border: var(--mw-border, var(--rule, #d5dbe5));
+  --c-accent: var(--mw-accent, var(--signal, #3758c6));
+  padding: 16px 18px;
+  border: 1px solid var(--c-border);
+  border-radius: 14px;
+  background: var(--c-surface);
+  color: var(--c-text);
+  box-shadow: 0 18px 48px #0000004d;
+}
+.mw-avatar-crop::backdrop { background: #00000080 }
+.mw-avatar-crop h2 { margin: 0 0 10px; font-size: 16px }
+.mw-avatar-crop-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #0006;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.mw-avatar-crop-stage:active { cursor: grabbing }
+.mw-avatar-crop-stage img { position: absolute; left: 0; top: 0; max-width: none; pointer-events: none }
+.mw-avatar-crop-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 999px #00000080, inset 0 0 0 2px #fffc;
+  pointer-events: none;
+}
+.mw-avatar-crop-zoom { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 13px; color: var(--c-muted) }
+.mw-avatar-crop-zoom input { flex: 1; accent-color: var(--c-accent) }
+.mw-avatar-crop-hint { margin: 6px 0 0; font-size: 12px; color: var(--c-muted) }
+.mw-avatar-crop-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px }
+.mw-avatar-crop-actions .btn {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--c-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--c-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+.mw-avatar-crop-actions .btn-primary { background: var(--c-accent); border-color: transparent; color: var(--mw-accent-text, #fff) }
+.mw-avatar-crop-actions .btn:disabled { opacity: .5; cursor: default }

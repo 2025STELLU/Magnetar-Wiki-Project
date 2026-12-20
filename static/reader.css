@@ -196,9 +196,10 @@
 #page-options-container .page-options-bottom a { margin: 0; padding: 5px 11px; text-decoration: none; font-size: .855rem; color: var(--mw-text); background: var(--mw-bg); border-radius: calc(var(--mw-radius)*.65) }
 #page-options-container .page-options-bottom a:hover { background: var(--mw-soft); color: var(--mw-accent) }
 #page-options-container #page-options-bottom #edit-button { background: var(--mw-accent); color: var(--mw-accent-text) }
-#footer, #license-area { margin: 0; padding: .5rem 0; font-size: .81rem; text-align: start; color: var(--mw-muted) }
-#footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--mw-border) }
-#license-area { padding-bottom: 2rem }
+#footer, #license-area { margin: 0; padding: .2rem 0; font-size: .78rem; line-height: 1.55; text-align: start; color: var(--mw-muted) }
+#license-area { margin-top: 1.25rem; padding-top: .6rem; border-top: 1px solid var(--mw-border) }
+#license-area :where(p) { margin: 0 }
+#footer { padding-bottom: 1.25rem }
 #mw-top { float: right; margin-left: .6rem; text-decoration: none }
 
 /* The system fallback is short; a site's own 404 keeps the standard reader. */
@@ -334,3 +335,10 @@
   #content-wrap { display: block }
   .mw-reader { background: #fff; color: #000; font-size: 11pt; overflow: visible }
 }
+/* A user link lights the avatar's rim, not a box around avatar and name. */
+.mw-reader .printuser img.small { transition: box-shadow .2s ease }
+.mw-reader .printuser a:is(:hover,:focus-visible) img.small,
+.mw-reader .printuser:has(a:is(:hover,:focus-visible)) img.small {
+  box-shadow: 0 0 0 2px var(--mw-accent), 0 0 10px color-mix(in srgb, var(--mw-accent) 65%, transparent);
+}
+.mw-reader .printuser a:is(:hover,:focus-visible) { background: none; outline-offset: 2px }

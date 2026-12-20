@@ -92,6 +92,10 @@ window.addEventListener('DOMContentLoaded', () => {
     .forEach((node: HTMLElement) => renderTo(node, <ForumThreadOptions {...JSON.parse(node.dataset.config!)} />))
 
   makePasswordToggle()
+  // The avatar field on the settings page gets a cropper, loaded only there.
+  document.querySelectorAll('input[type=file][name=avatar]').forEach((node: HTMLInputElement) => {
+    import('./util/avatar-crop').then(m => m.attachAvatarCrop(node))
+  })
   attachUserActions()
   makeTopBar()
 
