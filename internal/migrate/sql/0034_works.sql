@@ -4,13 +4,17 @@
 -- subsite; works and serials live only inside a universe.
 -- Earlier servers ignore every table here, so the upgrade is additive.
 
--- A site is a universe when it is a subsite: its domain is its slug under
--- another site's domain. The main site is the hub and holds no works.
+-- A site is a universe when it is a subsite, laid out the way subsite
+-- creation lays one out: its slug is the first label of its domain and its
+-- uploads live on media-<domain>. The main site (www.example.org or the bare
+-- domain) never matches, so it stays the hub and holds no works.
 CREATE FUNCTION magnetar_is_universe(site bigint) RETURNS boolean
 LANGUAGE sql STABLE AS $$
     SELECT EXISTS (
-        SELECT 1 FROM web_site s JOIN web_site m ON m.id <> s.id AND s.domain = s.slug || '.' || m.domain
-        WHERE s.id = site)
+        SELECT 1 FROM web_site s
+        WHERE s.id = site
+          AND starts_with(s.domain, s.slug || '.')
+          AND s.media_domain = 'media-' || s.domain)
 $$;
 
 -- One row per work page. Word count is taken from the rendered text on save.

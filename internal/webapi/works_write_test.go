@@ -91,11 +91,11 @@ func TestWorksAPI(t *testing.T) {
 	if got := call(asReader, "?op=work&page=loose", 200); got["work"] != nil || got["universe"] != nil {
 		t.Fatalf("page on a plain site = %v", got)
 	}
-	// Moving it under the seed site's domain makes it a subsite: a universe.
+	// Laying it out as a subsite (slug.base, media-slug.base) makes it a universe.
 	if conn, err := pgx.Connect(asAdmin, os.Getenv(db.EnvWriteDSN)); err != nil {
 		t.Fatal(err)
 	} else {
-		_, err = conn.Exec(asAdmin, "UPDATE web_site SET domain = slug || '.localhost' WHERE id = $1", current.ID)
+		_, err = conn.Exec(asAdmin, "UPDATE web_site SET domain = slug || '.localhost', media_domain = 'media-' || slug || '.localhost' WHERE id = $1", current.ID)
 		conn.Close(asAdmin)
 		if err != nil {
 			t.Fatal(err)
