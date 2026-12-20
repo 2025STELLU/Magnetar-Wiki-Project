@@ -1,9 +1,9 @@
 const searchPath = '/search:site'
-const fields = ['q', 'author', 'tags', 'category', 'datefrom', 'dateto'] as const
+const fields = ['q', 'author', 'tags', 'category', 'datefrom', 'dateto', 'scope'] as const
 
 export type SearchCriteria = Record<(typeof fields)[number], string>
 
-export const emptySearch: SearchCriteria = { q: '', author: '', tags: '', category: '', datefrom: '', dateto: '' }
+export const emptySearch: SearchCriteria = { q: '', author: '', tags: '', category: '', datefrom: '', dateto: '', scope: '' }
 
 export function isSiteSearchPath(path: string): boolean {
   return path === searchPath || path.startsWith(searchPath + '/')

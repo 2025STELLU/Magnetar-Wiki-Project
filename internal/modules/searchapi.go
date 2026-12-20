@@ -57,7 +57,18 @@ func searchAPI(env module.Env, params map[string]string) (wikijson.Object, error
 		return empty, nil
 	}
 
-	filter, ok, err := searchFilter(env, query, author, category, tags, from, to)
+	var sites []module.SearchSite
+	if strings.TrimSpace(params["scope"]) == "all" {
+		sites, err = env.Data.SearchSites(env.User)
+		if err != nil {
+			return nil, err
+		}
+		if len(sites) == 0 {
+			return empty, nil
+		}
+	}
+
+	filter, ok, err := searchFilter(env, sites, query, author, category, tags, from, to)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +89,7 @@ func searchAPI(env module.Env, params map[string]string) (wikijson.Object, error
 		hits = hits[:searchLimit]
 	}
 
-	results, err := searchResults(env, hits, filter, splitWords(query))
+	results, err := searchResults(env, sites, hits, filter, splitWords(query))
 	if err != nil {
 		return nil, err
 	}
@@ -91,19 +102,25 @@ func searchAPI(env module.Env, params map[string]string) (wikijson.Object, error
 
 // A filter that cannot match anything comes back false rather than empty, since
 // a tag nobody uses is not the same question as no tag at all.
-func searchFilter(env module.Env, query, author, category string, tags []string,
+func searchFilter(env module.Env, sites []module.SearchSite, query, author, category string, tags []string,
 	from, to *time.Time) (db.SearchFilter, bool, error) {
 
-	hidden, err := env.Data.HiddenCategories(env.User)
-	if err != nil {
-		return db.SearchFilter{}, false, err
-	}
 	filter := db.SearchFilter{
 		Words:    splitWords(query),
 		Category: category,
 		From:     from,
 		To:       to,
-		Hidden:   hidden,
+	}
+	if len(sites) > 0 {
+		for _, one := range sites {
+			filter.Sites = append(filter.Sites, one.Scope)
+		}
+	} else {
+		hidden, err := env.Data.HiddenCategories(env.User)
+		if err != nil {
+			return db.SearchFilter{}, false, err
+		}
+		filter.Hidden = hidden
 	}
 
 	if author != "" {
@@ -119,14 +136,14 @@ func searchFilter(env module.Env, query, author, category string, tags []string,
 
 	for _, name := range tags {
 		if excluded, ok := strings.CutPrefix(name, "-"); ok {
-			ids, err := searchTagIDs(env, excluded)
+			ids, err := searchTagIDs(env, sites, excluded)
 			if err != nil {
 				return db.SearchFilter{}, false, err
 			}
 			filter.Exclude = append(filter.Exclude, ids...)
 			continue
 		}
-		ids, err := searchTagIDs(env, name)
+		ids, err := searchTagIDs(env, sites, name)
 		if err != nil {
 			return db.SearchFilter{}, false, err
 		}
@@ -138,12 +155,25 @@ func searchFilter(env module.Env, query, author, category string, tags []string,
 	return filter, true, nil
 }
 
-func searchTagIDs(env module.Env, name string) ([]int64, error) {
+// Across sites a tag is matched by its name on each site, since every site
+// keeps its own tags.
+func searchTagIDs(env module.Env, sites []module.SearchSite, name string) ([]int64, error) {
 	category, tag := "", name
 	if strings.Contains(name, ":") {
 		category, tag = wikidot.Split(name)
 	}
-	return env.Data.TagIDsByFullName(category, tag)
+	if len(sites) == 0 {
+		return env.Data.TagIDsByFullName(category, tag)
+	}
+	var out []int64
+	for _, one := range sites {
+		ids, err := env.Data.TagIDsByFullNameOn(one.Scope.ID, category, tag)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, ids...)
+	}
+	return out, nil
 }
 
 func searchAuthor(env module.Env, name string) (*db.User, error) {
@@ -169,7 +199,12 @@ func searchAuthor(env module.Env, name string) (*db.User, error) {
 	return user, err
 }
 
-func searchResults(env module.Env, hits []db.SearchHit, filter db.SearchFilter, words []string) (wikijson.Array, error) {
+func searchResults(env module.Env, sites []module.SearchSite, hits []db.SearchHit, filter db.SearchFilter, words []string) (wikijson.Array, error) {
+	bySite := make(map[int64]*module.SearchSite, len(sites))
+	for i := range sites {
+		bySite[sites[i].Scope.ID] = &sites[i]
+	}
+	modes := map[int64]string{}
 	ids := make([]int64, 0, len(hits))
 	for i := range hits {
 		ids = append(ids, hits[i].Article.ID)
@@ -200,13 +235,22 @@ func searchResults(env module.Env, hits []db.SearchHit, filter db.SearchFilter, 
 	out := make(wikijson.Array, 0, len(hits))
 	for i := range hits {
 		article := &hits[i].Article
-		rating, err := searchRating(env, article, votes[article.ID])
+		one := bySite[hits[i].SiteID]
+		var rating any
+		var err error
+		origin := ""
+		if one == nil || one.Current {
+			rating, err = searchRating(env, article, votes[article.ID])
+		} else {
+			origin = one.Origin
+			rating, err = searchRatingOn(env, modes, hits[i].SiteID, article, votes[article.ID])
+		}
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, wikijson.Object{
+		entry := wikijson.Object{
 			{Key: "title", Value: firstNonBlank(article.Title, article.Name)},
-			{Key: "url", Value: "/" + article.FullName()},
+			{Key: "url", Value: origin + "/" + article.FullName()},
 			{Key: "excerpt", Value: searchExcerpt(hits[i].Plaintext, words)},
 			{Key: "words", Value: words},
 			{Key: "author", Value: searchAuthorField(authors[article.ID])},
@@ -215,7 +259,11 @@ func searchResults(env module.Env, hits []db.SearchHit, filter db.SearchFilter, 
 			{Key: "createdAt", Value: searchTime(article.CreatedAt)},
 			{Key: "updatedAt", Value: searchTime(article.UpdatedAt)},
 			{Key: "rating", Value: rating},
-		})
+		}
+		if one != nil {
+			entry = append(entry, wikijson.Field{Key: "site", Value: one.Title})
+		}
+		out = append(out, entry)
 	}
 	return out, nil
 }
@@ -229,21 +277,43 @@ func searchRating(env module.Env, article *db.Article, stats db.VoteStats) (any,
 	if err != nil && !errors.Is(err, db.ErrNotFound) {
 		return nil, err
 	}
-	mode := page.RatingMode(siteMode, categoryMode)
+	return formatRating(page.RatingMode(siteMode, categoryMode), stats), nil
+}
+
+// A page from another site is rated by that site's own settings.
+func searchRatingOn(env module.Env, siteModes map[int64]string, siteID int64,
+	article *db.Article, stats db.VoteStats) (any, error) {
+	siteMode, ok := siteModes[siteID]
+	if !ok {
+		var err error
+		siteMode, err = env.Data.SiteRatingModeOn(siteID)
+		if err != nil && !errors.Is(err, db.ErrNotFound) {
+			return nil, err
+		}
+		siteModes[siteID] = siteMode
+	}
+	categoryMode, err := env.Data.CategoryRatingModeOn(siteID, article.Category)
+	if err != nil && !errors.Is(err, db.ErrNotFound) {
+		return nil, err
+	}
+	return formatRating(page.RatingMode(siteMode, categoryMode), stats), nil
+}
+
+func formatRating(mode string, stats db.VoteStats) any {
 	rating := page.RatingOf(mode, stats)
 
 	switch mode {
 	case page.RatingModeDisabled:
-		return nil, nil
+		return nil
 	case page.RatingModeStars:
 		if rating.Votes == 0 {
-			return "—", nil
+			return "—"
 		}
-		return fmt.Sprintf("%.1f", rating.Value), nil
+		return fmt.Sprintf("%.1f", rating.Value)
 	case page.RatingModeUpDown:
-		return fmt.Sprintf("%+d", rating.Value), nil
+		return fmt.Sprintf("%+d", rating.Value)
 	}
-	return fmt.Sprintf("%d", rating.Value), nil
+	return fmt.Sprintf("%d", rating.Value)
 }
 
 func searchAuthorField(authors []db.User) any {
