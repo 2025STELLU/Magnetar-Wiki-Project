@@ -52,6 +52,8 @@ type Deps struct {
 
 	// Empty disables platform subsite management; never default to a request host.
 	SubsiteBase string
+	// FilesDomain, when set, hosts every new subsite's uploads under /<slug>/.
+	FilesDomain string
 
 	// Safe installation-wide classification captured at startup, not a transport or credentials.
 	PlatformMailStatus ConsoleMailStatus

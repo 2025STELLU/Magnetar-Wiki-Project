@@ -382,8 +382,14 @@ func (d *DB) UserByAnyName(ctx context.Context, canonical, raw string) (*User, e
 var qUserForLogin = register("UserForLogin", `
 SELECT `+userColumns+`, password
 FROM web_user
-WHERE username = $1`)
+WHERE username = $1
+   OR (strpos($1, '@') > 0 AND email <> '' AND email_verified_at IS NOT NULL
+       AND lower(email) = lower($1))
+ORDER BY username = $1 DESC
+LIMIT 1`)
 
+// UserForLogin finds the account a sign-in names: by username, or by its
+// verified email address. A username match wins over an address match.
 func (d *DB) UserForLogin(ctx context.Context, username string) (*User, string, error) {
 	var (
 		u        User

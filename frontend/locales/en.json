@@ -276,5 +276,21 @@
   "avatar-crop.zoom": "Zoom",
   "avatar-crop.hint": "Drag to move, scroll or use the slider to zoom.",
   "avatar-crop.cancel": "Cancel",
-  "avatar-crop.use": "Use this"
+  "avatar-crop.use": "Use this",
+  "page-options.dock.title": "Bottom bar",
+  "page-options.dock.close": "Close",
+  "page-options.dock.help": "Checked parts are hidden from readers; superusers still see them, outlined.",
+  "page-options.dock.all": "Hide the whole bar",
+  "page-options.dock.parts": "Hide one by one",
+  "page-options.dock.cancel": "Cancel",
+  "page-options.dock.save": "Save",
+  "page-options.dock.part.edit": "Edit",
+  "page-options.dock.part.rating": "Rating",
+  "page-options.dock.part.favourite": "Favourite",
+  "page-options.dock.part.tags": "Tags",
+  "page-options.dock.part.comments": "Comments",
+  "page-options.dock.part.history": "History",
+  "page-options.dock.part.files": "Files",
+  "page-options.dock.part.more": "Options",
+  "page-options.hint.dock": "Choose which bottom-bar buttons readers see on this page."
 }

@@ -81,6 +81,9 @@ func (p *Perms) Subject(u *db.User, now time.Time) (perms.Subject, error) {
 		subject.ForumActive = u.ForumActiveAt(now)
 		subject.Superuser = u.IsSuperuser
 		subject.Unverified = unverified(p.site, u)
+		if site.IsSandbox(p.site) {
+			subject.SandboxName = SandboxName(u)
+		}
 		if !subject.Superuser && p.siteID() != 0 {
 			kinds, err := p.db.ActiveSanctions(p.ctx, p.siteID(), u.ID, now)
 			if err != nil {
@@ -173,7 +176,38 @@ func (p *Perms) pageRules(category, ref string) (*perms.Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &perms.Object{Overrides: rules, Protected: fixed || navigation}, nil
+	return &perms.Object{Overrides: rules, Protected: fixed || navigation, Sandbox: p.sandbox(category)}, nil
+}
+
+// Categories that are the site's own, never a member's namespace. They stay
+// readable to all and writable by site managers only.
+var sandboxReserved = map[string]bool{
+	wikidot.DefaultCategory: true, "nav": true, "system": true, "search": true, "admin": true,
+	"forum": true, "component": true, "theme": true, "fragment": true, "template": true,
+	"css": true, "include": true, "help": true, "user": true, "users": true, "sandbox": true,
+}
+
+func (p *Perms) sandbox(category string) *perms.Sandbox {
+	if !site.IsSandbox(p.site) {
+		return nil
+	}
+	category = strings.ToLower(category)
+	if category == "" || sandboxReserved[category] {
+		return &perms.Sandbox{Public: true}
+	}
+	return &perms.Sandbox{Owner: category}
+}
+
+// SandboxName is the category a member writes under on the sandbox site.
+func SandboxName(u *db.User) string {
+	if u == nil {
+		return ""
+	}
+	name := wikidot.Normalize(u.Username)
+	if sandboxReserved[name] || strings.Contains(name, ":") {
+		return ""
+	}
+	return name
 }
 
 func protectedPage(current *db.Site, ref string) bool {
@@ -198,6 +232,11 @@ func (p *Perms) Article(a *db.Article, u *db.User) (*perms.Object, error) {
 	}
 	object.Existing = true
 	object.Locked = a.Locked
+	if object.Sandbox != nil && object.Sandbox.Owner != "" {
+		if object.Sandbox.Public, err = p.db.SandboxPublic(p.ctx, a.ID); err != nil {
+			return nil, err
+		}
+	}
 	var userID int64
 	if u != nil {
 		userID = u.ID
@@ -215,7 +254,7 @@ func (p *Perms) Category(name string) (*perms.Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &perms.Object{Overrides: overrides}, nil
+	return &perms.Object{Overrides: overrides, Sandbox: p.sandbox(name)}, nil
 }
 
 // The forum models sit outside the per-role override table, so nothing but the

@@ -511,9 +511,16 @@ func serve(ctx context.Context, args []string) (err error) {
 	log.Info("magnetar serve", "listen", *o.listen, "root", p.Root(),
 		"root_source", string(p.Source()), "static_dir", *o.staticDir, "assets_embedded", staticfiles.Embedded)
 
+	filesDomain, err := configuredFilesDomain(cfg.Server)
+	if err != nil {
+		return err
+	}
 	var hosts entry.Hosts
 	if conn != nil {
 		hosts = func(ctx context.Context, host string) error {
+			if filesDomain != "" && strings.EqualFold(host, filesDomain) {
+				return nil
+			}
 			known, err := conn.SiteHostExists(ctx, host)
 			if err != nil {
 				return err
@@ -527,7 +534,7 @@ func serve(ctx context.Context, args []string) (err error) {
 		return errors.New("-tls=auto needs -database to know which hosts to obtain certificates for")
 	}
 
-	handler := respheader.OriginPolicy(mux)
+	handler := respheader.OriginPolicy(site.FilesHost(filesDomain, mux))
 	serving := entry.Config{
 		Mode:      mode,
 		Plain:     *o.listen,
@@ -923,7 +930,15 @@ func rebindSite(ctx context.Context, conn *db.DB, slug, domain, mediaDomain stri
 	if mediaDomain == "" {
 		mediaDomain = domain
 	}
-	for name, value := range map[string]string{"domain": domain, "media-domain": mediaDomain} {
+	// A media address on the shared files host is that host and the site's slug.
+	mediaHost := mediaDomain
+	if host, rest, ok := strings.Cut(mediaDomain, "/"); ok {
+		if rest != slug {
+			return fmt.Errorf("-media-domain %q: a shared files address must end in /%s", mediaDomain, slug)
+		}
+		mediaHost = host
+	}
+	for name, value := range map[string]string{"domain": domain, "media-domain": mediaHost} {
 		if !site.ValidHost(value) {
 			return fmt.Errorf("-%s %q is not a host name; give the name a request arrives on, without a scheme or a path", name, value)
 		}

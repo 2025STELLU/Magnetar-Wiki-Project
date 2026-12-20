@@ -596,6 +596,14 @@ func (h *Handler) options(req *request) (string, error) {
 		}
 		options.Rating = rating
 
+		options.ArticleID = req.article.ID
+		options.CanManageDock = req.user != nil && req.user.IsSuperuser
+		hidden, err := h.deps.DB.PageDockHidden(req.ctx, req.article.ID)
+		if err != nil {
+			return "", err
+		}
+		options.DockHidden = hidden
+
 		if req.perms.Has(perms.ViewArticleComments) {
 			info, err := h.deps.DB.CommentInfo(req.ctx, req.article.ID)
 			if err != nil {

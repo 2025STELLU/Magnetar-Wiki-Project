@@ -27,6 +27,10 @@ type Options struct {
 	Favourites      int
 	IsFavourited    bool
 	Preferences     Preferences
+
+	ArticleID     int64
+	DockHidden    []string
+	CanManageDock bool
 }
 
 // Preferences is every preference the registry carries, which today is one. The
@@ -80,6 +84,9 @@ func (o Options) JSON() (string, error) {
 		{Key: "isWatching", Value: o.IsWatching},
 		{Key: "favourites", Value: o.Favourites},
 		{Key: "isFavourited", Value: o.IsFavourited},
+		{Key: "articleId", Value: o.ArticleID},
+		{Key: "dockHidden", Value: o.dockHidden()},
+		{Key: "canManageDock", Value: o.HasArticle && o.CanManageDock},
 	})
 }
 
@@ -112,4 +119,11 @@ func pathParams(params article.Params) wikijson.Object {
 		out = append(out, wikijson.Field{Key: param.Key, Value: value})
 	}
 	return out
+}
+
+func (o Options) dockHidden() []string {
+	if o.DockHidden == nil {
+		return []string{}
+	}
+	return o.DockHidden
 }

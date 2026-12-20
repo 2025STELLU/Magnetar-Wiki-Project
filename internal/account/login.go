@@ -176,11 +176,7 @@ func (d Deps) signIn(ctx context.Context, w http.ResponseWriter, r *http.Request
 	if err := d.DB.SeenAddress(ctx, user.ID, d.clientIP(r), now); err != nil {
 		return err
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name: session.CookieName, Value: key, Path: "/",
-		Expires: now.Add(session.CookieAge), MaxAge: int(session.CookieAge / time.Second),
-		HttpOnly: true, Secure: d.Trust.Scheme(r) == "https", SameSite: http.SameSiteLaxMode,
-	})
+	d.setSessionCookie(w, r, key, int(session.CookieAge/time.Second), now.Add(session.CookieAge))
 	return nil
 }
 
@@ -208,10 +204,7 @@ func (h *LogoutHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name: session.CookieName, Value: "", Path: "/", MaxAge: -1,
-		HttpOnly: true, Secure: h.deps.Trust.Scheme(r) == "https", SameSite: http.SameSiteLaxMode,
-	})
+	h.deps.setSessionCookie(w, r, "", -1, time.Time{})
 	redirect(w, destination(r), http.StatusFound)
 }
 

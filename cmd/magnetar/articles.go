@@ -95,6 +95,10 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	if err != nil {
 		return nil, err
 	}
+	filesDomain, err := configuredFilesDomain(cfg.Server)
+	if err != nil {
+		return nil, err
+	}
 	raw, closeRaw, err := newRenderer(sidecar)
 	if err != nil {
 		return nil, err
@@ -109,6 +113,10 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	if err != nil {
 		closeEngine()
 		return nil, err
+	}
+	if loc := bundle.Localizer(""); loc != nil {
+		mail.Labels.OpenLink = loc.T("mail.open-link")
+		mail.Labels.Footer = loc.T("mail.footer")
 	}
 	icons := roles.FileIcons(p.Files())
 	board.Bundle = bundle
@@ -134,7 +142,7 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	}
 	api := webapi.Deps{DB: conn, Trust: trust, Engine: engine, Bundle: bundle, Icons: icons, PlatformMailStatus: mailStatus,
 		Tokens: token.Generator{Secret: secret},
-		Files:  p.Files(), SoftLimit: size.soft, HardLimit: size.hard, Log: log, SubsiteBase: subsiteBase}
+		Files:  p.Files(), SoftLimit: size.soft, HardLimit: size.hard, Log: log, SubsiteBase: subsiteBase, FilesDomain: filesDomain}
 
 	profiles := userpage.Deps{
 		DB: conn, Engine: engine, Bundle: bundle, Icons: icons,
@@ -200,6 +208,7 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 		Verifier: verifier,
 		Mail:     sender,
 		Assets:   static.NewAssets(assets), Trust: trust, Log: log,
+		CookieDomain: subsiteBase,
 	}
 	stack.login = account.NewLogin(accounts)
 	stack.logout = account.NewLogout(accounts)
@@ -279,6 +288,16 @@ func configuredSubsiteBase(server config.Server) (string, error) {
 		return "", fmt.Errorf("invalid subsite base %q: set server.subsite_base or %s to a hostname without a port", base, envSubsiteBase)
 	}
 	return base, nil
+}
+
+const envFilesDomain = "MAGNETAR_FILES_DOMAIN"
+
+func configuredFilesDomain(server config.Server) (string, error) {
+	host := strings.ToLower(strings.TrimSpace(envOr(envFilesDomain, server.FilesDomain)))
+	if host != "" && !site.ValidSubdomainBase(host) {
+		return "", fmt.Errorf("invalid files domain %q: set server.files_domain or %s to a hostname without a port", host, envFilesDomain)
+	}
+	return host, nil
 }
 
 func claimVerifier(conn *db.DB, p *paths.Paths, file config.Wikidot, bundle *i18n.Bundle, log *slog.Logger) (account.Verifier, error) {

@@ -22,18 +22,18 @@
 }
 .mw-reader :where(a) { color: var(--mw-accent); text-decoration-thickness: 1px; text-underline-offset: .18em }
 /* Text links glow at the letter edges instead of lighting a box behind them:
-   a short flicker on arrival, then a steady soft halo. */
+   the halo swells in smoothly once, then breathes at a slow steady pace. */
 .mw-reader a:not(.btn):is(:hover,:focus-visible) {
   text-shadow: 0 0 .35em color-mix(in srgb, var(--mw-accent) 70%, transparent), 0 0 .08em var(--mw-accent);
-  animation: mw-link-glow .9s ease-out both;
+  animation: mw-link-glow-in .6s ease-out both, mw-link-glow-breathe 2.4s ease-in-out .6s infinite alternate;
 }
-@keyframes mw-link-glow {
-  0%   { text-shadow: none }
-  12%  { text-shadow: 0 0 .5em var(--mw-accent), 0 0 .1em var(--mw-accent) }
-  22%  { text-shadow: 0 0 .1em color-mix(in srgb, var(--mw-accent) 30%, transparent) }
-  34%  { text-shadow: 0 0 .6em var(--mw-accent), 0 0 .12em var(--mw-accent) }
-  48%  { text-shadow: 0 0 .15em color-mix(in srgb, var(--mw-accent) 40%, transparent) }
-  100% { text-shadow: 0 0 .35em color-mix(in srgb, var(--mw-accent) 70%, transparent), 0 0 .08em var(--mw-accent) }
+@keyframes mw-link-glow-in {
+  from { text-shadow: 0 0 0 transparent, 0 0 0 transparent }
+  to   { text-shadow: 0 0 .35em color-mix(in srgb, var(--mw-accent) 70%, transparent), 0 0 .08em var(--mw-accent) }
+}
+@keyframes mw-link-glow-breathe {
+  from { text-shadow: 0 0 .35em color-mix(in srgb, var(--mw-accent) 70%, transparent), 0 0 .08em var(--mw-accent) }
+  to   { text-shadow: 0 0 .6em color-mix(in srgb, var(--mw-accent) 35%, transparent), 0 0 .04em color-mix(in srgb, var(--mw-accent) 60%, transparent) }
 }
 @media (prefers-reduced-motion: reduce) {
   .mw-reader a:not(.btn):is(:hover,:focus-visible) { animation: none }
@@ -284,10 +284,10 @@
 }
 @media (max-width: 340px) {
   /* The avatar already links to the same profile and carries the name as alt text */
-  #login-status .printuser > span:not(.checkin-widget) { display: none }
+  #login-status .printuser .w-user-name { display: none }
 }
 @media (max-width: 370px) {
-  #login-status .printuser > span:not(.checkin-widget) { max-width: 3.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  #login-status .printuser .w-user-name { max-width: 3.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
   #login-status .checkin-widget .btn { padding-inline: 5px }
   #login-status { gap: 2px }
   #account-topbutton { padding-inline: 8px }
@@ -336,9 +336,18 @@
   .mw-reader { background: #fff; color: #000; font-size: 11pt; overflow: visible }
 }
 /* A user link lights the avatar's rim, not a box around avatar and name. */
-.mw-reader .printuser img.small { transition: box-shadow .2s ease }
+.mw-reader .printuser img.small {
+  /* The legacy 1px 9px 1px 8px padding (room for an old background icon)
+     made the box wider than tall, so the rim glow drew an oval. */
+  box-sizing: content-box; padding: 0; border: 0; aspect-ratio: 1; border-radius: 50%; object-fit: cover;
+  transition: box-shadow .2s ease;
+}
 .mw-reader .printuser a:is(:hover,:focus-visible) img.small,
 .mw-reader .printuser:has(a:is(:hover,:focus-visible)) img.small {
   box-shadow: 0 0 0 2px var(--mw-accent), 0 0 10px color-mix(in srgb, var(--mw-accent) 65%, transparent);
 }
 .mw-reader .printuser a:is(:hover,:focus-visible) { background: none; outline-offset: 2px }
+
+/* Avatar and name are one link to the profile. */
+#login-status .printuser .w-user-link { display: inline-flex; align-items: center; gap: .35rem; min-width: 0; text-decoration: none }
+#login-status .printuser .w-user-name { min-width: 0 }

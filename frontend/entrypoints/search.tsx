@@ -204,24 +204,23 @@ const SearchModule: React.FC<Props> = ({
           placeholder={placeholder || t('search.placeholder')}
           onChange={e => change('q', e.target.value)}
         />
+        <div className="w-search-scope" role="radiogroup" aria-label={t('search.scope')}>
+          {(['', 'all'] as const).map(value => (
+            <button
+              key={value || 'site'}
+              type="button"
+              role="radio"
+              aria-checked={scope === value}
+              className="w-search-scope-option"
+              onClick={() => change('scope', value)}
+            >
+              {t(value ? 'search.scope-all' : 'search.scope-site')}
+            </button>
+          ))}
+        </div>
         <button className="w-search-reset" type="button" disabled={!hasCriteria && !q && !tags && !author && !category} onClick={reset}>
           {t('search.reset')}
         </button>
-      </div>
-
-      <div className="w-search-scope" role="radiogroup" aria-label={t('search.scope')}>
-        {(['', 'all'] as const).map(value => (
-          <button
-            key={value || 'site'}
-            type="button"
-            role="radio"
-            aria-checked={scope === value}
-            className="w-search-scope-option"
-            onClick={() => change('scope', value)}
-          >
-            {t(value ? 'search.scope-all' : 'search.scope-site')}
-          </button>
-        ))}
       </div>
 
       <button

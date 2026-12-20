@@ -2,6 +2,7 @@ package account
 
 import (
 	"context"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -35,5 +36,19 @@ func TestDailyLoginDate(t *testing.T) {
 				t.Errorf("dailyLoginDate() = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestSessionDomain(t *testing.T) {
+	d := Deps{CookieDomain: "f0921.wiki"}
+	for host, want := range map[string]string{
+		"www.f0921.wiki": "f0921.wiki", "fmv0921.f0921.wiki:443": "f0921.wiki",
+		"f0921.wiki": "f0921.wiki", "evilf0921.wiki": "", "localhost:9000": "",
+	} {
+		r := httptest.NewRequest("GET", "http://"+host+"/", nil)
+		r.Host = host
+		if got := d.sessionDomain(r); got != want {
+			t.Errorf("%s: got %q want %q", host, got, want)
+		}
 	}
 }

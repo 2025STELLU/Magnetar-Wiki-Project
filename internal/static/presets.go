@@ -10,6 +10,7 @@ var ThemePresets = []struct{ Key, Name string }{
 	{"folio", "admin.theme-preset-folio"},
 	{"grove", "admin.theme-preset-grove"},
 	{"signal", "admin.theme-preset-signal"},
+	{"cosmos", "admin.theme-preset-cosmos"},
 }
 
 func PresetURL(key string) string {

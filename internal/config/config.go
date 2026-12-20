@@ -42,6 +42,7 @@ type Server struct {
 	UploadLimit    string   `toml:"upload_limit"`
 	StorageLimit   string   `toml:"storage_limit"`
 	SubsiteBase    string   `toml:"subsite_base"`
+	FilesDomain    string   `toml:"files_domain"`
 }
 
 type TLS struct {
@@ -173,6 +174,9 @@ const Template = `# Settings for magnetar. A line starting with # is an example 
 # storage_limit = "0"
 # Parent domain for platform-admin subsite creation. Leave empty to disable.
 # subsite_base = "wiki.example.org"
+# One host that serves uploaded files for every site, as files.example.org/<site>/...
+# Leave empty to give each new subsite its own media-<domain> host.
+# files_domain = "files.example.org"
 
 [tls]
 # Left unset, magnetar serves HTTPS on ports 80 and 443 with certificates from

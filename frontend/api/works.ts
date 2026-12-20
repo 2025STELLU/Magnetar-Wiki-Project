@@ -50,9 +50,17 @@ export interface Chapter {
   position: number
 }
 
+export interface SandboxState {
+  public: boolean
+  canToggle: boolean
+  used?: number
+  limit?: number
+}
+
 export interface WorkPage {
   articleId: number
   canEdit: boolean
+  sandbox?: SandboxState
   universe: Universe | null
   work: Work | null
   series: { info: SeriesInfo; position: number; chapters: number; prev: Chapter | null; next: Chapter | null } | null
@@ -97,6 +105,8 @@ export type WorksAction =
   | { action: 'setChapters'; id: number; chapters: number[] }
   | { action: 'followSeries'; id: number; on: boolean }
   | { action: 'followAuthor'; id: number; on: boolean }
+  | { action: 'setSandboxPublic'; articleId: number; on: boolean }
+  | { action: 'setPageDock'; articleId: number; hidden: string[] }
 
 export function changeWorks(body: WorksAction) {
   return wFetch<{ ok: boolean; id: number }>('/pw-api/works', { method: 'POST', sendJson: true, body })

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { activateTheme, checkUpdate, getThemes, ThemeInfo, ThemesResponse } from '~api/console-themes'
 import useConstCallback from '~util/const-callback'
 import { t } from '~util/i18n'
+import styled from 'styled-components'
 import * as Styled from './Console.styles'
 import ThemeGallery from './ThemeGallery'
 
@@ -152,29 +153,29 @@ const ConsoleThemes: React.FC = () => {
       )}
 
       {isSuperuser && update && (
-        <div style={{ marginTop: '2rem' }}>
-          <Styled.H1 style={{ fontSize: '1.1rem' }}>{t('console.themes.update_title')}</Styled.H1>
-          <Styled.Desc>{t('console.themes.update_desc')}</Styled.Desc>
-          <Styled.CardGrid>
-            <Styled.Card>
-              <Styled.CardLabel>{t('console.themes.current_version')}</Styled.CardLabel>
-              <Styled.CardValue>{update.current_version || '—'}</Styled.CardValue>
-            </Styled.Card>
-            <Styled.Card>
-              <Styled.CardLabel>{t('console.themes.latest_version')}</Styled.CardLabel>
-              <Styled.CardValue>{update.latest_version || t('console.themes.unknown')}</Styled.CardValue>
-            </Styled.Card>
-          </Styled.CardGrid>
-          <Styled.Field>
-            <Styled.Button onClick={onCheck} disabled={checking}>
-              {checking ? t('console.themes.checking') : t('console.themes.check_update')}
-            </Styled.Button>
-            {update.has_update && (
-              <Styled.Button as="a" href="/-/admin/update" style={{ marginLeft: '0.5rem', textDecoration: 'none', display: 'inline-block' }}>
-                {t('console.themes.go_update')}
+        <div style={{ marginTop: '1.5rem' }}>
+          <Styled.H1 style={{ fontSize: '1.05rem', marginBottom: 4 }}>{t('console.themes.update_title')}</Styled.H1>
+          <Styled.Desc style={{ marginBottom: 10, fontSize: 13 }}>{t('console.themes.update_desc')}</Styled.Desc>
+          <UpdateStrip>
+            <span className="ver">
+              <span className="k">{t('console.themes.current_version')}</span>
+              <code className="v">{update.current_version || '—'}</code>
+            </span>
+            <span className="ver">
+              <span className="k">{t('console.themes.latest_version')}</span>
+              <code className="v">{update.latest_version || t('console.themes.unknown')}</code>
+            </span>
+            <span className="act">
+              <Styled.Button onClick={onCheck} disabled={checking}>
+                {checking ? t('console.themes.checking') : t('console.themes.check_update')}
               </Styled.Button>
-            )}
-          </Styled.Field>
+              {update.has_update && (
+                <Styled.Button as="a" href="/-/admin/update" style={{ textDecoration: 'none', display: 'inline-block' }}>
+                  {t('console.themes.go_update')}
+                </Styled.Button>
+              )}
+            </span>
+          </UpdateStrip>
           {update.has_update && (
             <Styled.Notice $kind="error">{t('console.themes.update_available', { version: update.latest_version })}</Styled.Notice>
           )}
@@ -185,3 +186,23 @@ const ConsoleThemes: React.FC = () => {
 }
 
 export default ConsoleThemes
+
+/* Versions and the check button share one low strip instead of two big cards. */
+const UpdateStrip = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel, transparent);
+  .ver { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .k { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .v {
+    font: 600 15px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--ink); background: none; padding: 0; overflow-wrap: anywhere;
+  }
+  .act { margin-left: auto; display: inline-flex; gap: 8px; }
+  @media (max-width: 520px) { .act { margin-left: 0; } }
+`

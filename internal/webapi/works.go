@@ -300,6 +300,13 @@ func (h *Works) work(a *access, current *db.Site, ref string) (string, error) {
 	}
 	canEdit = canEdit && a.user != nil
 	out := wikijson.Object{{Key: "articleId", Value: article.ID}, {Key: "canEdit", Value: canEdit}}
+	if site.IsSandbox(current) {
+		sb, err := h.sandboxInfo(a, current, article, canEdit)
+		if err != nil {
+			return "", err
+		}
+		out = append(out, wikijson.Field{Key: "sandbox", Value: sb})
+	}
 	place, err := h.deps.DB.WorkPlace(a.ctx, article.ID)
 	if errors.Is(err, db.ErrNotFound) {
 		universe, err := h.deps.DB.UniverseOfSite(a.ctx, current.ID)
@@ -334,6 +341,32 @@ func (h *Works) work(a *access, current *db.Site, ref string) (string, error) {
 		out = append(out, wikijson.Field{Key: "series", Value: nil})
 	}
 	return wikijson.Marshal(out)
+}
+
+// sandboxInfo tells the page owner how visible the page is and how many of
+// their pages they have used. Site-owned categories have no owner and no switch.
+func (h *Works) sandboxInfo(a *access, current *db.Site, article *db.Article, canEdit bool) (wikijson.Object, error) {
+	public, err := h.deps.DB.SandboxPublic(a.ctx, article.ID)
+	if err != nil {
+		return nil, err
+	}
+	owned := article.Category != "" && article.Category == repo.SandboxName(a.user)
+	out := wikijson.Object{
+		{Key: "public", Value: public},
+		{Key: "canToggle", Value: canEdit && (owned || a.site(perms.ManageSite))},
+	}
+	if owned {
+		used, err := h.deps.DB.CategoryArticleCount(a.ctx, current.ID, article.Category)
+		if err != nil {
+			return nil, err
+		}
+		limit, err := h.deps.DB.SandboxQuota(a.ctx, a.user.Level)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, wikijson.Field{Key: "used", Value: used}, wikijson.Field{Key: "limit", Value: limit})
+	}
+	return out, nil
 }
 
 func (h *Works) series(a *access, current *db.Site, id int64) (string, error) {
@@ -484,6 +517,7 @@ type workChange struct {
 	Warnings  []string `json:"warnings"`
 	Chapters  []int64  `json:"chapters"`
 	On        bool     `json:"on"`
+	Hidden    []string `json:"hidden"`
 }
 
 func cleanText(value string, limit int) (string, bool) {
@@ -625,6 +659,31 @@ func (h *Works) change(r *http.Request, current *db.Site, user *db.User) (string
 			return "", err
 		}
 		return okID(in.ID, d.SetAuthorFollow(ctx, user.ID, in.ID, in.On))
+	case "setSandboxPublic":
+		if !site.IsSandbox(current) {
+			return "", errBadWork
+		}
+		article, err := h.editable(a, current, in.ArticleID)
+		if err != nil {
+			return "", err
+		}
+		if article.Category == "" || (article.Category != repo.SandboxName(user) && !a.site(perms.ManageSite)) {
+			return "", errWorkForbidden
+		}
+		return okID(article.ID, d.SetSandboxPublic(ctx, article.ID, in.On))
+	case "setPageDock":
+		if !user.IsSuperuser || in.ArticleID <= 0 {
+			return "", errWorkForbidden
+		}
+		hidden, ok := db.CleanDockParts(in.Hidden)
+		if !ok {
+			return "", errBadWork
+		}
+		article, err := d.ArticleByID(ctx, current.ID, in.ArticleID)
+		if err != nil {
+			return "", err
+		}
+		return okID(article.ID, d.SetPageDockHidden(ctx, article.ID, hidden))
 	case "followSeries":
 		s, err := d.SeriesByID(ctx, current.ID, in.ID)
 		if err != nil {

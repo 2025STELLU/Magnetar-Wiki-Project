@@ -138,7 +138,7 @@ func (d Deps) deliverEmailCode(r *http.Request, loc *i18n.Localizer, userID int6
 	body := loc.T("email."+label+"-body", "name", user.DisplayLabel(), "site", current.Title, "email", c.Target, "link", link)
 	body += "\n\n" + loc.T("email.code-message", "code", code, "minutes", strconv.Itoa(int(db.EmailCodeLife/time.Minute)))
 	if err := d.Mail.Send(ctx, []string{c.Target}, subject, body); err != nil {
-		d.logger().Warn("email verification delivery failed")
+		d.logger().Warn("email verification delivery failed", "stage", err.Error())
 		return c.ID, errEmailCodeDelivery
 	}
 	return c.ID, nil

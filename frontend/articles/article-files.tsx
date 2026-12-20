@@ -464,13 +464,15 @@ class ArticleFiles extends Component<Props, State> {
           {loading && <Loader className="loader" />}
           {!!files ? (
             <>
-              <p>
-                {t('articles.files.count-label')} {files.length}
-                <br />
-                {t('articles.files.total-size-label')} {this.formatSize(files.reduce((v, f) => v + f.size, 0))}
+              <p className="w-files-stats">
+                <span>
+                  {t('articles.files.count-label')} {files.length}
+                </span>
+                <span>
+                  {t('articles.files.total-size-label')} {this.formatSize(files.reduce((v, f) => v + f.size, 0))}
+                </span>
                 {(softLimit > 0 || hardLimit > 0) && (
-                  <>
-                    <br />
+                  <span>
                     {t('articles.files.site-usage-label')}
                     {softLimit > 0 && (
                       <>
@@ -485,9 +487,10 @@ class ArticleFiles extends Component<Props, State> {
                         {`${softLimit > 0 ? ')' : ''}`}
                       </>
                     )}
-                  </>
+                  </span>
                 )}
               </p>
+              {files.length > 0 && (
               <table className="table table-striped table-hover page-files">
                 <thead>
                   <tr>
@@ -540,6 +543,7 @@ class ArticleFiles extends Component<Props, State> {
                   })}
                 </tbody>
               </table>
+              )}
               {editable ? this.renderUpload() : null}
             </>
           ) : null}

@@ -62,10 +62,12 @@ const PageLoginStatus: React.FC<Props> = ({ user, notificationCount }: Props) =>
     return (
       <>
         <span className="printuser w-user">
-          <a href={`/-/users/${user.urlName || user.username}`}>
-            <img className="small" src={user.avatar || DEFAULT_AVATAR} alt={user.name || user.username} />
+          <a className="w-user-link" href={`/-/users/${user.urlName || user.username}`}>
+            <img className="small" src={user.avatar || DEFAULT_AVATAR} alt="" />
+            <span className="w-user-name" style={nameStyleProps(user.name_style)}>
+              {user.name || user.username}
+            </span>
           </a>
-          <span style={nameStyleProps(user.name_style)}>{user.name || user.username}</span>
           <CheckinButton />
         </span>
         {(user.admin || user.staff) && (

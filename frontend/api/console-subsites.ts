@@ -61,3 +61,16 @@ export function getSiteRoles(siteId: number, offset: number, username: string, s
 export function changeSiteRole(input: Change) {
   return wFetch<SiteRoles>(root + '/roles', { method: 'POST', sendJson: true, body: input })
 }
+
+export interface SandboxQuotas {
+  domain: string
+  pages: number[]
+}
+
+export function getSandboxQuotas(signal: AbortSignal) {
+  return wFetch<SandboxQuotas>(root + '/sandbox-quotas', { signal, cache: 'no-store' })
+}
+
+export function saveSandboxQuotas(pages: number[]) {
+  return wFetch<SandboxQuotas>(root + '/sandbox-quotas', { method: 'POST', sendJson: true, body: { pages } })
+}

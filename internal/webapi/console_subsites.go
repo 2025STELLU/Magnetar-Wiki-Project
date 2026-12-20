@@ -56,6 +56,8 @@ func (h *Console) subsites(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 		h.createSubsite(w, r, loc)
 	case rest == "subsites/roles" && (r.Method == http.MethodGet || r.Method == http.MethodPost):
 		h.subsiteRoles(w, r, loc)
+	case rest == "subsites/sandbox-quotas" && (r.Method == http.MethodGet || r.Method == http.MethodPost):
+		h.sandboxQuotas(w, r, loc)
 	default:
 		writeJSON(w, http.StatusNotFound, field("error", loc.T("api-page-not-found")))
 	}
@@ -88,7 +90,7 @@ func (h *Console) subsiteFailure(w http.ResponseWriter, loc *i18n.Localizer, err
 
 func (h *Console) matchesSubsite(s db.Site) bool {
 	domain, media, err := site.Subdomain(h.deps.SubsiteBase, s.Slug)
-	return err == nil && domain == s.Domain && media == s.MediaDomain
+	return err == nil && domain == s.Domain && (media == s.MediaDomain || s.MediaDomain == site.SharedMedia(h.deps.FilesDomain, s.Slug))
 }
 
 func (h *Console) managedSubsite(ctx context.Context, id int64) (*db.Site, error) {
@@ -136,6 +138,9 @@ func (h *Console) subsiteAddress(slug string) (db.Site, string) {
 	s := db.Site{Slug: slug}
 	var err error
 	s.Domain, s.MediaDomain, err = site.Subdomain(h.deps.SubsiteBase, s.Slug)
+	if err == nil && h.deps.FilesDomain != "" {
+		s.MediaDomain = site.SharedMedia(h.deps.FilesDomain, s.Slug)
+	}
 	switch {
 	case errors.Is(err, site.ErrSubdomainReserved):
 		return s, "reserved"
@@ -220,4 +225,45 @@ func (h *Console) createSubsite(w http.ResponseWriter, r *http.Request, loc *i18
 		body, _ := wikijson.Marshal(subsiteJSON(s))
 		writeJSON(w, http.StatusCreated, body)
 	}
+}
+
+// sandboxQuotas reads or replaces the sandbox page cap for each account level.
+func (h *Console) sandboxQuotas(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
+	ctx := r.Context()
+	if r.Method == http.MethodPost {
+		var in struct {
+			Pages []int `json:"pages"`
+		}
+		if err := decodeSubsite(r, &in); err != nil || len(in.Pages) != db.MaxLevel {
+			writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
+			return
+		}
+		var quotas [db.MaxLevel]int
+		for i, n := range in.Pages {
+			if n < 0 || n > 10000 {
+				writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
+				return
+			}
+			quotas[i] = n
+		}
+		if err := h.deps.DB.SaveSandboxQuotas(ctx, quotas); err != nil {
+			h.subsiteFailure(w, loc, err)
+			return
+		}
+	}
+	quotas, err := h.deps.DB.SandboxQuotas(ctx)
+	if err != nil {
+		h.subsiteFailure(w, loc, err)
+		return
+	}
+	pages := make(wikijson.Array, 0, len(quotas))
+	for _, n := range quotas {
+		pages = append(pages, n)
+	}
+	domain := ""
+	if d, _, err := site.Subdomain(h.deps.SubsiteBase, site.SandboxSlug); err == nil {
+		domain = d
+	}
+	body, _ := wikijson.Marshal(wikijson.Object{{Key: "domain", Value: domain}, {Key: "pages", Value: pages}})
+	writeJSON(w, http.StatusOK, body)
 }

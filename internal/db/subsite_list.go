@@ -9,7 +9,7 @@ var qSubsiteCandidates = register("SubsiteCandidates", `
 SELECT id, slug, title, domain, media_domain FROM web_site
 WHERE ($1::bigint = 0 OR id = $1)
   AND domain = slug || '.' || $2
-  AND media_domain = 'media-' || domain
+  AND (media_domain = 'media-' || domain OR media_domain LIKE '%/' || slug)
 ORDER BY id`)
 
 // SubsiteCandidates reads only the five public identity fields. Zero selects

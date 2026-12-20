@@ -365,3 +365,99 @@
   80%  { transform: scale(.97) rotate(-3deg) }
   100% { transform: scale(1) rotate(0); clip-path: circle(75% at 50% 50%) }
 }
+
+/* Each dock icon acts out what its button does, once per hover:
+   the pen writes, the bars rise, the tag swings, the bubbles chat,
+   the clock rewinds, and the More-menu icons follow suit. */
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .mw-reader #page-options-container :is(#edit-button,#pagerate-button,#tags-button,#discuss-button,#history-button,#backlinks-button,#view-source-button,#view-authorship-button,#parent-page-button)::before {
+    display: inline-block;
+  }
+  .mw-reader #page-options-container #edit-button:is(:hover,:focus-visible)::before {
+    transform-origin: 15% 85%;
+    animation: mw-ico-write .7s cubic-bezier(.4,0,.2,1) both;
+  }
+  .mw-reader #page-options-container #pagerate-button:is(:hover,:focus-visible)::before {
+    transform-origin: 50% 100%;
+    animation: mw-ico-rise .55s cubic-bezier(.2,.9,.3,1.3) both;
+  }
+  .mw-reader #page-options-container #tags-button:is(:hover,:focus-visible)::before {
+    transform-origin: 18% 18%;
+    animation: mw-ico-swing .9s ease-out both;
+  }
+  .mw-reader #page-options-container #discuss-button:is(:hover,:focus-visible)::before {
+    transform-origin: 30% 90%;
+    animation: mw-ico-chat .6s cubic-bezier(.3,1.4,.5,1) both;
+  }
+  .mw-reader #page-options-container #history-button:is(:hover,:focus-visible)::before {
+    animation: mw-ico-rewind .7s cubic-bezier(.5,0,.2,1) both;
+  }
+  .mw-reader #page-options-container #backlinks-button:is(:hover,:focus-visible)::before {
+    animation: mw-ico-link .5s ease-in-out both;
+  }
+  .mw-reader #page-options-container #view-source-button:is(:hover,:focus-visible)::before {
+    animation: mw-ico-code .55s ease-in-out both;
+  }
+  .mw-reader #page-options-container #view-authorship-button:is(:hover,:focus-visible)::before {
+    animation: mw-ico-rise .55s cubic-bezier(.2,.9,.3,1.3) both;
+  }
+  .mw-reader #page-options-container #parent-page-button:is(:hover,:focus-visible)::before {
+    animation: mw-ico-up .6s cubic-bezier(.3,1.3,.5,1) both;
+  }
+}
+/* Pen: lifts, writes two short strokes, settles. */
+@keyframes mw-ico-write {
+  0%   { transform: none }
+  20%  { transform: translate(-1px,-2px) rotate(-14deg) }
+  40%  { transform: translate(2px,0) rotate(4deg) }
+  60%  { transform: translate(-1px,-1px) rotate(-10deg) }
+  80%  { transform: translate(2px,0) rotate(3deg) }
+  100% { transform: none }
+}
+/* Bars: squash down, spring up past full height, settle. */
+@keyframes mw-ico-rise {
+  0%   { transform: scaleY(1) }
+  25%  { transform: scaleY(.45) }
+  70%  { transform: scaleY(1.22) }
+  100% { transform: scaleY(1) }
+}
+/* Tag: swings on its hole like a hanging label, damping out. */
+@keyframes mw-ico-swing {
+  0%   { transform: rotate(0) }
+  20%  { transform: rotate(16deg) }
+  40%  { transform: rotate(-10deg) }
+  60%  { transform: rotate(6deg) }
+  80%  { transform: rotate(-3deg) }
+  100% { transform: rotate(0) }
+}
+/* Bubbles: pop like a new message, with a small wobble. */
+@keyframes mw-ico-chat {
+  0%   { transform: scale(1) }
+  30%  { transform: scale(1.25) rotate(-8deg) }
+  55%  { transform: scale(.94) rotate(5deg) }
+  80%  { transform: scale(1.04) rotate(-2deg) }
+  100% { transform: none }
+}
+/* Clock: winds back one full turn and eases to rest. */
+@keyframes mw-ico-rewind {
+  0%   { transform: rotate(0) }
+  100% { transform: rotate(-360deg) }
+}
+/* Link: the chain stretches and snaps back. */
+@keyframes mw-ico-link {
+  0%, 100% { transform: none }
+  40%  { transform: rotate(-20deg) scaleX(1.18) }
+  70%  { transform: rotate(-45deg) scaleX(.95) }
+}
+/* Code: the brackets nudge apart and back. */
+@keyframes mw-ico-code {
+  0%, 100% { transform: scaleX(1) }
+  45%  { transform: scaleX(1.3) }
+}
+/* Parent: hops up and lands. */
+@keyframes mw-ico-up {
+  0%   { transform: none }
+  40%  { transform: translateY(-4px) }
+  70%  { transform: translateY(1px) }
+  100% { transform: none }
+}

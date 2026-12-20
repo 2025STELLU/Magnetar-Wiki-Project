@@ -495,3 +495,36 @@
   @keyframes mw-comment-arrive { from { background: var(--panel-tint); transform: translateY(4px) } }
 }
 #action-area > .mw-tool-panel :where(p) { margin-block: 4px }
+
+/* Files panel, compact: stats on one line, slimmer rows, a low drop zone. */
+#action-area > .mw-tool-panel .w-files-stats {
+  display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 8px;
+  font-size: 13px; line-height: 1.5; color: var(--mw-muted);
+}
+#action-area > .mw-tool-panel table.page-files { font-size: 13px; min-width: 28rem }
+#action-area > .mw-tool-panel table.page-files :is(th,td) { padding: 6px 10px }
+#action-area > .mw-tool-panel table.page-files th { text-align: start; font-size: 12.5px }
+#action-area > .mw-tool-panel .w-upload-files { margin-top: 8px }
+#action-area > .mw-tool-panel .w-upload-files .w-upload-control {
+  padding: 9px 12px; border-radius: 10px; font-size: 13px; line-height: 1.4; min-height: 0;
+}
+
+/* Sandbox owner bar: visibility and quota above the page text. */
+.w-sandbox-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem; margin: 0 0 1rem; padding: .5rem .75rem; font-size: .86rem; color: var(--mw-muted, #667); background: var(--mw-soft, #eef1fb); border: 1px solid var(--mw-border, #d8dcea); border-radius: calc(var(--mw-radius, 10px) * .8) }
+.w-sandbox-state { display: inline-flex; align-items: center; gap: .4rem; font-weight: 600; color: var(--mw-text, inherit) }
+.w-sandbox-bar[data-public="true"] .w-sandbox-state i { color: var(--mw-accent, #3b5bdb) }
+.w-sandbox-quota { font-variant-numeric: tabular-nums }
+.w-sandbox-flip { margin-inline-start: auto; appearance: none; font: inherit; font-weight: 600; padding: 4px 12px; border-radius: 8px; border: 1px solid var(--mw-border, #d8dcea); background: var(--mw-surface, #fff); color: var(--mw-accent, #3b5bdb); cursor: pointer }
+.w-sandbox-flip:hover:not(:disabled) { background: var(--mw-accent, #3b5bdb); color: var(--mw-accent-text, #fff) }
+.w-sandbox-flip:disabled { opacity: .6; cursor: default }
+
+/* Bottom-bar parts a superuser turned off for readers. */
+.page-options-bottom [data-dock-off], .page-options-bottom[data-dock-off] { outline: 1px dashed color-mix(in srgb, currentColor 45%, transparent); outline-offset: -3px; opacity: .55 }
+.mw-dock-settings { display: grid; gap: .75rem }
+.mw-dock-settings h1 { margin: 0 }
+.mw-dock-settings-help { margin: 0; opacity: .75; font-size: .9em }
+.mw-dock-settings label { display: inline-flex; align-items: center; gap: .4em; margin-inline-end: 1.2em; cursor: pointer }
+.mw-dock-settings-parts { border: 0; margin: 0; padding: 0 }
+.mw-dock-settings-parts:disabled { opacity: .5 }
+.mw-dock-settings-parts legend { padding: 0; margin-bottom: .4em; font-weight: 600 }
+.mw-dock-settings-error { margin: 0; color: #e5484d }

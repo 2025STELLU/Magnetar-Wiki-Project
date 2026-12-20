@@ -63,6 +63,10 @@ func (h *HostRules) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	for name, value := range decision.Headers {
 		w.Header().Set(name, value)
 	}
+	if IsSandbox(found) {
+		// Sandbox pages are drafts; public ones are for sharing by link, not search.
+		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+	}
 	h.next.ServeHTTP(w, r.WithContext(WithSite(ctx, found)))
 }
 

@@ -124,8 +124,23 @@ func (h *Articles) mayCreate(r *http.Request, name string, user *db.User) *refus
 	if err != nil {
 		return ptr(refuse("api-internal-error", http.StatusInternalServerError))
 	}
-	if !perms.Resolve(subject, object).Has(perms.CreateArticles) {
+	granted := perms.Resolve(subject, object)
+	if !granted.Has(perms.CreateArticles) {
 		return ptr(refuse("api-forbidden", http.StatusForbidden))
+	}
+	if current := site.FromContext(ctx); site.IsSandbox(current) && user != nil && !granted.Has(perms.ManageSite) {
+		category, _ := wikidot.Split(wikidot.Normalize(name))
+		used, err := h.deps.DB.CategoryArticleCount(ctx, current.ID, category)
+		if err != nil {
+			return ptr(refuse("api-internal-error", http.StatusInternalServerError))
+		}
+		limit, err := h.deps.DB.SandboxQuota(ctx, user.Level)
+		if err != nil {
+			return ptr(refuse("api-internal-error", http.StatusInternalServerError))
+		}
+		if used >= limit {
+			return ptr(refuse("api-sandbox-quota", http.StatusForbidden))
+		}
 	}
 	return nil
 }

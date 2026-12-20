@@ -4,6 +4,7 @@ import { t } from '~util/i18n'
 import {
   Chapter,
   SeriesInfo,
+  SandboxState,
   SeriesPage,
   WORK_KINDS,
   WORK_STATUSES,
@@ -39,6 +40,7 @@ export default function WorkHeader({ pageId, footer }: Props) {
   }, [pageId])
   useEffect(load, [load])
 
+  if (page?.sandbox) return <SandboxBar articleId={page.articleId} state={page.sandbox} reload={load} />
   if (!page || !page.universe) return null
   const { universe, work, series } = page
 
@@ -249,5 +251,35 @@ function WorkEditor({ page, onDone }: { page: WorkPage; onDone: (changed: boolea
         <button type="button" className="btn" disabled={busy} onClick={() => onDone(false)}>{t('works.cancel')}</button>
       </div>
     </form>
+  )
+}
+
+// On the sandbox site a page belongs to whoever's name is its category. The
+// owner sees whether it is private or public, flips it, and sees their quota.
+function SandboxBar({ articleId, state, reload }: { articleId: number; state: SandboxState; reload: () => void }) {
+  const [busy, setBusy] = useState(false)
+  if (!state.canToggle && state.public) return null
+  const flip = async () => {
+    setBusy(true)
+    try {
+      await changeWorks({ action: 'setSandboxPublic', articleId, on: !state.public })
+      reload()
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="w-sandbox-bar" data-public={state.public}>
+      <span className="w-sandbox-state">
+        <i className={state.public ? 'fas fa-globe' : 'fas fa-lock'} aria-hidden="true" />
+        {t(state.public ? 'sandbox.public' : 'sandbox.private')}
+      </span>
+      {state.limit !== undefined && <span className="w-sandbox-quota">{t('sandbox.quota', { used: state.used ?? 0, limit: state.limit })}</span>}
+      {state.canToggle && (
+        <button type="button" className="w-sandbox-flip" onClick={flip} disabled={busy}>
+          {t(state.public ? 'sandbox.make_private' : 'sandbox.make_public')}
+        </button>
+      )}
+    </div>
   )
 }

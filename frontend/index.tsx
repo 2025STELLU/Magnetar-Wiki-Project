@@ -96,6 +96,11 @@ window.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('input[type=file][name=avatar]').forEach((node: HTMLInputElement) => {
     import('./util/avatar-crop').then(m => m.attachAvatarCrop(node))
   })
+  // The 星海 preset asks for its live starfield through a CSS custom property;
+  // every other theme leaves it unset and never downloads the module.
+  if (getComputedStyle(document.documentElement).getPropertyValue('--mw-cosmos').trim() === '1') {
+    import('./util/cosmos-sky').then(m => m.startCosmosSky())
+  }
   attachUserActions()
   makeTopBar()
 

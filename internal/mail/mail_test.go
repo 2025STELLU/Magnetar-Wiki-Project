@@ -13,7 +13,8 @@ import (
 	"io"
 	"log/slog"
 	"math/big"
-	"mime/quotedprintable"
+	"mime"
+	"mime/multipart"
 	"net"
 	stdmail "net/mail"
 	"net/textproto"
@@ -249,10 +250,19 @@ func TestLocalRelayTLSModesAndAcceptedData(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if m.Header.Get("Content-Transfer-Encoding") != "quoted-printable" || m.Header.Get("Date") == "" || m.Header.Get("Message-ID") == "" {
-				t.Fatal("missing transfer encoding, Date or Message-ID header")
+			if m.Header.Get("Date") == "" || m.Header.Get("Message-ID") == "" {
+				t.Fatal("missing Date or Message-ID header")
 			}
-			data, err := io.ReadAll(quotedprintable.NewReader(m.Body))
+			_, params, err := mime.ParseMediaType(m.Header.Get("Content-Type"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			mr := multipart.NewReader(m.Body, params["boundary"])
+			plain, err := mr.NextPart()
+			if err != nil || !strings.HasPrefix(plain.Header.Get("Content-Type"), "text/plain") {
+				t.Fatalf("first part is not text/plain: %v", err)
+			}
+			data, err := io.ReadAll(plain)
 			if err != nil || strings.TrimSpace(string(data)) != strings.ReplaceAll(body, "\r\n", "\n") {
 				t.Fatalf("UTF-8 message did not round trip: %q, %v", data, err)
 			}

@@ -290,11 +290,24 @@ func message(from *stdmail.Address, to []*stdmail.Address, subject, body string,
 	b.WriteString("Subject: " + mime.QEncoding.Encode("utf-8", subject) + "\r\n")
 	b.WriteString("Date: " + time.Now().Format(time.RFC1123Z) + "\r\n")
 	b.WriteString("MIME-Version: 1.0\r\n")
-	b.WriteString("Content-Type: text/plain; charset=utf-8\r\n")
-	b.WriteString("Content-Transfer-Encoding: quoted-printable\r\n\r\n")
-	q := quotedprintable.NewWriter(&b)
+	boundary := fmt.Sprintf("mw-%x", nonce)
+	b.WriteString("Content-Type: multipart/alternative; boundary=\"" + boundary + "\"\r\n\r\n")
 	body = strings.ReplaceAll(strings.ReplaceAll(body, "\r\n", "\n"), "\r", "\n")
-	_, _ = q.Write([]byte(body))
-	_ = q.Close()
+	brand := from.Name
+	if brand == "" {
+		brand = domain
+	}
+	part := func(kind, content string) {
+		b.WriteString("--" + boundary + "\r\n")
+		b.WriteString("Content-Type: " + kind + "; charset=utf-8\r\n")
+		b.WriteString("Content-Transfer-Encoding: quoted-printable\r\n\r\n")
+		q := quotedprintable.NewWriter(&b)
+		_, _ = q.Write([]byte(content))
+		_ = q.Close()
+		b.WriteString("\r\n")
+	}
+	part("text/plain", plainText(body))
+	part("text/html", htmlBody(brand, subject, body))
+	b.WriteString("--" + boundary + "--\r\n")
 	return []byte(b.String())
 }

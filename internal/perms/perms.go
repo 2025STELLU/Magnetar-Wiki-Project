@@ -165,6 +165,8 @@ type Subject struct {
 	Roles       []Role
 	// Sanctions are the ones this site has in force against the subject now.
 	Sanctions []Sanction
+	// SandboxName is the namespace this member owns on the sandbox site.
+	SandboxName string
 }
 
 type Kind int
@@ -191,6 +193,9 @@ type Object struct {
 	Existing  bool // On an existing article, CreateArticles refers to other new pages.
 
 	HiddenForUsers bool
+
+	// Sandbox is set on every page and category object of the sandbox site.
+	Sandbox *Sandbox
 
 	Thread *Object
 }
@@ -244,6 +249,7 @@ func Resolve(s Subject, o *Object) Set {
 		}
 		applyArticleUser(granted, rules, s)
 		applyObject(granted, o, s)
+		applySandbox(granted, o, s)
 		// Page-local edits cannot confer access to a hidden category.
 		if !granted[ViewArticles] && HasArticleACL(s, o) {
 			for _, name := range ArticleACLNames {

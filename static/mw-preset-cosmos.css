@@ -1,0 +1,134 @@
+/* magnetar:reader */
+/* MagnetarWiki · 星海（测试版）
+   Deep-space reader. The live starfield is a small script that loads only
+   when this preset is active (it reads --mw-cosmos below); without it the
+   page keeps a static nebula backdrop. Surfaces are tinted, not blurred:
+   a backdrop blur over an animated canvas would re-blur every frame. */
+:root {
+  color-scheme: dark;
+  --mw-cosmos: 1;
+  --mw-bg: #05060f;
+  --mw-surface: rgba(15, 19, 46, .8);
+  --mw-text: #eef1ff;
+  --mw-muted: #b8c2e6;
+  --mw-border: rgba(132, 148, 230, .3);
+  --mw-accent: #a3b6ff;
+  --mw-accent-text: #0b1030;
+  --mw-soft: rgba(110, 126, 232, .22);
+  --mw-radius: 14px;
+  --mw-shadow: 0 12px 36px rgba(2, 4, 16, .55);
+  --mw-font: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  --cosmos-aurora: linear-gradient(100deg, #9678ff, #5ad2ff 33%, #ff78d2 66%, #9678ff);
+  --cosmos-panel: rgba(15, 19, 46, .8);
+  --cosmos-solid: #121738;
+  --cosmos-cyan: #6ed2ff;
+}
+
+/* Static nebula: shows before the starfield script runs and stays as its backdrop. */
+html {
+  background:
+    radial-gradient(60vmax 40vmax at 18% 12%, rgba(120, 70, 220, .22), transparent 70%),
+    radial-gradient(50vmax 36vmax at 85% 30%, rgba(40, 170, 220, .14), transparent 70%),
+    radial-gradient(56vmax 40vmax at 60% 95%, rgba(220, 60, 140, .14), transparent 70%),
+    #05060f fixed;
+}
+body.mw-reader { background: transparent }
+#mw-cosmos-sky {
+  position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1;
+  pointer-events: none; opacity: 0; transition: opacity 1.2s ease;
+}
+#mw-cosmos-sky.on { opacity: 1 }
+
+/* Header: brand left, search centre, account right, on one line. */
+.mw-reader #header h1 { font-size: clamp(1.9rem, 3vw, 2.5rem); font-weight: 780; letter-spacing: -.02em }
+.mw-reader #header h1 span {
+  background: var(--cosmos-aurora); background-size: 300% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 .35em rgba(150, 130, 255, .35));
+}
+.mw-reader #header h1 .mw-mark { width: 48px; height: 48px; border-radius: 13px; box-shadow: 0 0 0 1px rgba(160, 170, 255, .35), 0 6px 22px rgba(110, 90, 255, .35) }
+.mw-reader #header h2 { color: var(--mw-muted) }
+.mw-reader #search-top-box-form { background: rgba(10, 14, 40, .62); border-color: var(--mw-border) }
+.mw-reader #search-top-box-form .button { background: var(--mw-soft); color: #dfe6ff }
+
+/* Wider page, a calmer header: brand, search and account share one row with
+   room above and below; the next row is one bar, page tools left, menu right.
+   The selectors carry extra weight to win over the reader's own breakpoints. */
+.mw-reader #container { width: min(1680px, 95%) }
+.mw-reader #content-wrap { --mw-rail: clamp(15rem, 17vw, 19rem) }
+@media (min-width: 1024px) {
+  .mw-reader #header:not(#_):not(#_) {
+    position: relative; isolation: isolate;
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 38rem) minmax(0, 1fr);
+    grid-template-areas: "brand search account" "tagline search account" "menu menu menu";
+    row-gap: 2px; padding: 34px 0 0; border-bottom: 0;
+  }
+  .mw-reader #header:not(#_):not(#_) #search-top-box { align-self: center; margin: 0 }
+  .mw-reader #header:not(#_):not(#_) #login-status { align-self: center }
+  .mw-reader #header:not(#_):not(#_) #top-bar {
+    margin: 30px 0 0; min-height: 54px; padding: 0 10px; background: none;
+    display: flex; align-items: center; justify-content: flex-end;
+    /* Only as wide as the menu, so the page tools beside it stay clickable. */
+    justify-self: end; width: fit-content; max-width: 62%;
+  }
+  /* The bar's face sits behind both the menu and the page tools. */
+  .mw-reader #header:not(#_):not(#_):has(#top-bar li)::after {
+    content: ""; position: absolute; inset: auto 0 0; height: 54px; z-index: -1;
+    background: var(--cosmos-panel); border: 1px solid var(--mw-border); border-radius: var(--mw-radius);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+  }
+  .mw-reader #header:has(#top-bar li) + #mw-reader-tools {
+    margin-top: -54px; height: 54px; padding: 0 10px; width: fit-content; max-width: 60%;
+    flex-wrap: nowrap; z-index: 31; /* the header itself sits at 30 */
+  }
+  .mw-reader #content-wrap { margin-top: 22px }
+}
+.mw-reader #mw-reader-tools { color: var(--mw-muted) }
+.mw-reader #mw-reader-tools :is(button, summary):hover { color: var(--mw-text); background: var(--mw-soft); border-color: transparent }
+.mw-reader #mw-reader-tools :is(button, summary) { border-radius: 10px }
+.mw-reader #mw-create > summary { background: linear-gradient(120deg, #6a72e8, #5a8ef0); color: #fff; border-color: transparent }
+.mw-reader #mw-create > summary:hover { background: linear-gradient(120deg, #7a82f8, #6aa0ff) }
+
+/* The current page in the side list: a soft fill, no edge mark. */
+.mw-reader #side-bar > ul > li > a[aria-current] { box-shadow: none }
+
+/* Floating menus need a solid face over the moving sky. */
+.mw-reader :is(#account-options, #top-bar li ul, #mw-outline nav, #mw-create .w-newpage-module) { background: var(--cosmos-solid) }
+
+/* Panels: tinted glass with a faint aurora rim that drifts slowly. */
+.mw-reader #main-content { position: relative }
+.mw-reader :is(#side-bar, #main-content, #footer) {
+  background: var(--cosmos-panel); border-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), var(--mw-shadow);
+}
+.mw-reader :is(#side-bar, #main-content)::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(120deg, rgba(150, 120, 255, .55), rgba(90, 210, 255, .35), rgba(255, 120, 210, .45), rgba(150, 120, 255, .55));
+  background-size: 300% 300%;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.mw-reader #footer { border-radius: var(--mw-radius) }
+
+/* Form fields share the header search's tinted face. */
+.mw-reader :is(.w-search-input, .w-search-filter) { background: rgba(10, 14, 40, .62); border-color: var(--mw-border); color: var(--mw-text) }
+.mw-reader .w-search-filter:focus { background: rgba(14, 19, 52, .8) }
+.mw-reader .w-search-date { color-scheme: dark }
+.mw-reader .w-search-scope { background: rgba(10, 14, 40, .62); border: 1px solid var(--mw-border) }
+
+/* Reading progress: an aurora line with a bright comet head. */
+.mw-reader #mw-progress { background: var(--cosmos-aurora); box-shadow: 0 0 10px rgba(150, 140, 255, .7) }
+
+@media (prefers-reduced-motion: no-preference) {
+  .mw-reader #header h1 span { animation: cosmos-shimmer 9s linear infinite }
+  .mw-reader :is(#side-bar, #main-content)::before { animation: cosmos-rim 14s ease-in-out infinite alternate }
+  .mw-reader :is(#header, #mw-reader-tools, #side-bar, #main-content) {
+    animation: cosmos-rise .8s cubic-bezier(.2, .7, .2, 1) backwards;
+  }
+  .mw-reader #mw-reader-tools { animation-delay: .08s }
+  .mw-reader #side-bar { animation-delay: .16s }
+  .mw-reader #main-content { animation-delay: .24s }
+}
+@keyframes cosmos-shimmer { to { background-position: 300% 0 } }
+@keyframes cosmos-rim { from { background-position: 0 0 } to { background-position: 100% 100% } }
+@keyframes cosmos-rise { from { opacity: 0; transform: translateY(14px) } }

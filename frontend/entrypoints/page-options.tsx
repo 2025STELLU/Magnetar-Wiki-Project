@@ -23,6 +23,7 @@ import { usePageRating } from '../articles/article-rating-model'
 import ArticleRename from '../articles/article-rename'
 import ArticleSource from '../articles/article-source'
 import ArticleTags from '../articles/article-tags'
+import ArticleDock from '../articles/article-dock'
 import useConstCallback from '../util/const-callback'
 import WikidotModal from '../util/wikidot-modal'
 
@@ -56,6 +57,9 @@ interface Props {
   isFavourited?: boolean
   preferences?: { [key: string]: any }
   pageInfo?: string
+  articleId?: number
+  dockHidden?: string[]
+  canManageDock?: boolean
 }
 
 type SubViewType =
@@ -74,6 +78,7 @@ type SubViewType =
   | 'delete'
   | 'backlinks'
   | 'authorship'
+  | 'dock'
   | null
 
 const PANEL_TRIGGERS: Record<Exclude<SubViewType, 'edit' | null>, string> = {
@@ -91,6 +96,7 @@ const PANEL_TRIGGERS: Record<Exclude<SubViewType, 'edit' | null>, string> = {
   delete: 'delete-button',
   backlinks: 'backlinks-button',
   authorship: 'view-authorship-button',
+  dock: 'dock-settings-button',
 }
 
 const BUTTON_HINTS: [string, string][] = [
@@ -105,6 +111,7 @@ const BUTTON_HINTS: [string, string][] = [
   ['backlinks-button', 'page-options.hint.backlinks'],
   ['view-source-button', 'page-options.hint.source'],
   ['view-authorship-button', 'page-options.hint.authorship'],
+  ['dock-settings-button', 'page-options.hint.dock'],
   ['parent-page-button', 'page-options.hint.parent'],
   ['child-page-button', 'page-options.hint.new-child'],
   ['page-block-button', 'page-options.hint.lock'],
@@ -127,6 +134,7 @@ const PANEL_LABELS: Record<keyof typeof PANEL_TRIGGERS, string> = {
   delete: 'page-options.delete',
   backlinks: 'page-options.backlinks',
   authorship: 'page-options.authorship',
+  dock: 'page-options.dock.title',
 }
 
 const onLinkSpace = (e: React.KeyboardEvent<HTMLAnchorElement>) => {
@@ -165,7 +173,15 @@ const PageOptions: React.FC<Props> = ({
   isWatching,
   preferences,
   pageInfo,
+  articleId,
+  dockHidden,
+  canManageDock,
 }: Props) => {
+  const [dockOff, setDockOff] = useState<string[]>(() => dockHidden ?? [])
+  const isOff = (part: string) => dockOff.includes('all') || dockOff.includes(part)
+  // Readers never see a part turned off; superusers see it marked, so they can bring it back.
+  const shows = (part: string) => canManageDock || !isOff(part)
+  const dockMark = (part: string) => (canManageDock && isOff(part) ? { 'data-dock-off': true } : {})
   const [subView, selectSubView] = useState<SubViewType>(null)
   const [closingTool, setClosingTool] = useState(false)
   const reader = document.body.classList.contains('mw-reader')
@@ -420,6 +436,12 @@ const PageOptions: React.FC<Props> = ({
     setSubView('backlinks')
   })
 
+  const onDock = useConstCallback(e => {
+    e.preventDefault()
+    e.stopPropagation()
+    setSubView('dock')
+  })
+
   const onAuthorship = useConstCallback(e => {
     e.preventDefault()
     e.stopPropagation()
@@ -562,6 +584,11 @@ const PageOptions: React.FC<Props> = ({
       case 'authorship':
         return <ArticleAuthorship user={null} pageId={pageId} onClose={onCancelSubView} editable={canManageAuthors} />
 
+      case 'dock':
+        return articleId ? (
+          <ArticleDock articleId={articleId} hidden={dockOff} onSaved={setDockOff} onClose={onCancelSubView} />
+        ) : null
+
       default:
         return null
     }
@@ -597,6 +624,8 @@ const PageOptions: React.FC<Props> = ({
     return info
   }
 
+  const dockGone = !canManageDock && dockOff.includes('all')
+
   return (
     <>
       {info}
@@ -631,43 +660,52 @@ const PageOptions: React.FC<Props> = ({
           </p>
         </WikidotModal>
       )}
-      <div id="page-options-bottom" className="page-options-bottom">
-        {editable && (
-          <a id="edit-button" className="btn btn-default" href="#" onClick={onEdit}>
+      {!dockGone && <>
+      <div id="page-options-bottom" className="page-options-bottom" {...dockMark('all')}>
+        {editable && shows('edit') && (
+          <a id="edit-button" className="btn btn-default" href="#" onClick={onEdit} {...dockMark('edit')}>
             {t('page-options.edit')}
           </a>
         )}
-        {(pageRating.snapshot.mode !== 'disabled' || subView === 'rating') && (
-          <a {...panelAttrs('rating')} className="btn btn-default" href="#" onClick={onRate}>
+        {(pageRating.snapshot.mode !== 'disabled' || subView === 'rating') && shows('rating') && (
+          <a {...panelAttrs('rating')} {...dockMark('rating')} className="btn btn-default" href="#" onClick={onRate}>
             {t('page-options.rate')} ({renderRating()})
           </a>
         )}
-        <a {...panelAttrs('favourite')} className="btn btn-default" href="#" onClick={onFavourite}
+        {shows('favourite') && (
+        <a {...panelAttrs('favourite')} {...dockMark('favourite')} className="btn btn-default" href="#" onClick={onFavourite}
           data-favourited={favourite.star.favourited}>
           {t(favourite.star.favourited ? 'page-options.favourited' : 'page-options.favourite')} ({favourite.star.favourites})
         </a>
-        {tagable && (
-          <a {...panelAttrs('tags')} className="btn btn-default" href="#" onClick={onTags}>
+        )}
+        {tagable && shows('tags') && (
+          <a {...panelAttrs('tags')} {...dockMark('tags')} className="btn btn-default" href="#" onClick={onTags}>
             {t('page-options.tags')}
           </a>
         )}
-        {canViewComments && (
-          <a {...panelAttrs('comments')} className="btn btn-default" href={comments.url} onClick={onComments}>
+        {canViewComments && shows('comments') && (
+          <a {...panelAttrs('comments')} {...dockMark('comments')} className="btn btn-default" href={comments.url} onClick={onComments}>
             {t('page-options.discuss')} ({comments.count})
           </a>
         )}
-        <a {...panelAttrs('history')} className="btn btn-default" href="#" onClick={onHistory}>
+        {shows('history') && (
+        <a {...panelAttrs('history')} {...dockMark('history')} className="btn btn-default" href="#" onClick={onHistory}>
           {t('page-options.history')}
         </a>
-        <a {...panelAttrs('files')} className="btn btn-default" href="#" onClick={onFiles}>
+        )}
+        {shows('files') && (
+        <a {...panelAttrs('files')} {...dockMark('files')} className="btn btn-default" href="#" onClick={onFiles}>
           {t('page-options.files')}
         </a>
-        <a id="more-options-button" className="btn btn-default" href="#" role="button" aria-expanded={extOptions} aria-controls="page-options-bottom-2" onClick={toggleExtOptions} onKeyDown={onLinkSpace}>
+        )}
+        {shows('more') && (
+        <a {...dockMark('more')} id="more-options-button" className="btn btn-default" href="#" role="button" aria-expanded={extOptions} aria-controls="page-options-bottom-2" onClick={toggleExtOptions} onKeyDown={onLinkSpace}>
           <svg className="mw-dock-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path d="M3.5 6 8 10.5 12.5 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           {t('page-options.more')}
         </a>
+        )}
       </div>
       <div className="mw-more-disclosure" data-expanded={extOptions} hidden={!reader && !extOptions}>
         <div className="mw-more-clip" ref={moreRef} aria-hidden={!extOptions}>
@@ -706,9 +744,15 @@ const PageOptions: React.FC<Props> = ({
                 {t('page-options.delete')}
               </a>
             )}
+            {canManageDock && articleId ? (
+              <a {...panelAttrs('dock')} className="btn btn-default" href="#" onClick={onDock}>
+                {t('page-options.dock.title')}
+              </a>
+            ) : null}
           </div>
         </div>
       </div>
+      </>}
       {renderSubView()}
     </>
   )

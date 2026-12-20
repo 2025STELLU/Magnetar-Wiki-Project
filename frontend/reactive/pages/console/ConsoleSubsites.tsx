@@ -3,6 +3,7 @@ import { Availability, checkSubsite, createSubsite, getSubsites, Subsite, Subsit
 import { APIError } from '~util/fetch-util'
 import { t } from '~util/i18n'
 import * as C from './Console.styles'
+import SandboxQuotas from './SandboxQuotas'
 import SubsiteRoles from './SubsiteRoles'
 import * as S from './Subsites.styles'
 
@@ -313,6 +314,7 @@ export default function ConsoleSubsites() {
               <SubsiteRoles key={site.id} site={site} busy={busy} setBusy={setBusy} />
             </S.Section>
           )}
+          <SandboxQuotas />
         </S.Layout>
       ) : (
         <C.Loading>{label('loading')}</C.Loading>
