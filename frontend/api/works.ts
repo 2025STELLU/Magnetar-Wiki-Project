@@ -63,7 +63,7 @@ export interface WorkPage {
   sandbox?: SandboxState
   universe: Universe | null
   work: Work | null
-  series: { info: SeriesInfo; position: number; chapters: number; prev: Chapter | null; next: Chapter | null } | null
+  series: { info: SeriesInfo; readerAvailable?: boolean; position: number; chapters: number; prev: Chapter | null; next: Chapter | null } | null
 }
 
 export interface SeriesPage {

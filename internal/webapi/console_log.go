@@ -13,10 +13,14 @@ import (
 // mirroring admin.Handler.noteID. Every console mutation should call this so
 // the actions show up on the admin-log page.
 func logAdminAction(ctx context.Context, d Deps, action, screen string, id int64, label string) {
+	logConsoleTarget(ctx, d, action, screen, strconv.FormatInt(id, 10), label)
+}
+
+func logConsoleTarget(ctx context.Context, d Deps, action, screen, target, label string) {
 	entry := db.AdminNote{
 		Action: action,
 		Screen: screen,
-		Target: strconv.FormatInt(id, 10),
+		Target: target,
 		Label:  label,
 		SiteID: siteID(ctx),
 		At:     time.Now().UTC(),

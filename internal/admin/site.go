@@ -122,9 +122,6 @@ func (h *Handler) saveSite(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 	if h.maySetSiteAutoRoles(granted) {
 		next.DefaultRoleID = optionalID(r.PostFormValue("default_role"))
 		next.VerifiedRoleID = optionalID(r.PostFormValue("verified_role"))
-		next.MembershipPasswordEnabled = r.PostFormValue("membership_password_enabled") != ""
-		next.MembershipPassword = r.PostFormValue("membership_password")
-		next.MembershipPasswordRoleID = optionalID(r.PostFormValue("membership_password_role"))
 	}
 
 	settings := db.SiteSettings{
@@ -134,7 +131,7 @@ func (h *Handler) saveSite(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 	if problem := checkSite(loc, h.deps.Bundle, next, settings); problem != "" {
 		return h.siteForm(w, r, loc, problem, "")
 	}
-	if err := h.deps.DB.SaveSite(ctx, &next, settings, h.maySetSiteAutoRoles(granted)); err != nil {
+	if err := h.deps.DB.SaveLegacySiteSettings(ctx, &next, settings, h.maySetSiteAutoRoles(granted)); err != nil {
 		if errors.Is(err, db.ErrSiteConflict) {
 			return h.siteForm(w, r, loc, loc.T("admin.site-address-conflict"), "")
 		}

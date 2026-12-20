@@ -1,0 +1,41 @@
+/** MagnetarWiki literary reader directory **/
+.mw-works-reader {
+  --works-ink: #ecf1fa;
+  --works-dim: #bac6d7;
+  --works-line: #465875;
+  --works-link: #badcff;
+  --works-panel: #172133;
+  --works-base: #101724;
+  background: var(--works-base);
+  color: var(--works-ink);
+}
+.mw-works-reader .system-container { box-sizing: border-box; max-width: 66rem; width: 100%; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem); background: var(--works-base); display: block; }
+.mw-works-reader .system-content, .mw-works-reader .system-content .heading, .mw-works-reader .system-content .content { background: transparent; color: inherit; border: 0; box-shadow: none; padding: 0; }
+.mw-works-reader .system-content .heading h1 { color: inherit; text-shadow: none; font-size: clamp(1.7rem, 5vw, 2.65rem); line-height: 1.12; overflow-wrap: anywhere; }
+.mw-works { line-height: 1.55; overflow-wrap: anywhere; }
+.mw-works :is(a, button, select) { color: var(--works-link); }
+.mw-works :is(a, button, select):focus-visible { outline: 2px solid #c9d7ea; outline-offset: 3px; }
+.mw-works h2 { margin: 1.8rem 0 .6rem; color: var(--works-ink); font-size: 1.19rem; }
+.mw-works h3 { margin: .2rem 0; font-size: 1.08rem; }
+.mw-works-nav, .mw-works-meta, .mw-works-filter, .mw-works-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.mw-works-nav { margin: 0 0 1rem; font-size: .91rem; }
+.mw-works-hero { padding: .9rem 1.2rem; border-left: 3px solid var(--works-line); background: linear-gradient(112deg,#25344c,var(--works-panel)); }
+.mw-works-hero > p { max-width: 64ch; white-space: pre-line; }
+.mw-works-kicker { color: var(--works-dim); font-size: .86rem; font-weight: 650; letter-spacing: .07em; }
+.mw-works-meta { color: var(--works-dim); font-size: .83rem; }
+.mw-works-meta > span + span { border-left: 1px solid var(--works-line); padding-left: .65rem; }
+.mw-works :is(button, select, .mw-works-button) { background: #25334b; border: 1px solid #6b83a7; min-height: 2.5rem; box-sizing: border-box; padding: .32rem .7rem; font: inherit; }
+.mw-works :is(button, .mw-works-button) { cursor: pointer; display: inline-flex; align-items: center; transition: background .16s ease; }
+.mw-works :is(button, .mw-works-button):hover { background: #344967; }
+.mw-works-actions { margin-top: .8rem; }
+.mw-works-inline { margin: 0; }
+.mw-works :is(.mw-works-list, .mw-works-related, .mw-works-chapters) { padding: 0; margin: 0 0 1rem; }
+.mw-works :is(.mw-works-list, .mw-works-related) { list-style: none; }
+.mw-works :is(.mw-works-list, .mw-works-related) > li { padding: .76rem .5rem; border-bottom: 1px solid var(--works-line); }
+.mw-works :is(.mw-works-list, .mw-works-related) > li p { margin: .33rem 0 0; color: var(--works-dim); white-space: pre-line; }
+.mw-works-chapters { padding-inline-start: 1.6rem !important; }
+.mw-works-chapters > li { padding-block: .55rem; border-bottom: 1px solid var(--works-line); }
+.mw-works-chapters > li > span { margin-inline-start: .7rem; color: var(--works-dim); font-size: .86rem; }
+.mw-works .mw-works-warning { color: #efd6ae !important; font-size: .85rem; }
+.mw-works-empty { padding: .9rem; border: 1px solid var(--works-line); color: var(--works-dim); }
+@media (prefers-reduced-motion: reduce) { .mw-works :is(button, .mw-works-button) { transition: none; } }

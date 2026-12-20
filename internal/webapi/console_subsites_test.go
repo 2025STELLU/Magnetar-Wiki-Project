@@ -222,11 +222,13 @@ func TestScopedOverview(t *testing.T) {
 	deps.SubsiteBase = "wiki.test"
 	h := NewConsole(deps, http.NotFoundHandler())
 	type overview struct {
-		Users    *int
-		Articles *int
-		Reports  *int `json:"pending_reports"`
-		Tickets  *int `json:"pending_tickets"`
-		Tools    []string
+		Users        *int
+		Articles     *int
+		Reports      *int `json:"pending_reports"`
+		Tickets      *int `json:"pending_tickets"`
+		Applications *int `json:"pending_applications"`
+		Invites      *int `json:"open_invites"`
+		Tools        []string
 	}
 	get := func(status int) overview {
 		t.Helper()
@@ -255,7 +257,7 @@ func TestScopedOverview(t *testing.T) {
 	get(http.StatusForbidden)
 	update(true, perms.EditArticles)
 	view := get(http.StatusOK)
-	if !slices.Contains(view.Tools, "pages") || slices.Contains(view.Tools, "site") || view.Users != nil || view.Articles != nil || view.Reports != nil || view.Tickets != nil {
+	if !slices.Contains(view.Tools, "pages") || slices.Contains(view.Tools, "site") || view.Users != nil || view.Articles != nil || view.Reports != nil || view.Tickets != nil || view.Applications != nil || view.Invites != nil {
 		t.Fatalf("editor overview: %+v", view)
 	}
 	update(false, perms.ManagePermissions)
@@ -273,7 +275,12 @@ func TestScopedOverview(t *testing.T) {
 	}{{perms.ViewUserTickets, 1}, {perms.ReviewMembershipApplications, 2}} {
 		update(false, tc.grant)
 		v := get(http.StatusOK)
-		if v.Tickets == nil || *v.Tickets != tc.count || !slices.Contains(v.Tools, "tickets") || v.Users != nil || v.Articles != nil || v.Reports != nil {
+		want, hidden := v.Tickets, v.Applications
+		if tc.grant == perms.ReviewMembershipApplications {
+			want, hidden = v.Applications, v.Tickets
+		}
+		if want == nil || *want != tc.count || hidden != nil || !slices.Contains(v.Tools, "tickets") ||
+			v.Users != nil || v.Articles != nil || v.Reports != nil || v.Invites != nil {
 			t.Fatalf("%s overview: %+v", tc.grant, v)
 		}
 	}
@@ -288,7 +295,7 @@ func TestScopedOverview(t *testing.T) {
 		}
 	}
 	v := get(http.StatusOK)
-	if v.Users == nil || *v.Users != 1 || v.Tickets == nil || *v.Tickets != 3 || v.Reports == nil || slices.Contains(v.Tools, "subsites") {
+	if v.Users == nil || *v.Users != 1 || v.Tickets == nil || *v.Tickets != 1 || v.Applications == nil || *v.Applications != 2 || v.Invites == nil || *v.Invites != 0 || v.Reports == nil || slices.Contains(v.Tools, "subsites") {
 		t.Fatalf("local admin overview: %+v", v)
 	}
 }

@@ -1,6 +1,8 @@
 import * as React from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import styled from 'styled-components'
+import { Link, useLocation } from 'react-router-dom'
+import { useConfigContext } from '~reactive/config'
 import {
   ConsoleRole,
   ConsoleRoleCategory,
@@ -15,6 +17,7 @@ import {
 import useConstCallback from '~util/const-callback'
 import { t } from '~util/i18n'
 import * as Styled from './Console.styles'
+import { ConsoleRoleAppearance, emptyRoleAppearance } from './ConsoleRoleAppearance'
 
 // 后端catalog分组键→展示分组名
 const GROUP_ORDER = ['site', 'users', 'content', 'forum', 'other'] as const
@@ -49,6 +52,11 @@ const StaffOption = styled.label`
 `
 
 const ConsoleRoles: React.FC = () => {
+  const config = useConfigContext()
+  const { search } = useLocation()
+  const edit = new URLSearchParams(search).getAll('edit')
+  const bookmark = edit.length === 1 ? edit[0] : ''
+  const linkedRole = useRef('')
   const [roles, setRoles] = useState<ConsoleRole[]>([])
   const [categories, setCategories] = useState<ConsoleRoleCategory[]>([])
   const [categoryId, setCategoryId] = useState<number | null>(null)
@@ -56,6 +64,10 @@ const ConsoleRoles: React.FC = () => {
   const [categoryName, setCategoryName] = useState('')
   const [mayGrant, setMayGrant] = useState(false)
   const [staffDraft, setStaffDraft] = useState<boolean>()
+  const [appearance, setAppearance] = useState(emptyRoleAppearance)
+  const [appearanceChanged, setAppearanceChanged] = useState(false)
+  const [indexDraft, setIndexDraft] = useState('')
+  const [iconDraft, setIconDraft] = useState<File | null>()
   const [permissions, setPermissions] = useState<PermissionInfo[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedId, setSelectedId] = useState<number | 'new' | null>(null)
@@ -100,6 +112,10 @@ const ConsoleRoles: React.FC = () => {
     setName(r.name)
     setDescription(r.description)
     setStaffDraft(undefined)
+    setAppearance(r.appearance ?? emptyRoleAppearance)
+    setAppearanceChanged(false)
+    setIndexDraft('')
+    setIconDraft(undefined)
     setPermissionsEdited(false)
     setChecked(new Set(r.permissions))
     setDenied(new Set(r.deny || []))
@@ -114,11 +130,29 @@ const ConsoleRoles: React.FC = () => {
     setName('')
     setDescription('')
     setStaffDraft(undefined)
+    setAppearance(emptyRoleAppearance)
+    setAppearanceChanged(false)
+    setIndexDraft('')
+    setIconDraft(undefined)
     setPermissionsEdited(false)
     setChecked(new Set())
     setDenied(new Set())
     setNotice(null)
   })
+
+  useEffect(() => {
+    if (!bookmark) { linkedRole.current = ''; return }
+    if (loading || saving || bookmark === linkedRole.current) return
+    linkedRole.current = bookmark
+    if (bookmark === 'new') {
+      startNew()
+      return
+    }
+    const id = /^[1-9][0-9]*$/.test(bookmark) ? Number(bookmark) : NaN
+    if (!Number.isSafeInteger(id)) return
+    const role = roles.find(r => r.id === id)
+    if (role) pick(role)
+  }, [bookmark, loading, saving, roles, startNew, pick])
 
   // 三态循环：未设置 → 允许 → 拒绝 → 未设置。拒绝优先于允许。
   const togglePerm = useConstCallback((key: string) => {
@@ -152,6 +186,10 @@ const ConsoleRoles: React.FC = () => {
       setNotice({ kind: 'error', text: t('console.roles.bad_name') })
       return
     }
+    if (indexDraft !== '' && (!/^\d+$/.test(indexDraft) || Number(indexDraft) > 2147483647)) {
+      setNotice({ kind: 'error', text: t('console.role_appearance.bad_index') })
+      return
+    }
     setSaving(true)
     try {
       await saveRole({
@@ -161,13 +199,15 @@ const ConsoleRoles: React.FC = () => {
         name: name.trim(),
         description: description.trim(),
         ...(maySetStaff && staffDraft !== undefined ? { is_staff: staffDraft } : {}),
+        ...(appearanceChanged ? { appearance } : {}),
+        ...(indexDraft !== '' ? { index: Number(indexDraft) } : {}),
         ...(mayGrant && permissionsEdited ? { permissions: [...checked], deny: [...denied] } : {}),
-      })
+      }, iconDraft)
       setNotice({ kind: 'ok', text: t('console.roles.saved') })
       await reload()
       setSelectedId(null)
-    } catch {
-      setNotice({ kind: 'error', text: t('console.roles.save_failed') })
+    } catch (e) {
+      setNotice({ kind: 'error', text: e instanceof Error && e.message ? e.message : t('console.roles.save_failed') })
     } finally {
       setSaving(false)
     }
@@ -294,6 +334,11 @@ const ConsoleRoles: React.FC = () => {
                     <td>
                       <Styled.RowButton type="button"><strong>Lv{r.level}</strong></Styled.RowButton>
                       <span style={{ marginLeft: 8, color: 'var(--muted)' }}>{r.name}</span>
+                      {r.has_management_grants && (
+                        <span style={{ marginInlineStart: 6, fontSize: '.8rem', color: 'var(--muted)' }}>
+                          {t('console.roles.management_badge')}
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -314,6 +359,11 @@ const ConsoleRoles: React.FC = () => {
                     <td>
                       <Styled.RowButton type="button"><strong>{r.slug}</strong></Styled.RowButton>
                       <span style={{ marginLeft: 8, color: 'var(--muted)' }}>{r.name}</span>
+                      {r.has_management_grants && (
+                        <span style={{ marginInlineStart: 6, fontSize: '.8rem', color: 'var(--muted)' }}>
+                          {t('console.roles.management_badge')}
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -331,6 +381,10 @@ const ConsoleRoles: React.FC = () => {
                     ? t('console.roles.creating')
                     : t('console.roles.editing', { name: selected?.name || '' })}
                 </Styled.H1>
+                {selected && config.user.staff && config.consoleTools?.includes('users') &&
+                  !['everyone', 'registered'].includes(selected.slug) && (
+                    <p><Link to={`/console/users?role=${selected.id}`}>{t('console.directory.role_members')}</Link></p>
+                  )}
 
                 <Styled.Field>
                   <Styled.Label htmlFor="role-slug">{t('console.roles.slug_label')}</Styled.Label>
@@ -367,6 +421,17 @@ const ConsoleRoles: React.FC = () => {
                     {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </Styled.Input>
                 </Styled.Field>
+
+                {selected && <Styled.Field>
+                  <Styled.Label htmlFor="role-order">{t('console.role_appearance.order')}</Styled.Label>
+                  <Styled.Input id="role-order" type="number" min={0} max={2147483647}
+                    value={indexDraft || selected.index} disabled={saving || !selected.may_set_index}
+                    onChange={e => setIndexDraft(e.target.value)} />
+                  <Styled.Desc>{t('console.role_appearance.order_hint')}</Styled.Desc>
+                </Styled.Field>}
+                <ConsoleRoleAppearance key={selectedId} value={appearance}
+                  onChange={next => { setAppearance(next); setAppearanceChanged(true) }}
+                  icon={selected?.icon ?? ''} selectedIcon={iconDraft} onIcon={setIconDraft} disabled={saving} />
 
                 {(maySetStaff || selected?.is_staff) && (
                   <Styled.Field>

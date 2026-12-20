@@ -25,6 +25,11 @@ const selectStyle: React.CSSProperties = {
   background: '#fff',
 }
 
+function parseForumOrder(input: string) {
+  const value = /^-?\d+$/.test(input.trim()) ? Number(input) : NaN
+  return Number.isInteger(value) && value >= -2147483648 && value <= 2147483647 ? value : null
+}
+
 const ConsoleForum: React.FC = () => {
   const [sections, setSections] = useState<ConsoleForumSection[]>([])
   const [loading, setLoading] = useState(true)
@@ -33,9 +38,14 @@ const ConsoleForum: React.FC = () => {
   const [sectionSel, setSectionSel] = useState<SectionSel>(null)
   const [secName, setSecName] = useState('')
   const [secDesc, setSecDesc] = useState('')
+  const [secOrder, setSecOrder] = useState('0')
+  const [secHidden, setSecHidden] = useState(false)
+  const [secHiddenForUsers, setSecHiddenForUsers] = useState(false)
   const [catSel, setCatSel] = useState<CatSel>(null)
   const [catName, setCatName] = useState('')
   const [catDesc, setCatDesc] = useState('')
+  const [catOrder, setCatOrder] = useState('0')
+  const [catComments, setCatComments] = useState(false)
   const [catSection, setCatSection] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -70,6 +80,9 @@ const ConsoleForum: React.FC = () => {
     setSectionSel(x.id)
     setSecName(x.name)
     setSecDesc(x.description)
+    setSecOrder(String(x.order ?? 0))
+    setSecHidden(!!x.is_hidden)
+    setSecHiddenForUsers(!!x.is_hidden_for_users)
     setCatSel(null)
     setNotice(null)
   })
@@ -78,6 +91,9 @@ const ConsoleForum: React.FC = () => {
     setSectionSel('new')
     setSecName('')
     setSecDesc('')
+    setSecOrder('0')
+    setSecHidden(false)
+    setSecHiddenForUsers(false)
     setCatSel(null)
     setNotice(null)
   })
@@ -88,12 +104,20 @@ const ConsoleForum: React.FC = () => {
       setNotice({ kind: 'error', text: t('console.forum.bad_name') })
       return
     }
+    const order = parseForumOrder(secOrder)
+    if (order == null) {
+      setNotice({ kind: 'error', text: t('console.forum.bad_order') })
+      return
+    }
     setSaving(true)
     try {
       await saveForumSection({
         id: sectionSel === 'new' ? undefined : (sectionSel as number),
         name: secName.trim(),
         description: secDesc.trim(),
+        order,
+        is_hidden: secHidden,
+        is_hidden_for_users: secHiddenForUsers,
       })
       setNotice({ kind: 'ok', text: t('console.forum.saved') })
       await reload()
@@ -125,6 +149,8 @@ const ConsoleForum: React.FC = () => {
     setCatSel(c.id)
     setCatName(c.name)
     setCatDesc(c.description)
+    setCatOrder(String(c.order ?? 0))
+    setCatComments(!!c.is_for_comments)
     setCatSection(String(s.id))
     setSectionSel(null)
     setNotice(null)
@@ -134,6 +160,8 @@ const ConsoleForum: React.FC = () => {
     setCatSel('new')
     setCatName('')
     setCatDesc('')
+    setCatOrder('0')
+    setCatComments(false)
     setCatSection(sectionId != null ? String(sectionId) : sections.length > 0 ? String(sections[0].id) : '')
     setSectionSel(null)
     setNotice(null)
@@ -149,6 +177,11 @@ const ConsoleForum: React.FC = () => {
       setNotice({ kind: 'error', text: t('console.forum.bad_section') })
       return
     }
+    const order = parseForumOrder(catOrder)
+    if (order == null) {
+      setNotice({ kind: 'error', text: t('console.forum.bad_order') })
+      return
+    }
     setSaving(true)
     try {
       await saveForumCategory({
@@ -156,6 +189,8 @@ const ConsoleForum: React.FC = () => {
         section_id: Number(catSection),
         name: catName.trim(),
         description: catDesc.trim(),
+        order,
+        is_for_comments: catComments,
       })
       setNotice({ kind: 'ok', text: t('console.forum.saved') })
       await reload()
@@ -260,6 +295,16 @@ const ConsoleForum: React.FC = () => {
                   <Styled.Label>{t('console.forum.description_label')}</Styled.Label>
                   <Styled.Input value={secDesc} onChange={e => setSecDesc(e.target.value)} />
                 </Styled.Field>
+                <Styled.Field>
+                  <Styled.Label htmlFor="forum-section-order">{t('console.forum.order')}</Styled.Label>
+                  <Styled.Input id="forum-section-order" type="number" min={-2147483648} max={2147483647} step={1} value={secOrder} onChange={e => setSecOrder(e.target.value)} />
+                </Styled.Field>
+                <Styled.Field><label>
+                  <input type="checkbox" checked={secHidden} onChange={e => setSecHidden(e.target.checked)} /> {t('console.forum.hidden')}
+                </label></Styled.Field>
+                <Styled.Field><label>
+                  <input type="checkbox" checked={secHiddenForUsers} onChange={e => setSecHiddenForUsers(e.target.checked)} /> {t('console.forum.hidden_for_users')}
+                </label></Styled.Field>
                 <div style={{ display: 'flex', gap: 12, marginTop: 8 }}>
                   <Styled.Button onClick={onSaveSection} disabled={saving}>
                     {saving ? t('console.forum.saving') : t('console.forum.save')}
@@ -300,6 +345,13 @@ const ConsoleForum: React.FC = () => {
                   <Styled.Label>{t('console.forum.description_label')}</Styled.Label>
                   <Styled.Input value={catDesc} onChange={e => setCatDesc(e.target.value)} />
                 </Styled.Field>
+                <Styled.Field>
+                  <Styled.Label htmlFor="forum-category-order">{t('console.forum.order')}</Styled.Label>
+                  <Styled.Input id="forum-category-order" type="number" min={-2147483648} max={2147483647} step={1} value={catOrder} onChange={e => setCatOrder(e.target.value)} />
+                </Styled.Field>
+                <Styled.Field><label>
+                  <input type="checkbox" checked={catComments} onChange={e => setCatComments(e.target.checked)} /> {t('console.forum.comments_category')}
+                </label></Styled.Field>
                 <div style={{ display: 'flex', gap: 12, marginTop: 8 }}>
                   <Styled.Button onClick={onSaveCategory} disabled={saving}>
                     {saving ? t('console.forum.saving') : t('console.forum.save')}

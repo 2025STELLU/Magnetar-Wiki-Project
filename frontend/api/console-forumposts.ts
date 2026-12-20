@@ -10,6 +10,7 @@ export interface ConsoleForumPost {
 }
 
 export interface ConsoleForumPostDetail extends ConsoleForumPost {
+  thread_id: number
   summary: string
   post_count: number
 }
@@ -19,8 +20,9 @@ export interface ConsoleForumCategory {
   name: string
 }
 
-export async function listForumPosts(q = '', categoryId = 0, offset = 0) {
+export async function listForumPosts(q = '', categoryId = 0, offset = 0, includeComments = true) {
   const params = new URLSearchParams({ q, offset: String(offset) })
+  if (!includeComments) params.set('comments', 'off')
   if (categoryId > 0) params.set('category_id', String(categoryId))
   return await wFetch<{ posts: ConsoleForumPost[]; total: number }>(
     `/pw-api/console/forum-posts/list?${params.toString()}`

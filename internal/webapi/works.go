@@ -268,8 +268,18 @@ func (h *Works) universe(a *access, current *db.Site) (string, error) {
 	}
 	series := make(wikijson.Array, 0, len(all))
 	for i := range all {
+		mayManage := h.mayManageSeries(a, &all[i])
+		if !mayManage {
+			visible, err := h.visibleSeriesEntries(a, current.ID, all[i].ID, true, false, 1)
+			if err != nil {
+				return "", err
+			}
+			if len(visible) == 0 {
+				continue
+			}
+		}
 		item := seriesJSON(&all[i])
-		item = append(item, wikijson.Field{Key: "canManage", Value: h.mayManageSeries(a, &all[i])})
+		item = append(item, wikijson.Field{Key: "canManage", Value: mayManage})
 		series = append(series, item)
 	}
 	return wikijson.Marshal(wikijson.Object{
@@ -331,15 +341,34 @@ func (h *Works) work(a *access, current *db.Site, ref string) (string, error) {
 		wikijson.Field{Key: "universe", Value: universeJSON(a.ctx, &place.Universe)},
 		wikijson.Field{Key: "work", Value: workJSON(&place.Work)},
 	)
+	var serial any
 	if place.Series != nil {
-		out = append(out, wikijson.Field{Key: "series", Value: wikijson.Object{
-			{Key: "info", Value: seriesJSON(place.Series)},
-			{Key: "position", Value: place.Position + 1}, {Key: "chapters", Value: place.Chapters},
-			{Key: "prev", Value: entryJSON(place.Prev)}, {Key: "next", Value: entryJSON(place.Next)},
-		}})
-	} else {
-		out = append(out, wikijson.Field{Key: "series", Value: nil})
+		list, err := h.visibleSeriesEntries(a, current.ID, place.Series.ID, true, h.mayManageSeries(a, place.Series), 0)
+		if err != nil {
+			return "", err
+		}
+		readerAvailable := slices.ContainsFunc(list, func(chapter db.SeriesEntry) bool { return chapter.Status == "published" })
+		for i := range list {
+			if list[i].ArticleID != article.ID {
+				continue
+			}
+			var prev, next *db.SeriesEntry
+			if i > 0 {
+				prev = &list[i-1]
+			}
+			if i+1 < len(list) {
+				next = &list[i+1]
+			}
+			serial = wikijson.Object{
+				{Key: "info", Value: seriesJSON(place.Series)},
+				{Key: "position", Value: i + 1}, {Key: "chapters", Value: len(list)},
+				{Key: "prev", Value: entryJSON(prev)}, {Key: "next", Value: entryJSON(next)},
+				{Key: "readerAvailable", Value: readerAvailable},
+			}
+			break
+		}
 	}
+	out = append(out, wikijson.Field{Key: "series", Value: serial})
 	return wikijson.Marshal(out)
 }
 
@@ -378,29 +407,17 @@ func (h *Works) series(a *access, current *db.Site, id int64) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	entries, err := h.deps.DB.SeriesEntries(a.ctx, current.ID, id)
+	mayManage := h.mayManageSeries(a, s)
+	entries, err := h.visibleSeriesEntries(a, current.ID, id, true, mayManage, 0)
 	if err != nil {
 		return "", err
 	}
-	mayManage := h.mayManageSeries(a, s)
+	if len(entries) == 0 && !mayManage {
+		return "", db.ErrNotFound
+	}
 	chapters := make(wikijson.Array, 0, len(entries))
 	words := 0
-	visible := map[string]bool{}
 	for i := range entries {
-		if entries[i].Status == "draft" && !mayManage {
-			continue
-		}
-		category := categoryOf(entries[i].FullName)
-		ok, seen := visible[category]
-		if !seen {
-			if ok, err = a.category(category, perms.ViewArticles); err != nil {
-				return "", err
-			}
-			visible[category] = ok
-		}
-		if !ok {
-			continue
-		}
 		words += entries[i].WordCount
 		chapters = append(chapters, entryJSON(&entries[i]))
 	}
@@ -685,11 +702,7 @@ func (h *Works) change(r *http.Request, current *db.Site, user *db.User) (string
 		}
 		return okID(article.ID, d.SetPageDockHidden(ctx, article.ID, hidden))
 	case "followSeries":
-		s, err := d.SeriesByID(ctx, current.ID, in.ID)
-		if err != nil {
-			return "", err
-		}
-		return okID(s.ID, d.SetSeriesFollow(ctx, user.ID, s.ID, in.On))
+		return okID(in.ID, h.setReadableSeriesFollow(a, current, in.ID, in.On))
 	}
 	return "", errBadWork
 }

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // LogWikidot marks a revision an import carried over whose kind this engine has
@@ -211,16 +213,26 @@ ON CONFLICT DO NOTHING`)
 // it. It goes around the ordinary save path on purpose, since that one renumbers
 // revisions, rebuilds links and tells subscribers about every one of them.
 func (d *DB) ImportArticle(ctx context.Context, siteID int64, a ImportArticle) (int64, string, error) {
-	media, err := mediaName()
-	if err != nil {
-		return 0, "", err
-	}
-
 	tx, err := d.pool.Begin(ctx)
 	if err != nil {
 		return 0, "", fmt.Errorf("begin importing %q: %w", a.Name, err)
 	}
 	defer tx.Rollback(context.WithoutCancel(ctx))
+	id, media, err := importArticleTx(ctx, tx, siteID, a)
+	if err != nil {
+		return 0, "", err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, "", fmt.Errorf("commit %q: %w", a.Name, err)
+	}
+	return id, media, nil
+}
+
+func importArticleTx(ctx context.Context, tx pgx.Tx, siteID int64, a ImportArticle) (int64, string, error) {
+	media, err := mediaName()
+	if err != nil {
+		return 0, "", err
+	}
 
 	var id int64
 	err = tx.QueryRow(ctx, qImportArticle, siteID, a.Category, a.Name, a.Title, a.Locked,
@@ -256,9 +268,6 @@ func (d *DB) ImportArticle(ctx context.Context, siteID int64, a ImportArticle) (
 		}
 	}
 
-	if err := tx.Commit(ctx); err != nil {
-		return 0, "", fmt.Errorf("commit %q: %w", a.Name, err)
-	}
 	return id, media, nil
 }
 

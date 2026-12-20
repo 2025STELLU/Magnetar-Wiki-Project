@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"mime"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -13,9 +14,22 @@ import (
 	"github.com/2025STELLU/MagnetarWiki/internal/auth"
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
+	"github.com/2025STELLU/MagnetarWiki/internal/iconupload"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikijson"
 )
+
+// Keep the old list's management classification separate from IsStaff and
+// from the current viewer's grant permissions.
+func hasRoleManagementGrants(names []string) bool {
+	for _, name := range names {
+		switch perms.GroupOf(name) {
+		case "tickets", "members", "admin":
+			return true
+		}
+	}
+	return false
+}
 
 // RolesPrefix is the JSON API root for the console role manager.
 const RolesPrefix = "/pw-api/console/roles/"
@@ -175,9 +189,14 @@ func (h *ConsoleRoles) list(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 			{Key: "name", Value: row.Name},
 			{Key: "description", Value: row.ShortName},
 			{Key: "category_id", Value: int64OrNull(row.CategoryID)},
+			{Key: "appearance", Value: roleAppearanceJSON(row)},
+			{Key: "icon", Value: iconURL(row.Icon)},
 			{Key: "is_builtin", Value: isBuiltinRole(row.Slug)},
 			{Key: "is_staff", Value: row.IsStaff},
+			{Key: "has_management_grants", Value: hasRoleManagementGrants(allow)},
 			{Key: "may_set_staff", Value: edit.CanSetStaff(row, rank)},
+			{Key: "index", Value: row.Index},
+			{Key: "may_set_index", Value: edit.CanSetIndex(row, rank)},
 			{Key: "is_level_role", Value: isLevel},
 			{Key: "level", Value: level},
 			{Key: "permissions", Value: allow},
@@ -232,14 +251,16 @@ func consolePermissionCatalog(loc *i18n.Localizer) wikijson.Object {
 var roleSlugRe = regexp.MustCompile(`^[a-z0-9_]+$`)
 
 type roleSaveBody struct {
-	ID          *int64          `json:"id"`
-	Slug        string          `json:"slug"`
-	Name        string          `json:"name"`
-	Description string          `json:"description"`
-	CategoryID  json.RawMessage `json:"category_id"`
-	IsStaff     json.RawMessage `json:"is_staff"`
-	Permissions []string        `json:"permissions"`
-	Deny        []string        `json:"deny"`
+	ID          *int64             `json:"id"`
+	Slug        string             `json:"slug"`
+	Name        string             `json:"name"`
+	Description string             `json:"description"`
+	CategoryID  json.RawMessage    `json:"category_id"`
+	IsStaff     json.RawMessage    `json:"is_staff,omitempty"`
+	Permissions []string           `json:"permissions"`
+	Deny        []string           `json:"deny"`
+	Appearance  *db.RoleAppearance `json:"appearance"`
+	Index       *int               `json:"index"`
 }
 
 func (h *ConsoleRoles) save(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
@@ -250,10 +271,31 @@ func (h *ConsoleRoles) save(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 	if !ok {
 		return
 	}
-	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxParsed))
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
-		return
+	var raw []byte
+	var err error
+	mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if mediaType == "multipart/form-data" {
+		if err = parseIcons(w, r, iconupload.MaxBytes+maxParsed); err != nil {
+			if errors.Is(err, iconupload.ErrSize) {
+				iconFailure(w, h.deps, loc, err)
+			} else {
+				writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
+			}
+			return
+		}
+		defer r.MultipartForm.RemoveAll()
+		form := r.MultipartForm.Value["role"]
+		if len(form) != 1 || len(form[0]) > maxParsed {
+			writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
+			return
+		}
+		raw = []byte(form[0])
+	} else {
+		raw, err = io.ReadAll(http.MaxBytesReader(w, r.Body, maxParsed))
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
+			return
+		}
 	}
 	var body roleSaveBody
 	if err := json.Unmarshal(raw, &body); err != nil {
@@ -356,7 +398,22 @@ func (h *ConsoleRoles) save(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 			return
 		}
 	}
+	edit.Appearance, edit.Index = body.Appearance, body.Index
+	if edit.Appearance != nil && !validRoleAppearance(edit.Appearance) {
+		writeJSON(w, http.StatusBadRequest, field("error", loc.T("console.role-invalid-appearance")))
+		return
+	}
+	if r.MultipartForm != nil && mediaType == "multipart/form-data" {
+		edit.Icon, err = readIcon(r, h.deps.Files, "icon", iconupload.Role)
+		if err != nil {
+			iconFailure(w, h.deps, loc, err)
+			return
+		}
+	}
 	savedID, err := h.deps.DB.SaveConsoleRole(ctx, site, row, mayGrant, edit)
+	if err != nil {
+		discardIcon(h.deps.Files, edit.Icon)
+	}
 	if errors.Is(err, db.ErrConsoleRoleDenied) {
 		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
 		return

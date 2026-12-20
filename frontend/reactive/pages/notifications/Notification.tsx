@@ -142,7 +142,10 @@ const Notification: React.FC<Props> = ({ notification }) => {
         </>
       )
     } else if (notification.type === 'new_ticket') {
-      const path = { ticket: 'tickets', membershipapply: 'membership-applications', report: 'reports' }[notification.kind]
+      const id = encodeURIComponent(notification.ticket_id)
+      const path = notification.kind === 'report'
+        ? `reports?id=${id}`
+        : `tickets?type=${notification.kind === 'membershipapply' ? 'application' : 'ticket'}&id=${id}`
       return (
         <>
           <Styled.TypeName>
@@ -150,7 +153,7 @@ const Notification: React.FC<Props> = ({ notification }) => {
           </Styled.TypeName>
           {notification.kind === 'ticket' && notification.subject && <Styled.PostContent>{notification.subject}</Styled.PostContent>}
           <Styled.PostName>
-            <a href={`${base}/-/admin/${path}/${notification.ticket_id}`}>{t('notifications.item.view-ticket')}</a>
+            <a href={`${base}/-/console/${path}`}>{t('notifications.item.view-ticket')}</a>
           </Styled.PostName>
         </>
       )

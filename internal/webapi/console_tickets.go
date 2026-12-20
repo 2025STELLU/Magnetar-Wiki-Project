@@ -3,6 +3,7 @@ package webapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strconv"
@@ -221,16 +222,39 @@ func (h *ConsoleTickets) detail(w http.ResponseWriter, r *http.Request, loc *i18
 		writeJSON(w, http.StatusNotFound, field("error", loc.T("api-page-not-found")))
 		return
 	}
-	if !h.deps.consoleAllowed(w, r, loc, ticketPerm(row.Kind)) {
+	granted, ok := h.deps.consoleGrants(w, r, loc, nil, ticketPerm(row.Kind))
+	if !ok {
 		return
 	}
-	body, err := wikijson.Marshal(wikijson.Object{{Key: "ticket", Value: ticketDetailJSON(row)}})
+	detail := ticketDetailJSON(row)
+	if row.Kind == db.MembershipApplyKind && granted.Has(perms.ManagePermissions) && row.AuthorID != nil {
+		choices, err := h.roleChoices(r.Context(), row)
+		if err != nil {
+			h.deps.log().Error("ticket role choices", "err", err)
+			writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
+			return
+		}
+		detail = append(detail, wikijson.Field{Key: "grantable_roles", Value: choices})
+	}
+	body, err := wikijson.Marshal(wikijson.Object{{Key: "ticket", Value: detail}})
 	if err != nil {
 		h.deps.log().Error("marshal ticket detail", "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
 		return
 	}
 	writeJSON(w, http.StatusOK, body)
+}
+
+func (h *ConsoleTickets) roleChoices(ctx context.Context, row db.TicketRow) (wikijson.Array, error) {
+	choices, err := h.deps.DB.ConsoleTicketRoleChoices(ctx, siteID(ctx), *row.AuthorID, auth.FromContext(ctx))
+	if err != nil {
+		return nil, err
+	}
+	out := make(wikijson.Array, 0, len(choices))
+	for _, role := range choices {
+		out = append(out, wikijson.Object{{Key: "id", Value: role.ID}, {Key: "name", Value: role.Label()}})
+	}
+	return out, nil
 }
 
 func readTicketBody(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer, v any) bool {
@@ -309,7 +333,7 @@ func (h *ConsoleTickets) reply(w http.ResponseWriter, r *http.Request, loc *i18n
 		return
 	}
 	// Keep status/notes/grant as they are; only the reply changes.
-	if err := h.deps.DB.ReviewTicket(ctx, siteID(ctx), row.ID, row.Status, row.AdminNotes, message, mine.ID, row.GrantedID, time.Now()); err != nil {
+	if err := h.deps.DB.ReplyConsoleTicket(ctx, siteID(ctx), row.ID, message, mine.ID, time.Now()); err != nil {
 		h.deps.log().Error("reply ticket", "id", row.ID, "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
 		return
@@ -326,7 +350,7 @@ type handleTicketBody struct {
 	GrantedRole *int64 `json:"granted_role_id"`
 }
 
-// handle moves a ticket/application to approved, rejected or closed.
+// handle closes, decides or reopens a ticket/application.
 func (h *ConsoleTickets) handle(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
 	ctx := r.Context()
 	if consoleWriteSite(w, r, loc) == nil {
@@ -345,6 +369,8 @@ func (h *ConsoleTickets) handle(w http.ResponseWriter, r *http.Request, loc *i18
 		status = db.TicketRejected
 	case "close":
 		status = db.TicketClosed
+	case "reopen":
+		status = db.TicketPending
 	default:
 		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
 		return
@@ -363,20 +389,37 @@ func (h *ConsoleTickets) handle(w http.ResponseWriter, r *http.Request, loc *i18
 		writeJSON(w, http.StatusUnauthorized, field("error", loc.T("api-login-required")))
 		return
 	}
-	// Role grants only make sense when approving a membership application,
-	// and only admins with ManagePermissions may pick one. Otherwise the
-	// stored grant (if any) is preserved, like the old admin screen.
-	role := row.GrantedID
-	if body.Action == "approve" && row.Kind == db.MembershipApplyKind &&
-		body.GrantedRole != nil && *body.GrantedRole > 0 && granted.Has(perms.ManagePermissions) {
-		role = body.GrantedRole
+	if body.Action == "reopen" {
+		changed, err := h.deps.DB.ReopenConsoleTicket(ctx, siteID(ctx), row.ID)
+		if err != nil {
+			h.deps.log().Error("reopen ticket", "id", row.ID, "err", err)
+			writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
+			return
+		}
+		if changed {
+			logAdminAction(ctx, h.deps, db.AdminChanged, ticketScreenName(row.Kind), row.ID, db.TicketPending)
+		}
+		writeOK(w, loc)
+		return
+	}
+	if body.GrantedRole != nil && (body.Action != "approve" || row.Kind != db.MembershipApplyKind ||
+		!granted.Has(perms.ManagePermissions)) {
+		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
+		return
 	}
 	note := strings.TrimSpace(body.Note)
 	if len(note) > 2000 {
 		note = note[:2000]
 	}
-	// The reply endpoint owns the reply text; handling preserves it.
-	if err := h.deps.DB.ReviewTicket(ctx, siteID(ctx), row.ID, status, note, row.Reply, mine.ID, role, time.Now()); err != nil {
+	if err := h.deps.DB.DecideConsoleTicket(ctx, siteID(ctx), row.ID, status, note, mine, body.GrantedRole, time.Now()); err != nil {
+		if errors.Is(err, db.ErrConsoleTicketGrant) {
+			writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
+			return
+		}
+		if errors.Is(err, db.ErrNotFound) {
+			writeJSON(w, http.StatusNotFound, field("error", loc.T("api-page-not-found")))
+			return
+		}
 		h.deps.log().Error("handle ticket", "id", row.ID, "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
 		return

@@ -125,17 +125,7 @@
   <div class="widget-box narrow">
     <div class="widget-title"><i class="fas fa-key"></i><h5>{{t "admin.site-membership"}}</h5></div>
     <div class="widget-content">
-      {{template "row_check" dict "n" "membership_password_enabled" "k" "admin.f-membership-password" "l" "admin.l-membership-password" "v" .Site.MembershipPasswordEnabled}}
-      {{template "row_text" dict "n" "membership_password" "k" "admin.f-password" "v" .Site.MembershipPassword "w" "narrow-3"}}
-      <div class="control-group">
-        <label class="control-label" for="id_membership_password_role">{{t "admin.f-membership-role"}}</label>
-        <div class="controls">
-          <select id="id_membership_password_role" name="membership_password_role" class="narrow-3">
-            <option value="">&mdash;</option>
-            {{range $.Roles}}<option value="{{.ID}}"{{if eq (deref $.Site.MembershipPasswordRoleID) .ID}} selected{{end}}>{{esc .Label}}</option>{{end}}
-          </select>
-        </div>
-      </div>
+      <p><a href="/-/console/site#membership-password">{{t "admin.f-membership-password"}}</a></p>
     </div>
   </div>
   {{end}}

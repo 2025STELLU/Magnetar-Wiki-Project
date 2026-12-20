@@ -63,7 +63,7 @@ func TestConsoleMemberActions(t *testing.T) {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%susers/detail?user_id=%d", ConsolePrefix, target.ID), nil))
 		var detail consoleMember
-		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &detail) != nil || strings.Contains(w.Body.String(), "api_key") || strings.Contains(w.Body.String(), "email") {
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &detail) != nil || strings.Contains(w.Body.String(), "api_key") || (!auth.FromContext(ctx).IsSuperuser && strings.Contains(w.Body.String(), "email")) {
 			t.Fatalf("unexpected member detail %d: %s", w.Code, w.Body)
 		}
 		return detail

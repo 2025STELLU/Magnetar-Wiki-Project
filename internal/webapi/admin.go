@@ -84,6 +84,7 @@ func (h *Admin) suspicious(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 }
 
 func (h *Admin) conversation(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer, raw string) {
+	w.Header().Set("Cache-Control", "private, no-store")
 	ctx := r.Context()
 	if !h.allowed(w, r, loc, perms.ViewUserReports) {
 		return

@@ -5,12 +5,14 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
 	"github.com/2025STELLU/MagnetarWiki/internal/auth"
 	"github.com/2025STELLU/MagnetarWiki/internal/csrf"
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
+	"github.com/2025STELLU/MagnetarWiki/internal/password"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
 	"github.com/2025STELLU/MagnetarWiki/internal/repo"
 	"github.com/2025STELLU/MagnetarWiki/internal/site"
@@ -28,7 +30,9 @@ const (
 )
 
 type TicketHandler struct {
-	deps Deps
+	deps         Deps
+	joinMu       sync.Mutex
+	joinAttempts map[[2]int64]joinAttempt
 }
 
 var _ http.Handler = (*TicketHandler)(nil)
@@ -117,21 +121,76 @@ func (h *TicketHandler) tellReviewers(r *http.Request, need, kind string, id int
 	return h.deps.DB.SendNotification(ctx, siteID(ctx), db.NotifyNewTicket, meta, audience, now)
 }
 
+// Bounds authenticated guessing pressure and concurrent expensive hashes in
+// this server process. It is not a substitute for deployment-layer limits.
+var membershipHashSlots = make(chan struct{}, 2)
+
+type joinAttempt struct {
+	at time.Time
+	n  int
+}
+
+func (h *TicketHandler) canCheckMembership(siteID, userID int64, now time.Time) bool {
+	h.joinMu.Lock()
+	defer h.joinMu.Unlock()
+	if h.joinAttempts == nil {
+		h.joinAttempts = make(map[[2]int64]joinAttempt)
+	}
+	key := [2]int64{siteID, userID}
+	attempt, exists := h.joinAttempts[key]
+	if now.Sub(attempt.at) >= time.Minute {
+		attempt = joinAttempt{at: now}
+	}
+	if attempt.n >= 5 {
+		return false
+	}
+	if !exists && len(h.joinAttempts) >= 4096 {
+		for k, old := range h.joinAttempts {
+			if now.Sub(old.at) >= time.Minute {
+				delete(h.joinAttempts, k)
+			}
+		}
+		if len(h.joinAttempts) >= 4096 {
+			return false
+		}
+	}
+	attempt.n++
+	h.joinAttempts[key] = attempt
+	return true
+}
+
 func (h *TicketHandler) membership(w http.ResponseWriter, r *http.Request, current *db.Site) {
 	ctx := r.Context()
 	user := auth.FromContext(ctx)
-	if user == nil || !current.MembershipPasswordEnabled || current.MembershipPassword == "" ||
-		current.MembershipPasswordRoleID == nil {
+	if user == nil || !current.MembershipPasswordEnabled {
+		back(w, r, "membership", "failed")
+		return
+	}
+	credential, err := h.deps.DB.MembershipPassword(ctx, current.ID)
+	if err != nil || !credential.Enabled || credential.RoleID == nil ||
+		!h.canCheckMembership(current.ID, user.ID, time.Now()) {
 		back(w, r, "membership", "failed")
 		return
 	}
 	given := r.PostFormValue("password")
-	if subtle.ConstantTimeCompare([]byte(given), []byte(current.MembershipPassword)) != 1 {
+	var matches bool
+	if credential.Hash != "" {
+		if len(given) <= 1024 {
+			select {
+			case membershipHashSlots <- struct{}{}:
+				matches, _ = password.Verify(given, credential.Hash)
+				<-membershipHashSlots
+			default:
+			}
+		}
+	} else if credential.Legacy != "" {
+		matches = subtle.ConstantTimeCompare([]byte(given), []byte(credential.Legacy)) == 1
+	}
+	if !matches {
 		back(w, r, "membership", "failed")
 		return
 	}
-	if err := h.deps.DB.GrantRole(ctx, siteID(ctx), user.ID, *current.MembershipPasswordRoleID); err != nil {
-		h.deps.logger().Error("grant membership", "user", user.ID, "err", err)
+	if err := h.deps.DB.GrantMembershipPassword(ctx, current.ID, user.ID, credential); err != nil {
 		back(w, r, "membership", "failed")
 		return
 	}

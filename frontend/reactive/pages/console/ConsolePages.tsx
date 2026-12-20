@@ -1,12 +1,13 @@
 import * as React from 'react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Blocker, BlockerFunction, useBlocker } from 'react-router-dom'
-import { ConsolePage, ConsolePageDetail, deletePage, getPageDetail, listPages } from '~api/console-pages'
+import { Blocker, BlockerFunction, useBlocker, useLocation } from 'react-router-dom'
+import { ConsolePage, ConsolePageDetail, deletePage, getPageDetail, getPageDetailByID, listPages } from '~api/console-pages'
 import useConstCallback from '~util/const-callback'
 import { APIError } from '~util/fetch-util'
 import { t } from '~util/i18n'
 import * as Styled from './Console.styles'
 import ConsolePagePermissions from './ConsolePagePermissions'
+import ConsolePageBatch from './ConsolePageBatch'
 
 const PAGE_SIZE = 20
 
@@ -53,11 +54,20 @@ function PermissionLeaveDialog({ blocker, saving }: { blocker: Extract<Blocker, 
 }
 
 const ConsolePages: React.FC = () => {
+  const { search } = useLocation()
+  const bookmarkIDs = new URLSearchParams(search).getAll('id')
+  const rawBookmark = bookmarkIDs.length === 1 ? bookmarkIDs[0] : ''
+  const bookmarkID = /^[1-9][0-9]*$/.test(rawBookmark) ? Number(rawBookmark) : NaN
   const [query, setQuery] = useState('')
   const listRequest = React.useRef<AbortController>()
   const detailRequest = React.useRef<AbortController>()
   const mounted = React.useRef(false)
   const [applied, setApplied] = useState('')
+  const [category, setCategory] = useState('')
+  const [categories, setCategories] = useState<string[]>([])
+  const [canBatch, setCanBatch] = useState(false)
+  const [checked, setChecked] = useState<number[]>([])
+  const [batchBusy, setBatchBusy] = useState(false)
   const [pages, setPages] = useState<ConsolePage[]>([])
   const [canManage, setCanManage] = useState(false)
   const [aclDirty, setAclDirty] = useState(false)
@@ -73,7 +83,9 @@ const ConsolePages: React.FC = () => {
   })
   // Keep both PUSH and POP in the existing route until the owner decides.
   const shouldBlock = useCallback<BlockerFunction>(
-    ({ currentLocation, nextLocation }) => currentLocation.pathname !== nextLocation.pathname && (acl.current.dirty || acl.current.saving),
+    ({ currentLocation, nextLocation }) =>
+      (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search) &&
+      (acl.current.dirty || acl.current.saving),
     [],
   )
   const blocker = useBlocker(shouldBlock)
@@ -81,7 +93,7 @@ const ConsolePages: React.FC = () => {
     if (blocker.state === 'blocked' && !aclDirty && !aclSaving) blocker.reset()
   }, [blocker, aclDirty, aclSaving])
   const leavePage = () => {
-    if (deleting || aclSaving || (aclDirty && !window.confirm(t('console.acl.discard')))) return false
+    if (batchBusy || deleting || aclSaving || (aclDirty && !window.confirm(t('console.acl.discard')))) return false
     onAclState(false, false)
     setDetailDenied(false)
     setConfirmingDelete(false)
@@ -105,23 +117,27 @@ const ConsolePages: React.FC = () => {
     if (selectedName != null) focusDetail()
   }, [selectedName, focusDetail])
 
-  const loadList = useConstCallback((q: string, off: number) => {
+  const loadList = useConstCallback((q: string, off: number, c = category) => {
     listRequest.current?.abort()
     detailRequest.current?.abort()
     const controller = new AbortController()
     listRequest.current = controller
     setDetailLoading(false)
     setLoading(true)
-    listPages(q, off, controller.signal)
+    setChecked([])
+    listPages(q, off, controller.signal, c)
       .then(resp => {
         if (controller.signal.aborted) return
         setCanManage(resp.can_manage_permissions)
+        setCanBatch(resp.can_batch === true)
+        setCategories(resp.categories || [])
         setPages(resp.pages)
         setTotal(resp.total)
       })
       .catch(() => {
         if (controller.signal.aborted) return
         setPages([])
+        setTotal(0)
         setNotice({ kind: 'error', text: t('console.pages.load_failed') })
       })
       .finally(() => {
@@ -149,6 +165,17 @@ const ConsolePages: React.FC = () => {
     loadList(query, 0)
   })
 
+  const filterCategory = useConstCallback((next: string) => {
+    if (!leavePage()) return
+    setCategory(next)
+    setNotice(null)
+    setApplied(query)
+    setOffset(0)
+    setSelectedName(null)
+    setDetail(null)
+    loadList(query, 0, next)
+  })
+
   const loadDetail = useConstCallback((name: string) => {
     setDetailDenied(false)
     detailRequest.current?.abort()
@@ -174,14 +201,40 @@ const ConsolePages: React.FC = () => {
       })
   })
 
+  useEffect(() => {
+    if (!Number.isSafeInteger(bookmarkID)) return
+    detailRequest.current?.abort()
+    const controller = new AbortController()
+    detailRequest.current = controller
+    setSelectedName(null)
+    setDetail(null)
+    setDetailDenied(false)
+    setConfirmingDelete(false)
+    setNotice(null)
+    setDetailLoading(true)
+    getPageDetailByID(bookmarkID, controller.signal)
+      .then(({ page }) => {
+        if (controller.signal.aborted) return
+        setDetail(page)
+        setSelectedName(page.name)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setNotice({ kind: 'error', text: t('console.pages.detail_failed') })
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setDetailLoading(false)
+      })
+    return () => controller.abort()
+  }, [bookmarkID])
+
   const pickPage = (name: string) => {
     if (name === selectedName) focusDetail()
     else if (leavePage()) loadDetail(name)
   }
-  const selectedPage = pages.find(p => p.name === selectedName)
+  const selectedPage = pages.find(p => p.name === selectedName) || detail
 
   const onDelete = useConstCallback(async () => {
-    if (selectedName == null || !detail?.can_delete || deleting || aclDirty || aclSaving) return
+    if (selectedName == null || !detail?.can_delete || deleting || batchBusy || aclDirty || aclSaving) return
     if (!confirmingDelete) {
       setConfirmingDelete(true)
       return
@@ -219,6 +272,18 @@ const ConsolePages: React.FC = () => {
     loadList(applied, next)
   })
 
+  const batchDone = useConstCallback((removed: number) => {
+    if (!mounted.current) return
+    setSelectedName(null)
+    setDetail(null)
+    setConfirmingDelete(false)
+    setNotice(null)
+    const next = offset && pages.length === removed ? Math.max(0, offset - PAGE_SIZE) : offset
+    setOffset(next)
+    loadList(applied, next)
+  })
+  const actionsBusy = deleting || batchBusy || aclSaving
+
   return (
     <>
       <Styled.H1>{t('console.pages.title')}</Styled.H1>
@@ -226,7 +291,7 @@ const ConsolePages: React.FC = () => {
       {notice && <Styled.Notice $kind={notice.kind === 'ok' ? 'ok' : undefined}>{notice.text}</Styled.Notice>}
       {blocker.state === 'blocked' && <PermissionLeaveDialog blocker={blocker} saving={aclSaving} />}
 
-      <div style={{ display: 'flex', gap: 8, margin: '12px 0' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '12px 0' }}>
         <Styled.Input
           value={query}
           aria-label={t('console.pages.search_placeholder')}
@@ -237,10 +302,20 @@ const ConsolePages: React.FC = () => {
           }}
           style={{ flex: 1 }}
         />
-        <Styled.Button disabled={deleting || aclSaving} onClick={onSearch}>
+        <select aria-label={t('console.page_batch.category')} value={category} disabled={actionsBusy} onChange={e => filterCategory(e.target.value)}>
+          <option value="">{t('console.page_batch.all_categories')}</option>
+          {categories.map(name => <option key={name} value={name}>{name === '_default' ? t('console.page_batch.default_category') : name}</option>)}
+        </select>
+        <Styled.Button disabled={actionsBusy} onClick={onSearch}>
           {t('console.pages.search')}
         </Styled.Button>
       </div>
+
+      {canBatch && <ConsolePageBatch
+        pages={pages.filter(p => checked.includes(p.id))}
+        disabled={deleting || aclSaving || aclDirty || loading}
+        onBusy={setBatchBusy} onDone={batchDone}
+      />}
 
       {loading ? (
         <Styled.Loading>{t('console.pages.loading')}</Styled.Loading>
@@ -251,6 +326,9 @@ const ConsolePages: React.FC = () => {
           <Styled.Table>
             <thead>
               <tr>
+                {canBatch && <th><input type="checkbox" aria-label={t('console.page_batch.select_all')}
+                  checked={pages.every(p => checked.includes(p.id))}
+                  disabled={actionsBusy} onChange={e => setChecked(e.target.checked ? pages.map(p => p.id) : [])} /></th>}
                 <th>{t('console.pages.name_col')}</th>
                 <th>{t('console.pages.title_col')}</th>
                 <th>{t('console.pages.revisions_col')}</th>
@@ -264,11 +342,18 @@ const ConsolePages: React.FC = () => {
                   onClick={() => pickPage(p.name)}
                   style={{ cursor: 'pointer', background: selectedName === p.name ? '#f0f6ff' : undefined }}
                 >
+                  {canBatch && <td onClick={e => e.stopPropagation()}><input type="checkbox"
+                    aria-label={t('console.page_batch.select_one', { name: p.name })}
+                    checked={checked.includes(p.id)} disabled={actionsBusy}
+                    onChange={e => {
+                      const add = e.target.checked
+                      setChecked(prev => add ? [...prev, p.id] : prev.filter(id => id !== p.id))
+                    }} /></td>}
                   <td style={{ fontFamily: 'monospace' }}>
                     <Styled.RowButton
                       ref={selectedName === p.name ? selectedRow : undefined}
                       type="button"
-                      disabled={deleting || aclSaving}
+                      disabled={actionsBusy}
                       aria-expanded={selectedName === p.name}
                       aria-controls={selectedName === p.name ? 'console-page-detail' : undefined}
                     >
@@ -283,13 +368,13 @@ const ConsolePages: React.FC = () => {
             </tbody>
           </Styled.Table>
           <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 12 }}>
-            <Styled.Button onClick={() => goPage(offset - PAGE_SIZE)} disabled={deleting || aclSaving || offset === 0}>
+            <Styled.Button onClick={() => goPage(offset - PAGE_SIZE)} disabled={actionsBusy || offset === 0}>
               {t('console.pages.prev_page')}
             </Styled.Button>
             <span style={{ fontSize: 14, color: '#666' }}>
               {t('console.pages.page_info', { from: total === 0 ? 0 : offset + 1, to: Math.min(offset + PAGE_SIZE, total), total })}
             </span>
-            <Styled.Button onClick={() => goPage(offset + PAGE_SIZE)} disabled={deleting || aclSaving || offset + PAGE_SIZE >= total}>
+            <Styled.Button onClick={() => goPage(offset + PAGE_SIZE)} disabled={actionsBusy || offset + PAGE_SIZE >= total}>
               {t('console.pages.next_page')}
             </Styled.Button>
           </div>
@@ -300,7 +385,7 @@ const ConsolePages: React.FC = () => {
         <section id="console-page-detail" aria-labelledby="console-page-detail-title">
           <Styled.DetailHeader>
             <h2 id="console-page-detail-title" tabIndex={-1} ref={detailHeading}>{t('console.pages.detail_title', { name: selectedName })}</h2>
-            <button type="button" disabled={deleting || aclSaving} onClick={() => {
+            <button type="button" disabled={actionsBusy || !pages.some(p => p.name === selectedName)} onClick={() => {
               selectedRow.current?.focus({ preventScroll: true })
               selectedRow.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
             }}>
@@ -309,7 +394,7 @@ const ConsolePages: React.FC = () => {
           </Styled.DetailHeader>
           {canManage && selectedPage && (
             <ConsolePagePermissions key={selectedPage.id} name={selectedName} pageId={selectedPage.id}
-              disabled={deleting || confirmingDelete} onState={onAclState} onSaved={() => loadDetail(selectedName)} />
+              disabled={deleting || batchBusy || confirmingDelete} onState={onAclState} onSaved={() => loadDetail(selectedName)} />
           )}
           {detailDenied && <Styled.Desc>{t('console.acl.no_detail')}</Styled.Desc>}
           {detailLoading ? (
@@ -354,7 +439,7 @@ const ConsolePages: React.FC = () => {
 
               {detail.can_delete && (
                 <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                  <Styled.Button onClick={onDelete} disabled={deleting || aclSaving || aclDirty} style={{ background: confirmingDelete ? '#c0392b' : '#999' }}>
+                  <Styled.Button onClick={onDelete} disabled={actionsBusy || aclDirty} style={{ background: confirmingDelete ? '#c0392b' : '#999' }}>
                     {deleting ? t('console.pages.deleting') : confirmingDelete ? t('console.pages.delete_confirm') : t('console.pages.delete')}
                   </Styled.Button>
                   {confirmingDelete && !deleting && (

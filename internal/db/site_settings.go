@@ -51,7 +51,9 @@ SELECT EXISTS(SELECT 1 FROM web_site
 var qUpdateSite = register("UpdateSite", `
 UPDATE web_site SET
 	slug = $2, title = $3, headline = $4, domain = $5, media_domain = $6, home_page = $7,
-	active_theme_id = $8, system_theme_id = $9, icon = $10, auth_icon = $11,
+	active_theme_id = $8, system_theme_id = $9,
+	icon = CASE WHEN $18 THEN icon ELSE $10 END,
+	auth_icon = CASE WHEN $18 THEN auth_icon ELSE $11 END,
 	footer_license = $12, signup_notice = $13, password_help = $14, email_policy = $15,
 	language = $16, time_zone = $17
 WHERE id = $1
@@ -63,13 +65,15 @@ WHERE id = $1
 var qUpdateSiteRoles = register("UpdateSiteRoles", `
 UPDATE web_site SET
 	default_role_id = $2, verified_role_id = $3,
-	membership_password_enabled = $4, membership_password = $5, membership_password_role_id = $6
+	membership_password_enabled = CASE WHEN $7 THEN membership_password_enabled ELSE $4 END,
+	membership_password = CASE WHEN $7 THEN membership_password ELSE $5 END,
+	membership_password_role_id = CASE WHEN $7 THEN membership_password_role_id ELSE $6 END
 WHERE id = $1
   AND ($2::bigint IS NULL OR default_role_id = $2
        OR EXISTS (SELECT 1 FROM web_role WHERE site_id = $1 AND id = $2))
   AND ($3::bigint IS NULL OR verified_role_id = $3
        OR EXISTS (SELECT 1 FROM web_role WHERE site_id = $1 AND id = $3))
-  AND ($6::bigint IS NULL OR membership_password_role_id = $6
+  AND ($7 OR $6::bigint IS NULL OR membership_password_role_id = $6
        OR EXISTS (SELECT 1 FROM web_role WHERE site_id = $1 AND id = $6))`)
 
 // ConsoleSiteEdit keeps omitted role settings intact, including on older clients.
@@ -103,7 +107,13 @@ UPDATE web_site SET
 WHERE id = $1`)
 
 func (d *DB) SaveSite(ctx context.Context, s *Site, settings SiteSettings, withRoles bool) error {
-	return d.saveSite(ctx, s, settings, withRoles, nil)
+	return d.saveSite(ctx, s, settings, withRoles, false, nil)
+}
+
+// SaveLegacySiteSettings preserves membership credentials managed by the
+// new settings screen, even if an old settings form is still open.
+func (d *DB) SaveLegacySiteSettings(ctx context.Context, s *Site, settings SiteSettings, withRoles bool) error {
+	return d.saveSite(ctx, s, settings, withRoles, true, nil)
 }
 
 // SaveConsoleSite never writes the membership password or its role.
@@ -111,10 +121,10 @@ func (d *DB) SaveConsoleSite(ctx context.Context, s *Site, settings SiteSettings
 	if edit.Actor == nil {
 		return fmt.Errorf("missing site editor")
 	}
-	return d.saveSite(ctx, s, settings, false, &edit)
+	return d.saveSite(ctx, s, settings, false, true, &edit)
 }
 
-func (d *DB) saveSite(ctx context.Context, s *Site, settings SiteSettings, withRoles bool, edit *ConsoleSiteEdit) error {
+func (d *DB) saveSite(ctx context.Context, s *Site, settings SiteSettings, withRoles, preserveMembership bool, edit *ConsoleSiteEdit) error {
 	tx, err := d.beginSiteWrite(ctx)
 	if err != nil {
 		return fmt.Errorf("begin saving site %d: %w", s.ID, err)
@@ -137,7 +147,7 @@ func (d *DB) saveSite(ctx context.Context, s *Site, settings SiteSettings, withR
 
 	tag, err := tx.Exec(ctx, qUpdateSite, s.ID, s.Slug, s.Title, s.Headline, s.Domain, s.MediaDomain,
 		s.HomePage, s.ThemeID, s.SystemThemeID, nullable(s.Icon), nullable(s.AuthIcon),
-		s.FooterLicense, s.SignupNotice, s.PasswordHelp, s.EmailPolicy, s.Language, s.TimeZone)
+		s.FooterLicense, s.SignupNotice, s.PasswordHelp, s.EmailPolicy, s.Language, s.TimeZone, edit != nil)
 	if err != nil {
 		return fmt.Errorf("save site %d: %w", s.ID, err)
 	}
@@ -146,7 +156,7 @@ func (d *DB) saveSite(ctx context.Context, s *Site, settings SiteSettings, withR
 	}
 	if withRoles {
 		tag, err := tx.Exec(ctx, qUpdateSiteRoles, s.ID, s.DefaultRoleID, s.VerifiedRoleID,
-			s.MembershipPasswordEnabled, s.MembershipPassword, s.MembershipPasswordRoleID)
+			s.MembershipPasswordEnabled, s.MembershipPassword, s.MembershipPasswordRoleID, preserveMembership)
 		if err != nil {
 			return fmt.Errorf("save the roles of site %d: %w", s.ID, err)
 		}

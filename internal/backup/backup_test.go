@@ -837,12 +837,17 @@ func TestReadyOnADatabaseOnlyMigrated(t *testing.T) {
 
 func readyWhenAlone(t *testing.T, dsn string) (bool, error) {
 	t.Helper()
+	return readyForManifestWhenAlone(t, Manifest{}, RestoreOptions{DSN: dsn})
+}
+
+func readyForManifestWhenAlone(t *testing.T, m Manifest, opts RestoreOptions) (bool, error) {
+	t.Helper()
 	var (
 		holdsData bool
 		err       error
 	)
 	for i := 0; i < 100; i++ {
-		holdsData, err = Ready(context.Background(), dsn, false)
+		holdsData, err = ReadyForManifest(context.Background(), m, opts)
 		if err == nil || !strings.Contains(err.Error(), "other connections") {
 			return holdsData, err
 		}

@@ -6,15 +6,32 @@ export interface ConsoleRoleCategory {
   roles: number
 }
 
+export interface RoleAppearance {
+  group_votes: boolean
+  votes_title: string
+  inline_visual_mode: string
+  profile_visual_mode: string
+  color: string
+  badge_text: string
+  badge_bg: string
+  badge_text_color: string
+  badge_show_border: boolean
+}
+
 export interface ConsoleRole {
   id: number
   slug: string
   name: string
   description: string
   category_id: number | null
+  appearance: RoleAppearance
+  icon: string
   is_builtin: boolean
   is_staff: boolean
+  has_management_grants?: boolean
   may_set_staff: boolean
+  index: number
+  may_set_index: boolean
   is_level_role: boolean
   level: number
   permissions: string[]
@@ -36,6 +53,8 @@ export interface RoleSaveBody {
   is_staff?: boolean
   permissions?: string[]
   deny?: string[]
+  appearance?: RoleAppearance
+  index?: number
 }
 
 export async function listRoles() {
@@ -48,7 +67,14 @@ export async function listPermissions() {
   return await wFetch<{ permissions: PermissionInfo[] }>('/pw-api/console/roles/permissions')
 }
 
-export async function saveRole(body: RoleSaveBody) {
+export async function saveRole(body: RoleSaveBody, icon?: File | null) {
+  if (icon !== undefined) {
+    const form = new FormData()
+    form.set('role', JSON.stringify(body))
+    if (icon) form.set('icon', icon)
+    else form.set('clear_icon', '1')
+    return await wFetch<{ ok: boolean }>('/pw-api/console/roles/save', { method: 'POST', body: form })
+  }
   return await wFetch<{ ok: boolean }>('/pw-api/console/roles/save', {
     method: 'POST',
     sendJson: true,

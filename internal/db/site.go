@@ -29,7 +29,7 @@ type Site struct {
 	PasswordHelp  string
 
 	MembershipPasswordEnabled bool
-	MembershipPassword        string
+	MembershipPassword        string `json:"-"`
 	MembershipPasswordRoleID  *int64
 
 	DefaultRoleID  *int64

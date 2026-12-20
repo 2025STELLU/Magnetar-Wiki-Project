@@ -14,6 +14,7 @@ export interface SearchModuleParams {
 
 export interface SearchResultItem {
   title: string
+  category?: string
   url: string
   excerpt: string
   words: string[]

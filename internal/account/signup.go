@@ -35,7 +35,9 @@ func NewSignup(d Deps) *SignupHandler { return &SignupHandler{deps: d} }
 
 func (h *SignupHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Referrer-Policy", "no-referrer")
+	// Keep form POSTs same-origin while preventing off-site referrers.
+	// Chromium sends Origin: null for form POSTs from a no-referrer page.
+	w.Header().Set("Referrer-Policy", "same-origin")
 	switch r.URL.Path {
 	case CheckPath:
 		h.check(w, r)

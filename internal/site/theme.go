@@ -23,8 +23,12 @@ func ThemeURL(t *db.Theme) string {
 		return strings.TrimSpace(t.ExternalURL)
 	}
 	url := "/-/theme/" + t.Slug + ".css?v=" + strconv.FormatInt(t.UpdatedAt.Unix(), 10)
+	// The file is immutable in browser caches, even for classic themes.
+	if ns := t.UpdatedAt.Nanosecond(); ns != 0 || t.ModernReader {
+		url += "." + strconv.Itoa(ns)
+	}
 	if t.ModernReader {
-		return url + "." + strconv.Itoa(t.UpdatedAt.Nanosecond()) + "&shell=mw"
+		return url + "&shell=mw"
 	}
 	return url
 }

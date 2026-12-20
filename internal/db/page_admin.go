@@ -43,8 +43,8 @@ func (d *DB) AdminPages(ctx context.Context, siteID int64, query, category strin
 }
 
 // ConsoleVisiblePages omits unreadable categories from both rows and totals.
-func (d *DB) ConsoleVisiblePages(ctx context.Context, siteID int64, query string, hidden []string, limit, offset int) ([]AdminPageRow, int, error) {
-	return d.visibleAdminPages(ctx, siteID, query, "", hidden, limit, offset)
+func (d *DB) ConsoleVisiblePages(ctx context.Context, siteID int64, query, category string, hidden []string, limit, offset int) ([]AdminPageRow, int, error) {
+	return d.visibleAdminPages(ctx, siteID, query, category, hidden, limit, offset)
 }
 
 func (d *DB) visibleAdminPages(ctx context.Context, siteID int64, query, category string, hidden []string, limit, offset int) ([]AdminPageRow, int, error) {
@@ -67,6 +67,29 @@ func (d *DB) visibleAdminPages(ctx context.Context, siteID int64, query, categor
 		out = append(out, p)
 	}
 	return out, total, rows.Err()
+}
+
+var qConsolePageCategoryNames = register("ConsolePageCategoryNames", `
+SELECT name FROM web_category WHERE site_id = $1
+UNION SELECT category FROM web_article WHERE site_id = $1
+UNION SELECT '_default'
+ORDER BY 1`)
+
+func (d *DB) ConsolePageCategoryNames(ctx context.Context, siteID int64) ([]string, error) {
+	rows, err := d.pool.Query(ctx, qConsolePageCategoryNames, siteID)
+	if err != nil {
+		return nil, fmt.Errorf("list console page categories: %w", err)
+	}
+	defer rows.Close()
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		names = append(names, name)
+	}
+	return names, rows.Err()
 }
 
 var qAdminPageCategories = register("AdminPageCategories", `
@@ -96,10 +119,21 @@ func (d *DB) AdminPageCategories(ctx context.Context, siteID int64) ([]PageCateg
 }
 
 var qSetArticleIndexed = register("SetArticleIndexed", `
-UPDATE web_article SET is_indexed = $3 WHERE id = $1 AND site_id = $2`)
+UPDATE web_article SET is_indexed = $3 WHERE id = $1 AND site_id = $2
+	AND ($4::text IS NULL OR complete_full_name = $4)`)
 
 func (d *DB) SetArticleIndexed(ctx context.Context, siteID, id int64, indexed bool) error {
-	tag, err := d.pool.Exec(ctx, qSetArticleIndexed, id, siteID, indexed)
+	return d.setArticleIndexed(ctx, siteID, id, indexed, nil)
+}
+
+// SetArticleIndexedIfNamed rejects a page renamed since the console checked its rules.
+func (d *DB) SetArticleIndexedIfNamed(ctx context.Context, siteID, id int64, indexed bool, fullName string) error {
+	name := dumbName(fullName)
+	return d.setArticleIndexed(ctx, siteID, id, indexed, &name)
+}
+
+func (d *DB) setArticleIndexed(ctx context.Context, siteID, id int64, indexed bool, name *string) error {
+	tag, err := d.pool.Exec(ctx, qSetArticleIndexed, id, siteID, indexed, name)
 	if err != nil {
 		return fmt.Errorf("set indexed on article %d: %w", id, err)
 	}

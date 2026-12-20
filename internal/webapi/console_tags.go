@@ -5,7 +5,9 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
@@ -58,7 +60,34 @@ func (h *ConsoleTags) list(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 	ctx := r.Context()
 	site := siteID(ctx)
 
-	tags, _, err := h.deps.DB.AdminTags(ctx, site, "", 5000, 0)
+	q := r.URL.Query()
+	paged := q.Has("q") || q.Has("limit") || q.Has("offset") || q.Has("category_id")
+	var tags []db.TagRow
+	var total int
+	var err error
+	limit, offset := 50, 0
+	if !paged {
+		// Existing clients calling the legacy, parameter-free endpoint expect
+		// the original response and up to 5,000 rows.
+		tags, _, err = h.deps.DB.AdminTags(ctx, site, "", 5000, 0)
+	} else {
+		search := strings.TrimSpace(q.Get("q"))
+		category := int64(-1)
+		var limitOK, offsetOK, categoryOK bool
+		limit, limitOK = tagPageInt(q.Get("limit"), 50, 1, 100)
+		offset, offsetOK = tagPageInt(q.Get("offset"), 0, 0, 1<<31-1)
+		if raw := q.Get("category_id"); raw != "" {
+			category, err = strconv.ParseInt(raw, 10, 64)
+			categoryOK = err == nil && category >= 0
+		} else {
+			categoryOK = true
+		}
+		if !limitOK || !offsetOK || !categoryOK || !utf8.ValidString(search) || utf8.RuneCountInString(search) > 128 || strings.ContainsRune(search, 0) {
+			writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
+			return
+		}
+		tags, total, err = h.deps.DB.AdminTagsPage(ctx, site, search, category, limit, offset)
+	}
 	if err != nil {
 		h.deps.log().Error("list tags", "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
@@ -101,16 +130,29 @@ func (h *ConsoleTags) list(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 			{Key: "tags", Value: c.Tags},
 		})
 	}
-	body, err := wikijson.Marshal(wikijson.Object{
+	result := wikijson.Object{
 		{Key: "tags", Value: tagItems},
 		{Key: "categories", Value: catItems},
-	})
+	}
+	if paged {
+		result = append(result, wikijson.Field{Key: "total", Value: total},
+			wikijson.Field{Key: "limit", Value: limit}, wikijson.Field{Key: "offset", Value: offset})
+	}
+	body, err := wikijson.Marshal(result)
 	if err != nil {
 		h.deps.log().Error("marshal tags", "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
 		return
 	}
 	writeJSON(w, http.StatusOK, body)
+}
+
+func tagPageInt(raw string, fallback, min, max int) (int, bool) {
+	if raw == "" {
+		return fallback, true
+	}
+	value, err := strconv.ParseInt(raw, 10, 32)
+	return int(value), err == nil && value >= int64(min) && value <= int64(max)
 }
 
 type tagSaveBody struct {

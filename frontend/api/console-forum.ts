@@ -4,12 +4,17 @@ export interface ConsoleForumCategory {
   id: number
   name: string
   description: string
+  order: number
+  is_for_comments: boolean
 }
 
 export interface ConsoleForumSection {
   id: number
   name: string
   description: string
+  order: number
+  is_hidden: boolean
+  is_hidden_for_users: boolean
   categories: ConsoleForumCategory[]
 }
 
@@ -17,6 +22,9 @@ export interface ForumSectionSaveBody {
   id?: number
   name: string
   description: string
+  order?: number
+  is_hidden?: boolean
+  is_hidden_for_users?: boolean
 }
 
 export interface ForumCategorySaveBody {
@@ -24,6 +32,8 @@ export interface ForumCategorySaveBody {
   section_id: number
   name: string
   description: string
+  order?: number
+  is_for_comments?: boolean
 }
 
 export async function listForumSections() {

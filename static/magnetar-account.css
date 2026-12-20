@@ -35,6 +35,26 @@
     background: #371d2c;
   }
 }
+.mw-account.mw-signup {
+  color-scheme: dark;
+  --ink: #eaf0fb;
+  --muted: #b2bfd7;
+  --paper: #141d2d;
+  --rule: #36465f;
+  --well: #0d1420;
+  --signal: #a4c3ff;
+  --account-on-accent: #0a1830;
+  --account-soft: #223552;
+  --rad: 6px;
+}
+.mw-account.mw-signup .error-inline {
+  color: #ffc3ce;
+  border-color: #824251;
+  background: #371d2c;
+}
+.mw-account.mw-signup .auth-column {
+  box-shadow: 0 18px 48px -27px #050910;
+}
 .mw-account .auth-shell {
   padding: clamp(24px, 7vh, 84px) 16px;
   min-height: 100svh;

@@ -5,11 +5,13 @@ import { useConfigContext } from '~reactive/config'
 import { t } from '~util/i18n'
 import * as Styled from './Console.styles'
 import ConsoleAdminLog from './ConsoleAdminLog'
+import { ConsoleNewBot, ConsoleNewUser } from './ConsoleCreateAccount'
 import ConsoleDashboard from './ConsoleDashboard'
 import ConsoleForum from './ConsoleForum'
 import ConsoleForumPosts from './ConsoleForumPosts'
 import ConsoleInvites from './ConsoleInvites'
 import ConsoleLevels from './ConsoleLevels'
+import { ConsoleMemberActivityRoute } from './ConsoleMemberActivity'
 import ConsolePageCats from './ConsolePageCats'
 import ConsolePages from './ConsolePages'
 import ConsoleReports from './ConsoleReports'
@@ -19,6 +21,7 @@ import ConsoleSubsites from './ConsoleSubsites'
 import ConsoleTags from './ConsoleTags'
 import ConsoleThemes from './ConsoleThemes'
 import ConsoleTickets from './ConsoleTickets'
+import ConsoleUpdates, { ConsoleUpdateSummary } from './ConsoleUpdates'
 import ConsoleUsers from './ConsoleUsers'
 
 const groups = [
@@ -37,6 +40,8 @@ const groups = [
     title: 'people',
     entries: [
       ['users', 'users', 'users', ConsoleUsers],
+      ['newuser', 'users/new', 'user-plus', ConsoleNewUser],
+      ['newbot', 'users/bot', 'robot', ConsoleNewBot],
       ['roles', 'roles', 'user-shield', ConsoleRoles],
       ['levels', 'levels', 'layer-group', ConsoleLevels],
       ['invites', 'invites', 'link', ConsoleInvites],
@@ -55,6 +60,7 @@ const groups = [
     entries: [
       ['site', 'site', 'sliders-h', ConsoleSite],
       ['themes', 'themes', 'palette', ConsoleThemes],
+      ['updates', 'updates', 'sync', ConsoleUpdates],
       ['subsites', 'subsites', 'sitemap', ConsoleSubsites],
     ],
   },
@@ -219,8 +225,10 @@ const Console: React.FC = () => {
         </Styled.Sections>
       </Styled.Sidebar>
       <Styled.Main id="console-main" tabIndex={-1} ref={main}>
+        {consoleTools?.includes('updates') && current?.[0] !== 'updates' && <ConsoleUpdateSummary />}
         <Styled.Panel key={pathname}>
           <Routes>
+            {consoleTools?.includes('users') && <Route path="users/activity" element={<ConsoleMemberActivityRoute />} />}
             {entries.map(([key, path, , Page]) =>
               path ? <Route key={key} path={path} element={<Page />} /> : <Route key={key} index element={<Page />} />,
             )}

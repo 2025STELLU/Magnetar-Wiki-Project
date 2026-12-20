@@ -1,9 +1,9 @@
 import * as React from 'react'
 import { useEffect, useState } from 'react'
-import { ConsoleUserEntry } from '~api/console'
-import { getMemberDetails, MemberChange, MemberDetails, Restriction, updateMember } from '~api/console-users'
+import { ConsoleMemberSelection, getMemberDetails, MemberChange, MemberDetails, MemberIdentity, Restriction, updateMember } from '~api/console-users'
 import { t } from '~util/i18n'
 import * as Styled from './Console.styles'
+import ConsoleMemberActivity from './ConsoleMemberActivity'
 
 type Submit = (change: MemberChange, label: string) => void
 
@@ -62,14 +62,69 @@ const RestrictionEditor: React.FC<{ row: Restriction; global?: boolean; submit: 
   )
 }
 
+const IdentityEditor: React.FC<{ identity: MemberIdentity; submit: Submit }> = ({ identity, submit }) => (
+  <details>
+    <summary>{t('console.identity.title')}</summary>
+    {(['username', 'wikidot_username', 'email'] as const).map(action => {
+      const value = identity[action]
+      if (value === undefined) return null
+      const label = t('console.identity.' + action)
+      return (
+        <form
+          key={action + ':' + value}
+          onSubmit={e => {
+            e.preventDefault()
+            const next = String(new FormData(e.currentTarget).get('value') ?? '').trim()
+            if (next !== value) submit({ action, value: next }, label)
+          }}
+        >
+          <Styled.Label>
+            {label}
+            <Styled.Input
+              type={action === 'email' ? 'email' : 'text'}
+              name="value"
+              defaultValue={value}
+              readOnly={!identity.editable}
+              required={action === 'username'}
+              maxLength={action === 'email' ? 254 : 50}
+            />
+          </Styled.Label>
+          {action === 'email' && identity.editable && <Styled.Desc>{t('console.identity.email_note')}</Styled.Desc>}
+          {identity.editable && <Styled.Button type="submit">{t('works.save')}</Styled.Button>}
+        </form>
+      )
+    })}
+    <p>
+      {t('console.identity.last_login')}: {identity.last_login ? new Date(identity.last_login).toLocaleString() : '—'}
+    </p>
+    <p>
+      {t('console.identity.last_address')}: {identity.last_address || '—'}
+    </p>
+    <p>
+      {t('console.identity.superuser')}: {t(identity.superuser ? 'console.identity.yes' : 'console.identity.no')}
+    </p>
+    {identity.may_toggle && (
+      <Styled.Button
+        type="button"
+        onClick={() =>
+          submit({ action: 'superuser', enabled: !identity.superuser }, t(identity.superuser ? 'console.identity.revoke' : 'console.identity.grant'))
+        }
+      >
+        {t(identity.superuser ? 'console.identity.revoke' : 'console.identity.grant')}
+      </Styled.Button>
+    )}
+  </details>
+)
+
 interface Props {
-  user: ConsoleUserEntry
+  user: ConsoleMemberSelection
   busy: boolean
   setBusy: (busy: boolean) => void
   onProfile: (name: string) => void
+  onIdentityChanged?: (change: MemberChange) => void
 }
 
-const ConsoleMember: React.FC<Props> = ({ user, busy, setBusy, onProfile }) => {
+const ConsoleMember: React.FC<Props> = ({ user, busy, setBusy, onProfile, onIdentityChanged }) => {
   const [details, setDetails] = useState<MemberDetails | null>(null)
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
   const [loading, setLoading] = useState(true)
@@ -97,12 +152,13 @@ const ConsoleMember: React.FC<Props> = ({ user, busy, setBusy, onProfile }) => {
   }, [user.id, revision])
 
   const submit: Submit = async (change, label) => {
-    if (busy || loading || !window.confirm(t('console.users.confirm', { name: user.username, action: label }))) return
+    if (busy || loading || !window.confirm(t('console.users.confirm', { name: details?.identity?.username ?? user.username, action: label }))) return
     setBusy(true)
     setNotice(null)
     try {
       await updateMember(user.id, change)
       if (change.action === 'profile') onProfile(change.display_name.trim())
+      if (['username', 'wikidot_username', 'email', 'superuser'].includes(change.action)) onIdentityChanged?.(change)
       setNotice({ ok: true, text: t('console.users.changed') })
       setLoading(true)
       setRevision(n => n + 1)
@@ -115,17 +171,16 @@ const ConsoleMember: React.FC<Props> = ({ user, busy, setBusy, onProfile }) => {
 
   return (
     <>
-      <Styled.Desc>
-        <a href={`/-/admin/users/${user.id}`}>{t('console.users.legacy')}</a>
-      </Styled.Desc>
       {notice && (
         <Styled.Notice role="status" $kind={notice.ok ? 'ok' : 'error'}>
           {notice.text}
         </Styled.Notice>
       )}
+      <ConsoleMemberActivity key={user.id} userId={user.id} />
       {loading && <Styled.Loading>{t('console.users.detail_loading')}</Styled.Loading>}
       {details && (
         <fieldset disabled={busy || loading} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+          {details.identity && <IdentityEditor identity={details.identity} submit={submit} />}
           {details.roles.length > 0 && (
             <details>
               <summary>{t('console.users.roles')}</summary>

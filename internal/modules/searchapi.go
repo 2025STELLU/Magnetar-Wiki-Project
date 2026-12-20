@@ -250,6 +250,7 @@ func searchResults(env module.Env, sites []module.SearchSite, hits []db.SearchHi
 		}
 		entry := wikijson.Object{
 			{Key: "title", Value: firstNonBlank(article.Title, article.Name)},
+			{Key: "category", Value: article.Category},
 			{Key: "url", Value: origin + "/" + article.FullName()},
 			{Key: "excerpt", Value: searchExcerpt(hits[i].Plaintext, words)},
 			{Key: "words", Value: words},

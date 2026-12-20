@@ -42,6 +42,10 @@ func (h *ConsoleThemes) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case rest == "list" && r.Method == http.MethodGet:
 		h.getList(w, r, loc)
+	case rest == "detail" && r.Method == http.MethodGet:
+		h.getEditor(w, r, loc)
+	case (rest == "save" || rest == "delete") && r.Method == http.MethodPost:
+		h.changeTheme(w, r, loc, rest == "delete")
 	case rest == "activate" && r.Method == http.MethodPost:
 		h.postActivate(w, r, loc)
 	case rest == "check_update" && r.Method == http.MethodPost:

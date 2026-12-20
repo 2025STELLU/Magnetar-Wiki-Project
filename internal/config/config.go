@@ -37,12 +37,13 @@ type Update struct {
 }
 
 type Server struct {
-	Listen         string   `toml:"listen"`
-	TrustedProxies []string `toml:"trusted_proxies"`
-	UploadLimit    string   `toml:"upload_limit"`
-	StorageLimit   string   `toml:"storage_limit"`
-	SubsiteBase    string   `toml:"subsite_base"`
-	FilesDomain    string   `toml:"files_domain"`
+	Listen               string   `toml:"listen"`
+	TrustedProxies       []string `toml:"trusted_proxies"`
+	UploadLimit          string   `toml:"upload_limit"`
+	StorageLimit         string   `toml:"storage_limit"`
+	SubsiteBase          string   `toml:"subsite_base"`
+	FilesDomain          string   `toml:"files_domain"`
+	AdminConsoleRedirect bool     `toml:"admin_console_redirect"`
 }
 
 type TLS struct {
@@ -177,6 +178,9 @@ const Template = `# Settings for magnetar. A line starting with # is an example 
 # One host that serves uploaded files for every site, as files.example.org/<site>/...
 # Leave empty to give each new subsite its own media-<domain> host.
 # files_domain = "files.example.org"
+# Cutover candidate: old admin bookmarks redirect to the Console, old writes stop.
+# Keep off until the Console migration checklist is complete.
+# admin_console_redirect = false
 
 [tls]
 # Left unset, magnetar serves HTTPS on ports 80 and 443 with certificates from

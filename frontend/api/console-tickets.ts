@@ -2,7 +2,7 @@ import { wFetch } from '../util/fetch-util'
 
 export type TicketKind = 'ticket' | 'application'
 export type TicketStatus = 'pending' | 'approved' | 'rejected' | 'closed' | 'all'
-export type TicketAction = 'approve' | 'reject' | 'close'
+export type TicketAction = 'approve' | 'reject' | 'close' | 'reopen'
 
 export interface ConsoleTicket {
   id: number
@@ -28,6 +28,7 @@ export interface ConsoleTicketDetail extends ConsoleTicket {
   reviewed_at: string | null
   reviewed_by: string
   granted_role_id: number | null
+  grantable_roles?: { id: number; name: string }[]
 }
 
 export async function listTickets(kind: TicketKind, status: TicketStatus, offset = 0) {

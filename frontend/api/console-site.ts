@@ -32,9 +32,11 @@ export interface LanguageOption {
   name: string
 }
 
+export type SiteIcons = { icon: string; auth_icon: string }
+
 export interface SiteSettingsResponse {
   can_change_addresses: boolean
-  site: Omit<SiteSettingsData, 'rating_mode' | 'create_tags' | 'default_role_id' | 'verified_role_id'>
+  site: Omit<SiteSettingsData, 'rating_mode' | 'create_tags' | 'default_role_id' | 'verified_role_id'> & SiteIcons
   settings: Pick<SiteSettingsData, 'rating_mode' | 'create_tags'>
   roles: {
     default_role_id: number | null
@@ -63,4 +65,25 @@ export async function saveSiteSettings(s: SiteSettingsData) {
     sendJson: true,
     body: s,
   })
+}
+
+
+export async function saveSiteIcon(key: keyof SiteIcons, icon: File | null) {
+  const body = new FormData()
+  if (icon) body.set(key, icon)
+  else body.set('clear_' + key, '1')
+  return await wFetch<SiteIcons>('/pw-api/console/site/icons', { method: 'POST', body })
+}
+
+export interface MembershipPasswordStatus {
+  enabled: boolean
+  legacy: boolean
+  role_id: number | null
+  choices: { id: number; name: string }[]
+}
+
+export const getMembershipPasswordStatus = () => wFetch<MembershipPasswordStatus>('/pw-api/console/site/join_password')
+
+export function changeMembershipPassword(body: { action: 'disable' } | { action: 'replace'; role_id: number; password: string }) {
+  return wFetch<{ ok: boolean }>('/pw-api/console/site/join_password', { method: 'POST', sendJson: true, body })
 }

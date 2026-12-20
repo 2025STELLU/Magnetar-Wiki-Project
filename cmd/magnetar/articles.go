@@ -13,6 +13,7 @@ import (
 
 	"github.com/2025STELLU/MagnetarWiki/internal/account"
 	"github.com/2025STELLU/MagnetarWiki/internal/admin"
+	"github.com/2025STELLU/MagnetarWiki/internal/admincompat"
 	"github.com/2025STELLU/MagnetarWiki/internal/articlepage"
 	"github.com/2025STELLU/MagnetarWiki/internal/auth"
 	"github.com/2025STELLU/MagnetarWiki/internal/config"
@@ -63,6 +64,7 @@ type pageStack struct {
 	consoleTicketsAPI    http.Handler
 	consoleInvitesAPI    http.Handler
 	consoleAdminLogAPI   http.Handler
+	consoleUpdatesAPI    http.Handler
 	consoleThemesAPI     http.Handler
 	checkinAPI           http.Handler
 	login                http.Handler
@@ -77,6 +79,7 @@ type pageStack struct {
 	allArticles          http.Handler
 	favesAPI             http.Handler
 	worksAPI             http.Handler
+	worksReader          http.Handler
 	ownRowsAPI           http.Handler
 	articleAPI           http.Handler
 	fileAPI              http.Handler
@@ -140,7 +143,7 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	} else if mail.Ready(sender) {
 		mailStatus = webapi.ConsoleMailTLSConfigured
 	}
-	api := webapi.Deps{DB: conn, Trust: trust, Engine: engine, Bundle: bundle, Icons: icons, PlatformMailStatus: mailStatus,
+	api := webapi.Deps{ThemeAssets: static.NewAssets(assets), DB: conn, Trust: trust, Engine: engine, Bundle: bundle, Icons: icons, PlatformMailStatus: mailStatus, Mail: sender,
 		Tokens: token.Generator{Secret: secret},
 		Files:  p.Files(), SoftLimit: size.soft, HardLimit: size.hard, Log: log, SubsiteBase: subsiteBase, FilesDomain: filesDomain}
 
@@ -180,6 +183,7 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 		consoleTicketsAPI:    webapi.NewConsoleTickets(api, next),
 		consoleInvitesAPI:    webapi.NewConsoleInvites(api, next),
 		consoleAdminLogAPI:   webapi.NewConsoleAdminLog(api, next),
+		consoleUpdatesAPI:    webapi.NewConsoleUpdates(api, board, next),
 		consoleThemesAPI:     webapi.NewConsoleThemes(api, next),
 		checkinAPI:           webapi.NewCheckin(api, next),
 		login:                next,
@@ -193,6 +197,7 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 		adminPages:           next,
 		favesAPI:             webapi.NewFavourites(api, next),
 		worksAPI:             webapi.NewWorks(api, next),
+		worksReader:          http.HandlerFunc(webapi.NewWorks(api, next).Reader),
 		ownRowsAPI:           webapi.NewOwnRows(api, next),
 		close:                closeEngine,
 		unresolved:           site.NewUnresolved(bundle, static.NewAssets(assets)),
@@ -219,15 +224,20 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	stack.emailLinks = account.NewEmail(accounts)
 	stack.settings = account.NewSettings(accounts)
 
-	adminPages, err := admin.New(admin.Deps{
-		DB: conn, Bundle: bundle, Assets: static.NewAssets(assets), Files: p.Files(),
-		Tokens: token.Generator{Secret: secret}, Articles: stack.articleAPI,
-		Mail: sender, Trust: trust, Updates: board, Log: log, SubsiteBase: subsiteBase,
-	}, next)
-	if err != nil {
-		return nil, err
+	if cfg.Server.AdminConsoleRedirect {
+		stack.adminPages = admincompat.New(next)
+		log.Info("legacy admin redirects enabled", "setting", "server.admin_console_redirect")
+	} else {
+		adminPages, err := admin.New(admin.Deps{
+			DB: conn, Bundle: bundle, Assets: static.NewAssets(assets), Files: p.Files(),
+			Tokens: token.Generator{Secret: secret}, Articles: stack.articleAPI,
+			Mail: sender, Trust: trust, Updates: board, Log: log, SubsiteBase: subsiteBase,
+		}, next)
+		if err != nil {
+			return nil, err
+		}
+		stack.adminPages = adminPages
 	}
-	stack.adminPages = adminPages
 
 	resolver := auth.NewResolver(store, conn, conn, log)
 	negotiate := lang.Middleware(bundle)
@@ -270,10 +280,12 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	stack.consoleTicketsAPI = resolved(stack.consoleTicketsAPI)
 	stack.consoleInvitesAPI = resolved(stack.consoleInvitesAPI)
 	stack.consoleAdminLogAPI = resolved(stack.consoleAdminLogAPI)
+	stack.consoleUpdatesAPI = resolved(stack.consoleUpdatesAPI)
 	stack.consoleThemesAPI = resolved(stack.consoleThemesAPI)
 	stack.checkinAPI = resolved(stack.checkinAPI)
 	stack.favesAPI = resolved(stack.favesAPI)
 	stack.worksAPI = resolved(stack.worksAPI)
+	stack.worksReader = resolved(stack.worksReader)
 	stack.ownRowsAPI = resolved(stack.ownRowsAPI)
 	stack.articles = resolved(stack.articles)
 	stack.systemMissing = resolved(shell.SystemNotFound(bundle, static.NewAssets(assets)))

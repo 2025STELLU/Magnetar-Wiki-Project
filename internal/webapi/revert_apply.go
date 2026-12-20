@@ -46,6 +46,14 @@ func (h *Articles) revert(r *http.Request, loc *i18n.Localizer, name string) (st
 	if err != nil {
 		return "", 0, err
 	}
+	return h.revertArticle(r, loc, article, nil)
+}
+
+// revertArticle shares the ordinary revert, including ACL/destination checks,
+// log entries, notices and reindexing. Callers verify CSRF before entering.
+func (h *Articles) revertArticle(r *http.Request, loc *i18n.Localizer, article *db.Article, explicitTarget *int) (string, int, error) {
+	ctx := r.Context()
+	current := site.FromContext(ctx)
 	user := auth.FromContext(ctx)
 	perm := repo.NewPerms(ctx, h.deps.DB)
 	subject, err := perm.Subject(user, time.Now())
@@ -61,9 +69,15 @@ func (h *Articles) revert(r *http.Request, loc *i18n.Localizer, name string) (st
 		return "", 0, errForbidden
 	}
 
-	target, ok := revertTarget(r)
-	if !ok {
-		return field("error", loc.T("api-bad-revision")), http.StatusBadRequest, nil
+	var target int
+	if explicitTarget != nil {
+		target = *explicitTarget
+	} else {
+		var ok bool
+		target, ok = revertTarget(r)
+		if !ok {
+			return field("error", loc.T("api-bad-revision")), http.StatusBadRequest, nil
+		}
 	}
 
 	entries, err := h.deps.DB.ArticleLogAbove(ctx, article.ID, target)

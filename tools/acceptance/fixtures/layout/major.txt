@@ -1,0 +1,8 @@
+[[module CSS]]
+.side-block { border-top: 4px solid rgb(19, 113, 181); }
+.layout-fixture-card { border-left: 5px solid rgb(19, 113, 181); }
+[[/module]]
+
+[[div class="layout-fixture-card"]]
+Layout fixture major content
+[[/div]]

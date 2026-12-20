@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { useEffect, useState } from 'react'
-import { AdminLogAction, AdminLogEntry, listAdminLog } from '~api/console-adminlog'
+import { AdminLogAction, AdminLogEntry, listAdminLog, LogModule } from '~api/console-adminlog'
 import useConstCallback from '~util/const-callback'
 import { t } from '~util/i18n'
 import * as Styled from './Console.styles'
@@ -23,6 +23,8 @@ function formatTime(iso: string): string {
 const ConsoleAdminLog: React.FC = () => {
   const [actorInput, setActorInput] = useState('')
   const [actor, setActor] = useState('')
+  const [screen, setScreen] = useState('')
+  const [modules, setModules] = useState<LogModule[]>([])
   const [action, setAction] = useState<AdminLogAction>('')
   const [entries, setEntries] = useState<AdminLogEntry[]>([])
   const [total, setTotal] = useState(0)
@@ -31,14 +33,15 @@ const ConsoleAdminLog: React.FC = () => {
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
   const request = React.useRef(0)
-  const loadList = useConstCallback((a: string, act: AdminLogAction, off: number) => {
+  const loadList = useConstCallback((a: string, act: AdminLogAction, off: number, mod: string) => {
     const token = ++request.current
     setLoading(true)
     setNotice(null)
-    listAdminLog(a, act, off)
+    listAdminLog(a, act, off, mod)
       .then(resp => {
         if (token !== request.current) return
         setEntries(resp.entries)
+        setModules(resp.screens ?? [])
         setTotal(resp.total)
       })
       .catch(() => {
@@ -52,25 +55,25 @@ const ConsoleAdminLog: React.FC = () => {
   })
 
   useEffect(() => {
-    loadList('', '', 0)
+    loadList('', '', 0, '')
   }, [loadList])
 
   const onSearch = useConstCallback(() => {
     const a = actorInput.trim()
     setActor(a)
     setOffset(0)
-    loadList(a, action, 0)
+    loadList(a, action, 0, screen)
   })
 
   const onActionChange = useConstCallback((act: AdminLogAction) => {
     setAction(act)
     setOffset(0)
-    loadList(actor, act, 0)
+    loadList(actor, act, 0, screen)
   })
 
   const goPage = useConstCallback((next: number) => {
     setOffset(next)
-    loadList(actor, action, next)
+    loadList(actor, action, next, screen)
   })
 
   return (
@@ -108,6 +111,23 @@ const ConsoleAdminLog: React.FC = () => {
             ))}
           </select>
         </Styled.Field>
+        <Styled.Field style={{ margin: 0 }}>
+          <Styled.Label htmlFor="log-module">{t('console.adminlog.module')}</Styled.Label>
+          <select
+            id="log-module"
+            value={screen}
+            onChange={e => {
+              const next = e.target.value
+              setScreen(next)
+              setOffset(0)
+              loadList(actor, action, 0, next)
+            }}
+            style={{ padding: '8px', fontSize: 14, border: '1px solid #ccc', borderRadius: 4 }}
+          >
+            <option value="">{t('console.adminlog.module_all')}</option>
+            {modules.map(m => <option key={m.screen} value={m.screen}>{m.label}</option>)}
+          </select>
+        </Styled.Field>
         <Styled.Button onClick={onSearch}>{t('console.adminlog.search')}</Styled.Button>
       </div>
 
@@ -123,6 +143,7 @@ const ConsoleAdminLog: React.FC = () => {
                 <th>{t('console.adminlog.time_col')}</th>
                 <th>{t('console.adminlog.actor_col')}</th>
                 <th>{t('console.adminlog.action_col')}</th>
+                <th>{t('console.adminlog.module')}</th>
                 <th>{t('console.adminlog.target_col')}</th>
                 <th>{t('console.adminlog.detail_col')}</th>
               </tr>
@@ -133,6 +154,7 @@ const ConsoleAdminLog: React.FC = () => {
                   <td style={{ whiteSpace: 'nowrap' }}>{formatTime(e.created_at)}</td>
                   <td>{e.actor || '—'}</td>
                   <td>{actionLabel(e.action)}</td>
+                  <td>{e.screen_label || e.screen || '—'}</td>
                   <td style={{ maxWidth: 220 }}>{e.target || '—'}</td>
                   <td style={{ maxWidth: 360 }}>
                     {e.detail && e.detail.length > 80 ? (

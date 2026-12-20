@@ -1,0 +1,91 @@
+<section class="mw-works">
+  <nav class="mw-works-nav" aria-label="{{.T "reader.works-nav"}}">
+    <a href="/">{{.T "reader.works-wiki"}}</a>
+    {{if or .Catalog .Series}}<a href="/-/works">{{.T "reader.works-world"}}</a>{{end}}
+    {{if and .Universe (not .Catalog)}}<a href="/-/works/catalog">{{.T "reader.works-catalog"}}</a>{{end}}
+  </nav>
+
+  {{if .Series}}
+    <section class="mw-works-hero">
+      <div class="mw-works-kicker">{{.T "reader.works-serial"}} · {{.Universe.Title}}</div>
+      {{if .Series.Series.Summary}}<p>{{.Series.Series.Summary}}</p>{{end}}
+      <div class="mw-works-meta">
+        <span>{{.T (printf "reader.works-serial.%s" .Series.Series.Status)}}</span>
+        <span>{{.T "reader.works-series-total" "chapters" (len .Series.Chapters) "words" .Series.Words}}</span>
+        <span>{{.T "reader.works-followers" "n" .Series.Followers}}</span>
+      </div>
+      <div class="mw-works-actions">
+        {{with index .Series.Chapters 0}}<a class="mw-works-button" href="{{.URL}}">{{$.T "reader.works-read-first"}}</a>{{end}}
+        {{if .Login}}<a href="{{.Login}}">{{.T "reader.works-login-follow"}}</a>
+        {{else if .CSRF}}
+        <form method="post" class="mw-works-inline">
+          <input type="hidden" name="csrfmiddlewaretoken" value="{{.CSRF}}">
+          {{if .Series.Following}}<button type="submit" name="following" value="0">{{.T "reader.works-unfollow"}}</button>
+          {{else}}<button type="submit" name="following" value="1">{{.T "reader.works-follow"}}</button>{{end}}
+        </form>
+        {{end}}
+      </div>
+    </section>
+    <h2>{{.T "reader.works-chapters"}}</h2>
+    <ol class="mw-works-chapters">
+      {{range .Series.Chapters}}
+      <li><a href="{{.URL}}">{{.Title}}</a><span>{{$.T "reader.works-words" "n" .Words}}</span></li>
+      {{end}}
+    </ol>
+  {{else}}
+    {{if .Catalog}}
+    <form class="mw-works-filter" method="get" action="/-/works/catalog">
+      <label for="mw-works-kind">{{.T "reader.works-kind"}}</label>
+      <select id="mw-works-kind" name="kind">
+        <option value="">{{.T "reader.works-all"}}</option>
+        {{range .Kinds}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{$.T (printf "reader.works-kind.%s" .Value)}}</option>{{end}}
+      </select>
+      <button type="submit">{{.T "reader.works-apply"}}</button>
+    </form>
+    {{else}}
+    <section class="mw-works-hero">
+      {{if .Universe}}
+        <div class="mw-works-kicker">{{.T "reader.works-world"}}</div>
+        {{with .Universe.Summary}}<p>{{.}}</p>{{end}}
+        <a class="mw-works-button" href="/-/works/catalog">{{.T "reader.works-catalog"}}</a>
+      {{else}}
+        <div class="mw-works-kicker">{{.T "reader.works-hub"}}</div>
+        <p>{{.T "reader.works-lobby-desc"}}</p>
+      {{end}}
+    </section>
+    {{end}}
+    {{if not .Catalog}}<h2>{{.T "reader.works-new"}}</h2>{{end}}
+    {{if .Works}}
+    <ul class="mw-works-list">
+      {{range .Works}}
+      <li>
+        <div class="mw-works-meta">
+          {{if not $.Universe}}{{if .WorldURL}}<a href="{{.WorldURL}}">{{.World}}</a>{{else}}<span>{{.World}}</span>{{end}}{{end}}
+          <span>{{$.T (printf "reader.works-kind.%s" .Work.Kind)}}</span>
+          <time datetime="{{$.Date .Work.PublishedAt}}">{{$.Date .Work.PublishedAt}}</time>
+        </div>
+        <h3><a href="{{.URL}}">{{.Title}}</a></h3>
+        {{with .Work.Summary}}<p>{{.}}</p>{{end}}
+        {{with .Work.Warnings}}<p class="mw-works-warning">{{$.T "reader.works-warning"}}: {{range $i,$v := .}}{{if $i}} · {{end}}{{$v}}{{end}}</p>{{end}}
+      </li>
+      {{end}}
+    </ul>
+    {{else}}<p class="mw-works-empty">{{.T "reader.works-empty"}}</p>{{end}}
+    {{if .Next}}<a class="mw-works-button" rel="next" href="{{.Next}}">{{.T "reader.works-more"}}</a>{{end}}
+
+    {{with .Serials}}
+      <h2>{{$.T "reader.works-serials"}}</h2>
+      <ul class="mw-works-related">
+        {{range .}}<li><a href="{{.URL}}">{{.Title}}</a>{{with .Summary}}<p>{{.}}</p>{{end}}</li>{{end}}
+      </ul>
+    {{end}}
+    {{if not .Universe}}
+      <h2>{{.T "reader.works-worlds"}}</h2>
+      {{if .Universes}}
+      <ul class="mw-works-related">
+        {{range .Universes}}<li><a href="{{.URL}}">{{.Title}}</a>{{with .Summary}}<p>{{.}}</p>{{end}}</li>{{end}}
+      </ul>
+      {{else}}<p class="mw-works-empty">{{.T "reader.works-no-worlds"}}</p>{{end}}
+    {{end}}
+  {{end}}
+</section>

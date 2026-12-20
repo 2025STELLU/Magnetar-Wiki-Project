@@ -8,7 +8,6 @@ var siteScopeByKey = []string{
 	"Breadcrumbs",
 	"DeleteArticle.15",
 	"DeleteArticle.16",
-	"DetachTagCat",
 	"FindTag",
 	"HideAllOwnReports",
 	"HideAllOwnTickets",

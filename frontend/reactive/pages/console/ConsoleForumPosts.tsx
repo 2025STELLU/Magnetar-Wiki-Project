@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import * as React from 'react'
 import { useEffect, useState } from 'react'
 import {
@@ -22,6 +23,10 @@ function formatTime(iso: string): string {
 }
 
 const ConsoleForumPosts: React.FC = () => {
+  const [params, setParams] = useSearchParams()
+  const includeComments = params.get('comments') !== 'off'
+  const request = React.useRef(0)
+  const selection = React.useRef(0)
   const [query, setQuery] = useState('')
   const [categoryId, setCategoryId] = useState(0)
   const [categories, setCategories] = useState<ConsoleForumCategory[]>([])
@@ -37,46 +42,53 @@ const ConsoleForumPosts: React.FC = () => {
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
   const loadList = useConstCallback((q: string, cat: number, off: number) => {
+    const revision = ++request.current
     setLoading(true)
     setNotice(null)
-    listForumPosts(q, cat, off)
+    listForumPosts(q, cat, off, includeComments)
       .then(resp => {
+        if (revision !== request.current) return
         setPosts(resp.posts)
         setTotal(resp.total)
       })
-      .catch(() => setNotice({ kind: 'error', text: t('console.forumposts.load_failed') }))
-      .finally(() => setLoading(false))
+      .catch(() => { if (revision === request.current) setNotice({ kind: 'error', text: t('console.forumposts.load_failed') }) })
+      .finally(() => { if (revision === request.current) setLoading(false) })
   })
 
   useEffect(() => {
     listForumCategories()
       .then(resp => setCategories(resp.categories))
       .catch(() => {})
-    loadList('', 0, 0)
-  }, [loadList])
+  }, [])
 
   const onSearch = useConstCallback(() => {
+    selection.current++
     setOffset(0)
     setSelectedId(null)
     setDetail(null)
     loadList(query, categoryId, 0)
   })
 
+  useEffect(() => { onSearch() }, [includeComments, onSearch])
+
   const pickPost = useConstCallback((id: number) => {
+    const revision = ++selection.current
     setSelectedId(id)
     setDetail(null)
     setConfirmingDelete(false)
     setNotice(null)
     setDetailLoading(true)
     getForumPostDetail(id)
-      .then(resp => setDetail(resp.post))
-      .catch(() => setNotice({ kind: 'error', text: t('console.forumposts.detail_failed') }))
-      .finally(() => setDetailLoading(false))
+      .then(resp => { if (revision === selection.current) setDetail(resp.post) })
+      .catch(() => { if (revision === selection.current) setNotice({ kind: 'error', text: t('console.forumposts.detail_failed') }) })
+      .finally(() => { if (revision === selection.current) setDetailLoading(false) })
   })
 
   const refreshDetail = useConstCallback((id: number) => {
+    const revision = selection.current
     getForumPostDetail(id)
       .then(resp => {
+        if (revision !== selection.current) return
         setDetail(resp.post)
         setPosts(prev => prev.map(p => (p.id === id ? { ...p, locked: resp.post.locked } : p)))
       })
@@ -124,6 +136,7 @@ const ConsoleForumPosts: React.FC = () => {
   })
 
   const goPage = useConstCallback((next: number) => {
+    selection.current++
     setOffset(next)
     setSelectedId(null)
     setDetail(null)
@@ -136,7 +149,7 @@ const ConsoleForumPosts: React.FC = () => {
       <Styled.Desc>{t('console.forumposts.desc')}</Styled.Desc>
       {notice && <Styled.Notice $kind={notice.kind === 'ok' ? 'ok' : undefined}>{notice.text}</Styled.Notice>}
 
-      <div style={{ display: 'flex', gap: 8, margin: '12px 0' }}>
+      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, margin: '12px 0' }}>
         <Styled.Input
           value={query}
           placeholder={t('console.forumposts.search_placeholder')}
@@ -158,6 +171,14 @@ const ConsoleForumPosts: React.FC = () => {
             </option>
           ))}
         </select>
+        <label>
+          <input type="checkbox" checked={includeComments} onChange={e => {
+            const next = new URLSearchParams(params)
+            if (e.target.checked) next.delete('comments')
+            else next.set('comments', 'off')
+            setParams(next)
+          }} /> {t('console.forumposts.include_comments')}
+        </label>
         <Styled.Button onClick={onSearch}>{t('console.forumposts.search')}</Styled.Button>
       </div>
 
@@ -220,7 +241,7 @@ const ConsoleForumPosts: React.FC = () => {
                 <tbody>
                   <tr>
                     <td style={{ width: 120 }}><strong>{t('console.forumposts.detail_thread')}</strong></td>
-                    <td>{detail.title || '—'}</td>
+                    <td>{detail.title || '—'} {detail.thread_id > 0 && <a href={`/forum/t-${detail.thread_id}#post-${detail.id}`}>{t('console.forumposts.open_post')}</a>}</td>
                   </tr>
                   <tr>
                     <td><strong>{t('console.forumposts.detail_author')}</strong></td>

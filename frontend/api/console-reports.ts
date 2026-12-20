@@ -37,10 +37,23 @@ export async function getReportDetail(id: number) {
   )
 }
 
-export async function handleReport(id: number, action: 'dismiss' | 'action_taken', note: string) {
+export async function handleReport(id: number, action: 'dismiss' | 'action_taken' | 'reopen', note?: string, reply?: string) {
   return await wFetch<{ ok: boolean }>('/pw-api/console/reports/handle', {
     method: 'POST',
     sendJson: true,
-    body: { id, action, note },
+    body: { id, action, note, reply },
   })
+}
+
+export interface ReportConversationMessage extends ReportMessage {
+  id: number
+}
+
+// Deliberately separate from getReportDetail: do not fetch a private
+// conversation unless a platform superuser explicitly expands that report.
+export function getReportConversation(id: number, signal: AbortSignal) {
+  return wFetch<{ messages: ReportConversationMessage[] }>(
+    `/pw-api/admin/reports/${encodeURIComponent(String(id))}/full-conversation`,
+    { signal, cache: 'no-store' }
+  )
 }

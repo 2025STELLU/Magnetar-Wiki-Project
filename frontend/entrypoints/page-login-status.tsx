@@ -100,7 +100,7 @@ const PageLoginStatus: React.FC<Props> = ({ user, notificationCount }: Props) =>
           <div id="account-options" ref={menuRef} style={{ display: 'block' }}>
             <ul>
               {(user.admin || user.staff) && (
-                <li><a href="/-/admin/">{t('page-login-status.admin')}</a></li>
+                <li><a href="/-/console">{t('page-login-status.admin')}</a></li>
               )}
               <li>
                 <a href={`/-/notifications`}>{t('page-login-status.notifications')}</a>

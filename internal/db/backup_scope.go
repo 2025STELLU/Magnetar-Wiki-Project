@@ -99,6 +99,10 @@ func scopeWithPeople(ctx context.Context, conn *pgx.Conn) (string, error) {
 
 // A column that names something staying behind cannot travel as it is.
 var swaps = map[string]map[string]string{
+	"web_site": {
+		"membership_password": `''`, "membership_password_hash": `''`,
+		"membership_password_role_id": `NULL::bigint`, "membership_password_enabled": `false`,
+	},
 	"magnetar_wall_message": {
 		"parent_id": `(SELECT p.id FROM magnetar_wall_message p WHERE p.id=t.parent_id
             AND p.site_id=t.site_id AND p.owner_id=t.owner_id AND p.body IS NOT NULL)`,
@@ -124,12 +128,17 @@ var rules = map[string]rule{
 	"magnetar_favourite_folder": {left, "", "private folder names and assignments belong only in a full backup"},
 	"web_site":                  {owned, `id = (SELECT id FROM s)`, ""},
 
-	"magnetar_work":          {owned, `article_id IN (SELECT id FROM art)`, ""},
-	"magnetar_series":        {owned, `site_id = (SELECT id FROM s)`, ""},
-	"magnetar_series_entry":  {owned, `article_id IN (SELECT id FROM art)`, ""},
-	"magnetar_author_follow": {left, "", "follows are account-wide and private, like notifications"},
-	"magnetar_series_follow": {left, "", "follows are private, like notifications"},
-	"web_settings":           {owned, `site_id = (SELECT id FROM s)`, ""},
+	"magnetar_work":   {owned, `article_id IN (SELECT id FROM art)`, ""},
+	"magnetar_series": {owned, `site_id = (SELECT id FROM s)`, ""},
+	"magnetar_series_entry": {owned,
+		`article_id IN (SELECT id FROM art) AND series_id IN (SELECT id FROM magnetar_series WHERE site_id = (SELECT id FROM s))`, ""},
+	"magnetar_page_dock": {owned, `article_id IN (SELECT id FROM art)`, ""},
+	// Visibility belongs to each sandbox article, never to a different site.
+	"magnetar_sandbox_public": {owned, `$1 = 'sandbox' AND article_id IN (SELECT id FROM art)`, ""},
+	"magnetar_sandbox_quota":  {left, "", "only a full backup carries instance-wide sandbox quotas"},
+	"magnetar_author_follow":  {left, "", "follows are account-wide and private, like notifications"},
+	"magnetar_series_follow":  {left, "", "follows are private, like notifications"},
+	"web_settings":            {owned, `site_id = (SELECT id FROM s)`, ""},
 
 	"magnetar_article_acl": {owned,
 		`article_id IN (SELECT id FROM art) AND (role_id IS NULL OR role_id IN (SELECT id FROM rol))`, ""},
@@ -241,7 +250,7 @@ func SiteExportQuery(ctx context.Context, conn *pgx.Conn, table string, keepPass
 			return "", err
 		}
 		scope := scopeCTE
-		if table == "magnetar_user_name_styles" || table == "magnetar_member_sanction" {
+		if table == "magnetar_user_name_styles" || table == "magnetar_member_sanction" || table == "magnetar_series" {
 			scope, err = scopeWithPeople(ctx, conn)
 			if err != nil {
 				return "", err

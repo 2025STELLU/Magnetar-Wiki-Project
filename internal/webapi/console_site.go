@@ -39,8 +39,12 @@ func (h *ConsoleSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	loc := h.deps.Bundle.For(r.Context())
 	switch {
+	case rest == "join_password" && (r.Method == http.MethodGet || r.Method == http.MethodPost):
+		h.membershipPassword(w, r, loc)
 	case rest == "settings" && r.Method == http.MethodGet:
 		h.getSettings(w, r, loc)
+	case rest == "icons" && r.Method == http.MethodPost:
+		h.saveIcons(w, r, loc)
 	case rest == "settings" && r.Method == http.MethodPost:
 		h.saveSettings(w, r, loc)
 	default:
@@ -166,6 +170,8 @@ func (h *ConsoleSite) getSettings(w http.ResponseWriter, r *http.Request, loc *i
 			{Key: "slug", Value: current.Slug},
 			{Key: "title", Value: current.Title},
 			{Key: "headline", Value: current.Headline},
+			{Key: "icon", Value: iconURL(current.Icon)},
+			{Key: "auth_icon", Value: iconURL(current.AuthIcon)},
 			{Key: "domain", Value: current.Domain},
 			{Key: "media_domain", Value: current.MediaDomain},
 			{Key: "home_page", Value: current.HomePage},

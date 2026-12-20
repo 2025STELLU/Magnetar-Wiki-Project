@@ -5,13 +5,16 @@ import { ConsoleMailStatus, ConsoleOverview, getConsoleOverview } from '~api/con
 import { t } from '~util/i18n'
 import * as Styled from './Console.styles'
 import ConsoleMagnetar from './ConsoleMagnetar'
+import ConsoleOverviewDetails from './ConsoleOverviewDetails'
 import ConsoleWorkbench from './ConsoleWorkbench'
 
 const statsLinks = [
   ['articles', 'pages', 'file-alt'],
   ['users', 'users', 'users'],
   ['pending_reports', 'reports', 'flag'],
-  ['pending_tickets', 'tickets', 'inbox'],
+  ['pending_tickets', 'tickets', 'inbox', '?type=ticket'],
+  ['pending_applications', 'tickets', 'user-check', '?type=application'],
+  ['open_invites', 'invites', 'link', '?status=unused'],
 ] as const
 
 const MailPanel = styled.section`
@@ -98,8 +101,8 @@ const ConsoleDashboard: React.FC = () => {
           <Styled.CardGrid aria-busy={loading}>
             {statsLinks
               .filter(([key, path]) => stats.tools.includes(path) && stats[key] != null)
-              .map(([key, path, icon]) => (
-                <Styled.Stat key={key} data-console-stat={key} to={'/console/' + path} $pending={key.startsWith('pending') && (stats[key] ?? 0) > 0}>
+              .map(([key, path, icon, filter]) => (
+                <Styled.Stat key={key} data-console-stat={key} to={'/console/' + path + (filter ?? '')} $pending={(key.startsWith('pending') || key === 'open_invites') && (stats[key] ?? 0) > 0}>
                   <i aria-hidden="true" className={'fas fa-' + icon} />
                   <i aria-hidden="true" className="fas fa-arrow-right" />
                   <Styled.CardLabel>{t('console.overview.' + key)}</Styled.CardLabel>
@@ -108,6 +111,7 @@ const ConsoleDashboard: React.FC = () => {
               ))}
           </Styled.CardGrid>
           <ConsoleMailSummary status={stats.mail_status} />
+          <ConsoleOverviewDetails stats={stats} />
           <ConsoleWorkbench stats={stats} />
         </>
       )}

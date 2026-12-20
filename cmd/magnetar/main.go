@@ -142,6 +142,8 @@ func run(args []string) error {
 		return backupCommand(args[1:])
 	case "seed":
 		return seedPages(args[1:])
+	case "import-layout":
+		return importLayoutCommand(args[1:], os.Stdout)
 	case "import":
 		return importCommand(args[1:])
 	case "reindex":
@@ -178,6 +180,7 @@ Commands:
   backup      write, check, list or put back a backup
   seed        write the pages a new site starts with
   import      import an unpacked wikidot backup
+  import-layout  preflight or stage the Wikidot layout pair on a disposable local site
   reindex     put every page of a site back into the search index
   service     start magnetar whenever the machine boots
   path        make magnetar runnable by name from any directory
@@ -411,6 +414,7 @@ func serve(ctx context.Context, args []string) (err error) {
 	consoleTicketsAPI := served(stack.consoleTicketsAPI)
 	consoleInvitesAPI := served(stack.consoleInvitesAPI)
 	consoleAdminLogAPI := served(stack.consoleAdminLogAPI)
+	consoleUpdatesAPI := served(stack.consoleUpdatesAPI)
 	consoleThemesAPI := served(stack.consoleThemesAPI)
 	checkinAPI := served(stack.checkinAPI)
 	login := served(stack.login)
@@ -424,6 +428,7 @@ func serve(ctx context.Context, args []string) (err error) {
 	adminPages := served(stack.adminPages)
 	favesAPI := served(stack.favesAPI)
 	worksAPI := served(stack.worksAPI)
+	worksReader := served(stack.worksReader)
 	ownRowsAPI := served(stack.ownRowsAPI)
 	articleAPI := served(stack.articleAPI)
 	allArticles := served(stack.allArticles)
@@ -479,10 +484,13 @@ func serve(ctx context.Context, args []string) (err error) {
 		webapi.TicketsPrefix:            consoleTicketsAPI,
 		webapi.InvitesPrefix:            consoleInvitesAPI,
 		webapi.AdminLogPrefix:           consoleAdminLogAPI,
+		webapi.ConsoleUpdatesPrefix:     consoleUpdatesAPI,
 		webapi.ConsoleThemesPrefix:      consoleThemesAPI,
 		webapi.CheckinPrefix:            checkinAPI,
 		webapi.FavouritesPath:           favesAPI,
 		webapi.WorksPath:                worksAPI,
+		webapi.WorksReaderPath:          worksReader,
+		webapi.WorksReaderPath + "/":    worksReader,
 		webapi.RatingsPath:              ownRowsAPI,
 		webapi.LikedPostsPath:           ownRowsAPI,
 		webapi.MyTicketsPath:            ownRowsAPI,
@@ -500,7 +508,7 @@ func serve(ctx context.Context, args []string) (err error) {
 		webapi.AllArticlesPath:          allArticles,
 		webapi.ArticlesPrefix:           articleAPI,
 		webapi.FilesPrefix:              fileAPI,
-		"/":                             articles,
+		"/":                             userpage.RedirectLegacyUser(articles),
 	}
 
 	mux, err := routing.New(goHandlers)

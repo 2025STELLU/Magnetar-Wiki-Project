@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { Link } from 'react-router-dom'
 import styled from 'styled-components'
 import { t } from '~util/i18n'
 import * as Styled from './Console.styles'
@@ -153,9 +154,9 @@ export default function ThemeGallery({ active, pending, onActivate }: Props) {
               >
                 {t(selected ? 'console.themes.active' : pending === p.key ? 'console.themes.activating' : 'console.themes.activate')}
               </Styled.Button>
-              <a href={'/-/admin/themes/new?preset=' + p.key} aria-label={name + ' · ' + t('console.themes.copy')}>
+              <Link to={'/console/themes?edit=new&preset=' + p.key} aria-label={name + ' · ' + t('console.themes.copy')}>
                 {t('console.themes.copy')}
-              </a>
+              </Link>
             </footer>
           </Tile>
         )

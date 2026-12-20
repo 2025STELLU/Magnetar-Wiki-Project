@@ -51,6 +51,10 @@ func (h *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	loc := h.deps.Bundle.For(r.Context())
 	head, _, _ := strings.Cut(rest, "/")
 	switch {
+	case rest == "accounts/new" && (r.Method == http.MethodGet || r.Method == http.MethodPost):
+		h.createAccount(w, r, loc, false)
+	case rest == "accounts/bot" && r.Method == http.MethodPost:
+		h.createAccount(w, r, loc, true)
 	case head == "subsites":
 		h.subsites(w, r, loc, rest)
 	case head == "overview" && rest == "overview" && r.Method == http.MethodGet:
@@ -59,10 +63,16 @@ func (h *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.levels(w, r, loc)
 	case head == "levels" && rest == "levels" && r.Method == http.MethodPost:
 		h.saveLevels(w, r, loc)
+	case rest == "users/activity" && r.Method == http.MethodGet:
+		h.memberActivity(w, r, loc)
+	case rest == "users/reset-votes" && r.Method == http.MethodPost:
+		h.resetMemberVotes(w, r, loc)
 	case rest == "users/detail" && r.Method == http.MethodGet:
 		h.memberDetail(w, r, loc)
 	case rest == "users/update" && r.Method == http.MethodPost:
 		h.updateMember(w, r, loc)
+	case rest == "users/list" && r.Method == http.MethodGet:
+		h.userDirectory(w, r, loc)
 	case head == "users" && rest == "users/search" && r.Method == http.MethodGet:
 		h.searchUsers(w, r, loc)
 	case head == "users" && rest == "users/style" && r.Method == http.MethodGet:
@@ -117,11 +127,18 @@ func (h *Console) overview(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 	if held.Has(perms.ViewUserReports) {
 		out = append(out, wikijson.Field{Key: "pending_reports", Value: stats.PendingReports})
 	}
-	if held.Has(perms.ViewUserTickets) || held.Has(perms.ReviewMembershipApplications) {
+	if held.Has(perms.ViewUserTickets) {
 		out = append(out, wikijson.Field{Key: "pending_tickets", Value: stats.PendingTickets})
+	}
+	if held.Has(perms.ReviewMembershipApplications) {
+		out = append(out, wikijson.Field{Key: "pending_applications", Value: stats.PendingApplications})
+	}
+	if held.Has(perms.ManageUsers) {
+		out = append(out, wikijson.Field{Key: "open_invites", Value: stats.OpenInvites})
 	}
 	out = append(out, wikijson.Field{Key: "tools", Value: tools},
 		wikijson.Field{Key: "edit_pages", Value: h.workbenchPages(r, subject, held)})
+	out = append(out, h.overviewDetails(r, loc, subject, held)...)
 	body, err := wikijson.Marshal(consoleMailStatus(out, subject, h.deps.PlatformMailStatus))
 	if err != nil {
 		h.deps.log().Error("marshal console overview", "err", err)

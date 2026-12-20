@@ -2,11 +2,13 @@ package webapi
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/2025STELLU/MagnetarWiki/internal/auth"
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
@@ -183,9 +185,10 @@ func (h *ConsoleReports) detail(w http.ResponseWriter, r *http.Request, loc *i18
 }
 
 type handleReportBody struct {
-	ID     int64  `json:"id"`
-	Action string `json:"action"`
-	Note   string `json:"note"`
+	ID     int64   `json:"id"`
+	Action string  `json:"action"`
+	Note   *string `json:"note"`
+	Reply  *string `json:"reply"`
 }
 
 func (h *ConsoleReports) handle(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
@@ -196,7 +199,7 @@ func (h *ConsoleReports) handle(w http.ResponseWriter, r *http.Request, loc *i18
 	if !h.deps.consoleAllowed(w, r, loc, perms.ViewUserReports) {
 		return
 	}
-	raw, err := io.ReadAll(io.LimitReader(r.Body, maxParsed))
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxParsed))
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
 		return
@@ -208,6 +211,8 @@ func (h *ConsoleReports) handle(w http.ResponseWriter, r *http.Request, loc *i18
 	}
 	var status string
 	switch body.Action {
+	case "reopen":
+		status = db.ReportPending
 	case "dismiss":
 		status = db.ReportDismissed
 	case "action_taken":
@@ -221,16 +226,25 @@ func (h *ConsoleReports) handle(w http.ResponseWriter, r *http.Request, loc *i18
 		writeJSON(w, http.StatusUnauthorized, field("error", loc.T("api-login-required")))
 		return
 	}
-	note := strings.TrimSpace(body.Note)
-	if len(note) > 2000 {
-		note = note[:2000]
+	for _, value := range []*string{body.Note, body.Reply} {
+		if value != nil {
+			*value = strings.TrimSpace(*value)
+			if utf8.RuneCountInString(*value) > 2000 {
+				writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
+				return
+			}
+		}
 	}
-	if err := h.deps.DB.ReviewReport(ctx, siteID(ctx), body.ID, status, note, "", mine.ID, time.Now()); err != nil {
+	if err := h.deps.DB.ReviewConsoleReport(ctx, siteID(ctx), body.ID, status, body.Note, body.Reply, mine.ID, time.Now()); err != nil {
+		if errors.Is(err, db.ErrNotFound) {
+			writeJSON(w, http.StatusNotFound, field("error", loc.T("api-page-not-found")))
+			return
+		}
 		h.deps.log().Error("handle report", "id", body.ID, "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
 		return
 	}
-	logAdminAction(ctx, h.deps, db.AdminChanged, "reports", body.ID, "")
+	logAdminAction(ctx, h.deps, db.AdminChanged, "reports", body.ID, status)
 	resp, err := wikijson.Marshal(wikijson.Object{{Key: "ok", Value: true}})
 	if err != nil {
 		h.deps.log().Error("marshal handle result", "err", err)

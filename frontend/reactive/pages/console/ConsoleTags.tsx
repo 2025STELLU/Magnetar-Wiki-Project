@@ -5,7 +5,7 @@ import {
   ConsoleTagCategory,
   deleteTag,
   deleteTagCategory,
-  listTags,
+  listTagPage,
   saveTag,
   saveTagCategory,
 } from '~api/console-tags'
@@ -15,6 +15,8 @@ import * as Styled from './Console.styles'
 
 type TagSel = number | 'new' | null
 type CatSel = number | 'new' | null
+
+const PAGE_SIZE = 50
 
 const selectStyle: React.CSSProperties = {
   width: '100%',
@@ -29,11 +31,14 @@ const ConsoleTags: React.FC = () => {
   const [tags, setTags] = useState<ConsoleTag[]>([])
   const [categories, setCategories] = useState<ConsoleTagCategory[]>([])
   const [loading, setLoading] = useState(true)
-  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState({ query: '', category: '', offset: 0 })
+  const [total, setTotal] = useState(0)
+  const [epoch, setEpoch] = useState(0)
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
   const [tagSel, setTagSel] = useState<TagSel>(null)
   const [tagName, setTagName] = useState('')
+  const [selectedTagName, setSelectedTagName] = useState('')
   const [tagCategory, setTagCategory] = useState('')
   const [tagIndexed, setTagIndexed] = useState(true)
   const [catSel, setCatSel] = useState<CatSel>(null)
@@ -43,30 +48,44 @@ const ConsoleTags: React.FC = () => {
   const [catPriority, setCatPriority] = useState('')
   const [saving, setSaving] = useState(false)
 
-  const reload = useConstCallback(async () => {
-    setLoading(true)
-    try {
-      const r = await listTags()
-      setTags(r.tags)
-      setCategories(r.categories)
-    } catch {
-      setNotice({ kind: 'error', text: t('console.tags.load_failed') })
-    } finally {
-      setLoading(false)
-    }
-  })
+  const defaultCategoryID = categories.find(c => c.slug === '_default')?.id
+  const reload = () => setEpoch(n => n + 1)
 
   useEffect(() => {
-    reload()
-  }, [reload])
-
-  const selectedTag: ConsoleTag | null =
-    tagSel === 'new' ? null : tags.find(x => x.id === tagSel) || null
+    const request = new AbortController()
+    setLoading(true)
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await listTagPage({ ...filter, limit: PAGE_SIZE }, request.signal)
+        if (request.signal.aborted) return
+        setTags(result.tags)
+        setCategories(result.categories)
+        setTotal(result.total)
+        if (result.tags.length === 0 && filter.offset > 0) {
+          const offset = Math.max(0, Math.floor((result.total - 1) / PAGE_SIZE) * PAGE_SIZE)
+          setFilter(current => current === filter ? { ...current, offset } : current)
+        }
+      } catch {
+        if (!request.signal.aborted) {
+          setTags([])
+          setTotal(0)
+          setNotice({ kind: 'error', text: t('console.tags.load_failed') })
+        }
+      } finally {
+        if (!request.signal.aborted) setLoading(false)
+      }
+    }, 180)
+    return () => {
+      window.clearTimeout(timer)
+      request.abort()
+    }
+  }, [filter, epoch])
 
   const pickTag = useConstCallback((x: ConsoleTag) => {
     setTagSel(x.id)
     setTagName(x.name)
-    setTagCategory(x.category_id ? String(x.category_id) : '')
+    setSelectedTagName(x.name)
+    setTagCategory(x.category_id && x.category_id !== defaultCategoryID ? String(x.category_id) : '')
     setTagIndexed(x.is_indexed)
     setNotice(null)
   })
@@ -94,7 +113,7 @@ const ConsoleTags: React.FC = () => {
         is_indexed: tagIndexed,
       })
       setNotice({ kind: 'ok', text: t('console.tags.saved') })
-      await reload()
+      reload()
       setTagSel(null)
     } catch {
       setNotice({ kind: 'error', text: t('console.tags.save_failed') })
@@ -110,7 +129,7 @@ const ConsoleTags: React.FC = () => {
     try {
       await deleteTag(tagSel as number)
       setNotice({ kind: 'ok', text: t('console.tags.deleted') })
-      await reload()
+      reload()
       setTagSel(null)
     } catch {
       setNotice({ kind: 'error', text: t('console.tags.delete_failed') })
@@ -161,7 +180,7 @@ const ConsoleTags: React.FC = () => {
         priority: prio === '' ? null : Number(prio),
       })
       setNotice({ kind: 'ok', text: t('console.tags.saved') })
-      await reload()
+      reload()
       setCatSel(null)
     } catch {
       setNotice({ kind: 'error', text: t('console.tags.save_failed') })
@@ -176,8 +195,9 @@ const ConsoleTags: React.FC = () => {
     setSaving(true)
     try {
       await deleteTagCategory(catSel as number)
+      setFilter(current => current.category === String(catSel) ? { ...current, category: '', offset: 0 } : current)
       setNotice({ kind: 'ok', text: t('console.tags.deleted') })
-      await reload()
+      reload()
       setCatSel(null)
     } catch {
       setNotice({ kind: 'error', text: t('console.tags.delete_failed') })
@@ -186,19 +206,18 @@ const ConsoleTags: React.FC = () => {
     }
   })
 
-  const q = query.trim().toLowerCase()
-  const visibleTags = q ? tags.filter(x => x.name.toLowerCase().includes(q)) : tags
-  const groups: { key: string; label: string; items: ConsoleTag[] }[] = []
-  const uncategorized = visibleTags.filter(x => !x.category_id)
-  if (uncategorized.length > 0) {
-    groups.push({ key: '', label: t('console.tags.uncategorized'), items: uncategorized })
+  const byCategory = new Map<number | null, ConsoleTag[]>()
+  for (const tag of tags) {
+    const id = tag.category_id === defaultCategoryID ? null : tag.category_id
+    const group = byCategory.get(id)
+    if (group) group.push(tag)
+    else byCategory.set(id, [tag])
   }
-  for (const c of categories) {
-    const items = visibleTags.filter(x => x.category_id === c.id)
-    if (items.length > 0) {
-      groups.push({ key: String(c.id), label: c.name, items })
-    }
-  }
+  const groups = Array.from(byCategory, ([id, items]) => ({
+    id,
+    label: id === null ? t('console.tags.uncategorized') : items[0].category_name,
+    items,
+  }))
 
   return (
     <>
@@ -206,10 +225,8 @@ const ConsoleTags: React.FC = () => {
       <Styled.Desc>{t('console.tags.desc')}</Styled.Desc>
       {notice && <Styled.Notice $kind={notice.kind === 'ok' ? 'ok' : undefined}>{notice.text}</Styled.Notice>}
 
-      {loading ? (
-        <Styled.Loading>{t('console.tags.loading')}</Styled.Loading>
-      ) : (
-        <>
+      <section aria-label={t('console.tags.title')}>
+        <div>
           <Styled.H1 style={{ fontSize: 18, marginTop: 8 }}>{t('console.tags.tags_title')}</Styled.H1>
           <Styled.Split>
             <div style={{ minWidth: 0 }}>
@@ -217,13 +234,35 @@ const ConsoleTags: React.FC = () => {
                 {t('console.tags.new_tag')}
               </Styled.Button>
               <Styled.Input
-                value={query}
+                aria-label={t('console.tags.search_placeholder')}
+                value={filter.query}
+                maxLength={128}
                 placeholder={t('console.tags.search_placeholder')}
-                onChange={e => setQuery(e.target.value)}
+                onChange={e => {
+                  const query = e.target.value
+                  setFilter(current => ({ ...current, query, offset: 0 }))
+                }}
                 style={{ marginBottom: 12 }}
               />
-              {groups.map(g => (
-                <div key={g.key} style={{ marginBottom: 12 }}>
+              <select
+                aria-label={t('console.tags.filter_category')}
+                value={filter.category}
+                onChange={e => {
+                  const category = e.target.value
+                  setFilter(current => ({ ...current, category, offset: 0 }))
+                }}
+                style={{ ...selectStyle, marginBottom: 12 }}
+              >
+                <option value="">{t('console.tags.all_categories')}</option>
+                <option value="0">{t('console.tags.uncategorized')}</option>
+                {categories.filter(c => c.id !== defaultCategoryID).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+              {loading ? (
+                <Styled.Loading role="status">{t('console.tags.loading')}</Styled.Loading>
+              ) : tags.length === 0 ? (
+                <Styled.Desc>{t('console.tags.no_results')}</Styled.Desc>
+              ) : groups.map(g => (
+                <div key={g.id ?? 'none'} style={{ marginBottom: 12 }}>
                   <Styled.Label>{g.label}</Styled.Label>
                   <Styled.Table>
                     <tbody>
@@ -248,6 +287,21 @@ const ConsoleTags: React.FC = () => {
                   </Styled.Table>
                 </div>
               ))}
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                <Styled.Button type="button" disabled={loading || filter.offset === 0}
+                  onClick={() => setFilter(current => ({ ...current, offset: Math.max(0, current.offset - PAGE_SIZE) }))}>
+                  {t('console.tags.previous')}
+                </Styled.Button>
+                <span aria-live="polite">{t('console.tags.range', {
+                  from: tags.length === 0 ? 0 : filter.offset + 1,
+                  to: tags.length === 0 ? 0 : filter.offset + tags.length,
+                  total,
+                })}</span>
+                <Styled.Button type="button" disabled={loading || filter.offset + PAGE_SIZE >= total}
+                  onClick={() => setFilter(current => ({ ...current, offset: current.offset + PAGE_SIZE }))}>
+                  {t('console.tags.next')}
+                </Styled.Button>
+              </div>
             </div>
 
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -258,7 +312,7 @@ const ConsoleTags: React.FC = () => {
                   <Styled.H1 style={{ fontSize: 18 }}>
                     {tagSel === 'new'
                       ? t('console.tags.creating_tag')
-                      : t('console.tags.editing_tag', { name: selectedTag?.name || '' })}
+                      : t('console.tags.editing_tag', { name: selectedTagName })}
                   </Styled.H1>
                   <Styled.Field>
                     <Styled.Label>{t('console.tags.name_label')}</Styled.Label>
@@ -272,7 +326,7 @@ const ConsoleTags: React.FC = () => {
                       style={selectStyle}
                     >
                       <option value="">{t('console.tags.no_category')}</option>
-                      {categories.map(c => (
+                      {categories.filter(c => c.id !== defaultCategoryID).map(c => (
                         <option key={c.id} value={c.id}>
                           {c.name}
                         </option>
@@ -349,6 +403,7 @@ const ConsoleTags: React.FC = () => {
                     <Styled.Label>{t('console.tags.slug_label')}</Styled.Label>
                     <Styled.Input
                       value={catSlug}
+                      disabled={selectedCat?.id === defaultCategoryID && selectedCat != null}
                       placeholder="my-category"
                       onChange={e => setCatSlug(e.target.value)}
                     />
@@ -369,7 +424,7 @@ const ConsoleTags: React.FC = () => {
                     <Styled.Button onClick={onSaveCat} disabled={saving}>
                       {saving ? t('console.tags.saving') : t('console.tags.save')}
                     </Styled.Button>
-                    {catSel !== 'new' && (
+                    {catSel !== 'new' && catSel !== defaultCategoryID && (
                       <Styled.Button onClick={onDeleteCat} disabled={saving} style={{ background: '#a33' }}>
                         {t('console.tags.delete')}
                       </Styled.Button>
@@ -379,8 +434,8 @@ const ConsoleTags: React.FC = () => {
               )}
             </div>
           </Styled.Split>
-        </>
-      )}
+        </div>
+      </section>
     </>
   )
 }

@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -44,15 +46,22 @@ func (d *DB) SendNotification(ctx context.Context, siteID int64, kind, meta stri
 	}
 	defer tx.Rollback(ctx)
 
+	if err := writeNotificationTx(ctx, tx, siteID, kind, meta, recipients, at); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit notification %q: %w", kind, err)
+	}
+	return nil
+}
+
+func writeNotificationTx(ctx context.Context, tx pgx.Tx, siteID int64, kind, meta string, recipients []int64, at time.Time) error {
 	var id int64
 	if err := tx.QueryRow(ctx, qInsertNotification, kind, meta, at, siteID).Scan(&id); err != nil {
 		return fmt.Errorf("write notification %q: %w", kind, err)
 	}
 	if _, err := tx.Exec(ctx, qInsertNotificationMappings, id, recipients); err != nil {
 		return fmt.Errorf("write recipients of notification %d: %w", id, err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit notification %q: %w", kind, err)
 	}
 	return nil
 }

@@ -45,7 +45,25 @@ func (h *ConsoleAdminLog) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func adminLogEntryJSON(row db.AdminNoteRow) wikijson.Object {
+var adminLogScreenKeys = map[string]string{
+	"update": "admin.log-module-update", "site": "admin.site", "themes": "admin.themes",
+	"pages": "admin.pages", "page-categories": "admin.page-categories",
+	"tag-categories": "admin.tag-categories", "tags": "admin.tags",
+	"users": "admin.users", "roles": "admin.roles", "role-categories": "admin.role-categories",
+	"invite-links": "admin.invites", "suspicious": "admin.suspicious",
+	"forum-sections": "admin.forum-sections", "forum-categories": "admin.forum-categories",
+	"forum-posts": "admin.forum-posts", "reports": "admin.reports", "tickets": "admin.tickets",
+	"membership-applications": "admin.membership", "admin-log": "admin.admin-log",
+}
+
+func adminLogScreenLabel(loc *i18n.Localizer, screen string) string {
+	if key, ok := adminLogScreenKeys[screen]; ok {
+		return loc.T(key)
+	}
+	return screen
+}
+
+func adminLogEntryJSON(loc *i18n.Localizer, row db.AdminNoteRow) wikijson.Object {
 	actor := row.User
 	if actor == "" {
 		actor = row.Stale
@@ -54,6 +72,8 @@ func adminLogEntryJSON(row db.AdminNoteRow) wikijson.Object {
 		{Key: "id", Value: row.ID},
 		{Key: "actor", Value: actor},
 		{Key: "action", Value: row.Action},
+		{Key: "screen", Value: row.Screen},
+		{Key: "screen_label", Value: adminLogScreenLabel(loc, row.Screen)},
 		{Key: "target", Value: row.Target},
 		{Key: "detail", Value: row.Label},
 		{Key: "created_at", Value: row.CreatedAt.Format(time.RFC3339)},
@@ -66,10 +86,15 @@ func (h *ConsoleAdminLog) list(w http.ResponseWriter, r *http.Request, loc *i18n
 	}
 	q := r.URL.Query()
 	actor := strings.TrimSpace(q.Get("actor"))
-	if len(actor) > 64 {
-		actor = actor[:64]
+	if runes := []rune(actor); len(runes) > 64 {
+		actor = string(runes[:64])
 	}
 	action := strings.TrimSpace(q.Get("action"))
+	screen := strings.TrimSpace(q.Get("screen"))
+	if len(screen) > 128 {
+		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
+		return
+	}
 	limit := 50
 	if n, err := strconv.Atoi(q.Get("limit")); err == nil && n > 0 && n <= 100 {
 		limit = n
@@ -78,7 +103,7 @@ func (h *ConsoleAdminLog) list(w http.ResponseWriter, r *http.Request, loc *i18n
 	if n, err := strconv.Atoi(q.Get("offset")); err == nil && n >= 0 {
 		offset = n
 	}
-	rows, total, err := h.deps.DB.ConsoleAdminLog(r.Context(), siteID(r.Context()), actor, action, limit, offset)
+	rows, total, err := h.deps.DB.ConsoleAdminLogByScreen(r.Context(), siteID(r.Context()), actor, action, screen, limit, offset)
 	if err != nil {
 		h.deps.log().Error("list admin log", "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
@@ -86,9 +111,26 @@ func (h *ConsoleAdminLog) list(w http.ResponseWriter, r *http.Request, loc *i18n
 	}
 	items := make(wikijson.Array, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, adminLogEntryJSON(row))
+		items = append(items, adminLogEntryJSON(loc, row))
+	}
+	screens, err := h.deps.DB.AdminNoteScreens(r.Context(), siteID(r.Context()))
+	if err != nil {
+		h.deps.log().Error("list admin log modules", "err", err)
+		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
+		return
+	}
+	modules := make(wikijson.Array, 0, len(screens))
+	for _, name := range screens {
+		if name == "" {
+			continue
+		}
+		modules = append(modules, wikijson.Object{
+			{Key: "screen", Value: name},
+			{Key: "label", Value: adminLogScreenLabel(loc, name)},
+		})
 	}
 	body, err := wikijson.Marshal(wikijson.Object{
+		{Key: "screens", Value: modules},
 		{Key: "entries", Value: items},
 		{Key: "total", Value: total},
 	})

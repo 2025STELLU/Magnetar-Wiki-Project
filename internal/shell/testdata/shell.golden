@@ -1571,7 +1571,7 @@
 === not_found
 
     <section class="mw-missing" aria-labelledby="mw-missing-title">
-        <span class="mw-missing-code" aria-hidden="true">404</span>
+        <div class="mw-missing-index" aria-hidden="true"><span class="mw-missing-code">404</span><span class="mw-missing-line"></span></div>
         <h1 id="mw-missing-title">[system.not-found-title]</h1>
         <p id="404-message" class="mw-missing-message">[page.not-found page=<em>no-such-page</em>]</p>
         <div class="mw-missing-actions">
@@ -1584,7 +1584,7 @@
 === not_found_escaped
 
     <section class="mw-missing" aria-labelledby="mw-missing-title">
-        <span class="mw-missing-code" aria-hidden="true">404</span>
+        <div class="mw-missing-index" aria-hidden="true"><span class="mw-missing-code">404</span><span class="mw-missing-line"></span></div>
         <h1 id="mw-missing-title">[system.not-found-title]</h1>
         <p id="404-message" class="mw-missing-message">[page.not-found page=<em>a&amp;b&lt;c&gt;&#x27;d&#x27;</em>]</p>
         <div class="mw-missing-actions">

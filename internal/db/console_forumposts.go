@@ -19,8 +19,8 @@ type AdminForumPostRow struct {
 }
 
 // AdminForumPosts lists forum posts for the console, newest first, with
-// optional text search (post/thread/author name) and category filter.
-func (d *DB) AdminForumPosts(ctx context.Context, siteID int64, query string, categoryID int64, limit, offset int) ([]AdminForumPostRow, int, error) {
+// optional text search, category filter and page-comment exclusion.
+func (d *DB) AdminForumPosts(ctx context.Context, siteID int64, query string, categoryID int64, includeComments bool, limit, offset int) ([]AdminForumPostRow, int, error) {
 	var conds []string
 	var args []any
 	arg := func(v any) string {
@@ -35,6 +35,9 @@ func (d *DB) AdminForumPosts(ctx context.Context, siteID int64, query string, ca
 	}
 	if categoryID > 0 {
 		conds = append(conds, "t.category_id = "+arg(categoryID))
+	}
+	if !includeComments {
+		conds = append(conds, "t.article_id IS NULL")
 	}
 	where := "WHERE " + strings.Join(conds, " AND ")
 
@@ -52,7 +55,7 @@ func (d *DB) AdminForumPosts(ctx context.Context, siteID int64, query string, ca
 		JOIN web_forumthread t ON t.id = p.thread_id
 		LEFT JOIN web_user u ON u.id = p.author_id
 		LEFT JOIN web_forumcategory c ON c.id = t.category_id ` + where + `
-		ORDER BY p.created_at DESC
+		ORDER BY p.created_at DESC, p.id DESC
 		OFFSET ` + arg(offset) + ` LIMIT ` + arg(limit)
 	rows, err := d.pool.Query(ctx, listSQL, args...)
 	if err != nil {

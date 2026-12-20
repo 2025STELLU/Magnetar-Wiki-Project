@@ -1,5 +1,5 @@
 {{define "signup.html"}}
-<div class="wikit-scope mw-account">
+<div class="wikit-scope mw-account mw-signup">
   <main class="auth-shell">
     {{if .Sent}}
     <div class="auth-column">
@@ -43,7 +43,7 @@
       <div class="form-block">
         <div class="form-row">
           <label class="label" for="id_username">{{.T "signup.username"}}</label>
-          <input type="text" name="username" id="id_username" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus placeholder="{{.T "signup.username-placeholder"}}" value="{{esc .Username}}">
+          <input type="text" name="username" id="id_username" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="{{.T "signup.username-placeholder"}}" value="{{esc .Username}}">
         </div>
 
         <div id="wikidot-section" style="display:{{if .IsWikidot}}block{{else}}none{{end}};">

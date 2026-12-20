@@ -5,6 +5,8 @@ import useConstCallback from '~util/const-callback'
 import { APIError } from '~util/fetch-util'
 import { t } from '~util/i18n'
 import * as Styled from './Console.styles'
+import ConsoleSiteIcons from './ConsoleSiteIcons'
+import ConsoleMembershipPassword from './ConsoleMembershipPassword'
 
 const emptyForm: SiteSettingsData = {
   slug: '',
@@ -40,8 +42,9 @@ const ConsoleSite: React.FC = () => {
     getSiteSettings()
       .then(resp => {
         if (live) {
+          const { icon, auth_icon, ...site } = resp.site
           const initial = {
-            ...resp.site,
+            ...site,
             ...resp.settings,
             default_role_id: resp.roles?.default_role_id,
             verified_role_id: resp.roles?.verified_role_id,
@@ -146,6 +149,8 @@ const ConsoleSite: React.FC = () => {
       {!meta && error && <Styled.Notice>{error}</Styled.Notice>}
       {meta && (
         <>
+          <ConsoleSiteIcons initial={{ icon: meta.site.icon, auth_icon: meta.site.auth_icon }} />
+          {meta.roles && <ConsoleMembershipPassword />}
           <Styled.SettingsFields disabled={saving}>
             {!meta.can_change_addresses && (
               <Styled.Desc id="site-address-note">

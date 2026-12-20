@@ -62,7 +62,7 @@ func TestConsolePostGuards(t *testing.T) {
 		{NewConsoleForumPosts(deps, next), ForumPostsPrefix, []string{"delete", "lock"}},
 		{NewConsoleTickets(deps, next), TicketsPrefix, []string{"reply", "handle"}},
 		{NewConsoleInvites(deps, next), InvitesPrefix, []string{"create", "revoke", "suspicious"}},
-		{NewConsoleThemes(deps, next), ConsoleThemesPrefix, []string{"activate", "check_update"}},
+		{NewConsoleThemes(deps, next), ConsoleThemesPrefix, []string{"activate", "check_update", "save", "delete"}},
 	}
 	guest := site.WithSite(t.Context(), &db.Site{ID: 1, Domain: "wiki.test"})
 	member := auth.NewContext(guest, &db.User{ID: 1, IsActive: true})

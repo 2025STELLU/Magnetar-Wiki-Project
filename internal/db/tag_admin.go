@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type TagCategoryRow struct {
@@ -19,7 +20,7 @@ type TagCategoryRow struct {
 
 var qAdminTagCategories = register("AdminTagCategories", `
 SELECT c.id, c.name, c.slug, c.description, c.priority,
-       (SELECT count(*) FROM web_tag t WHERE t.category_id = c.id)
+       (SELECT count(*) FROM web_tag t WHERE t.category_id = c.id AND t.site_id = c.site_id)
 FROM web_tagscategory c WHERE c.site_id = $1 ORDER BY c.priority DESC, c.name, c.id`)
 
 func (d *DB) AdminTagCategories(ctx context.Context, siteID int64) ([]TagCategoryRow, error) {
@@ -61,7 +62,13 @@ var (
 INSERT INTO web_tagscategory (name, slug, description, priority, site_id) VALUES ($1,$2,$3,$4,$5) RETURNING id`)
 	qUpdateTagCat = register("UpdateTagCat", `
 UPDATE web_tagscategory SET name=$2, slug=$3, description=$4, priority=$5 WHERE id=$1 AND site_id=$6`)
-	qDetachTagCat = register("DetachTagCat", `UPDATE web_tag SET category_id = NULL WHERE category_id = $1`)
+	qTagCategoryForDelete = register("TagCategoryForDelete", `
+SELECT slug, EXISTS (SELECT 1 FROM web_tag WHERE category_id = $1 AND site_id = $2)
+FROM web_tagscategory WHERE id = $1 AND site_id = $2 FOR UPDATE`)
+	qMoveTagsToDefault        = register("MoveTagsToDefault", `UPDATE web_tag SET category_id = $3 WHERE category_id = $1 AND site_id = $2`)
+	qEnsureDefaultTagCategory = register("EnsureDefaultTagCategory", `
+INSERT INTO web_tagscategory (name, slug, description, site_id) VALUES ($1, $1, '', $2)
+ON CONFLICT (site_id, slug) DO UPDATE SET slug = EXCLUDED.slug RETURNING id`)
 	qDeleteTagCat = register("DeleteTagCat", `DELETE FROM web_tagscategory WHERE id = $1 AND site_id = $2`)
 )
 
@@ -74,7 +81,14 @@ func (d *DB) SaveTagCategory(ctx context.Context, siteID int64, c TagCategoryRow
 		}
 		return nil
 	}
-	_, err := d.pool.Exec(ctx, qUpdateTagCat, c.ID, c.Name, c.Slug, c.Description, c.Priority, siteID)
+	current, err := d.AdminTagCategory(ctx, siteID, c.ID)
+	if err != nil {
+		return err
+	}
+	if current.Slug == defaultTagCategory && c.Slug != defaultTagCategory {
+		return errors.New("cannot change the default tag category slug")
+	}
+	_, err = d.pool.Exec(ctx, qUpdateTagCat, c.ID, c.Name, c.Slug, c.Description, c.Priority, siteID)
 	if err != nil {
 		return fmt.Errorf("update tag category %d: %w", c.ID, err)
 	}
@@ -88,8 +102,23 @@ func (d *DB) DeleteTagCategory(ctx context.Context, siteID, id int64) error {
 	}
 	defer tx.Rollback(context.WithoutCancel(ctx))
 
-	if _, err := tx.Exec(ctx, qDetachTagCat, id); err != nil {
-		return fmt.Errorf("detach tag category %d: %w", id, err)
+	var slug string
+	var holdsTags bool
+	if err := tx.QueryRow(ctx, qTagCategoryForDelete, id, siteID).Scan(&slug, &holdsTags); err != nil {
+		return err
+	}
+	if slug == defaultTagCategory {
+		return errors.New("cannot delete the default tag category")
+	}
+	if holdsTags {
+		dst, err := ensureDefaultTagCategory(ctx, tx, siteID)
+		if err != nil {
+			return err
+		}
+		// A colliding tag name must not drop or silently merge article links.
+		if _, err := tx.Exec(ctx, qMoveTagsToDefault, id, siteID, dst); err != nil {
+			return fmt.Errorf("move tags of category %d: %w", id, err)
+		}
 	}
 	if _, err := tx.Exec(ctx, qDeleteTagCat, id, siteID); err != nil {
 		return fmt.Errorf("delete tag category %d: %w", id, err)
@@ -108,7 +137,7 @@ type TagRow struct {
 
 var qAdminTags = register("AdminTags", `
 SELECT t.id, t.name, t.category_id, coalesce(c.name, ''),
-       (SELECT count(*) FROM web_article_tags at WHERE at.tag_id = t.id)
+       t.is_indexed, (SELECT count(*) FROM web_article_tags at WHERE at.tag_id = t.id)
 FROM web_tag t LEFT JOIN web_tagscategory c ON c.id = t.category_id
 WHERE ($1 = '' OR t.name ILIKE '%' || $1 || '%') AND t.site_id = $4
 ORDER BY c.name NULLS FIRST, t.name
@@ -131,7 +160,7 @@ func (d *DB) AdminTags(ctx context.Context, siteID int64, query string, limit, o
 	var out []TagRow
 	for rows.Next() {
 		var t TagRow
-		if err := rows.Scan(&t.ID, &t.Name, &t.CategoryID, &t.CategoryName, &t.Articles); err != nil {
+		if err := rows.Scan(&t.ID, &t.Name, &t.CategoryID, &t.CategoryName, &t.IsIndexed, &t.Articles); err != nil {
 			return nil, 0, err
 		}
 		out = append(out, t)
@@ -160,15 +189,49 @@ var (
 	qDeleteTagRow = register("DeleteTagRow", `DELETE FROM web_tag WHERE id = $1 AND site_id = $2`)
 )
 
+func ensureDefaultTagCategory(ctx context.Context, tx pgx.Tx, siteID int64) (int64, error) {
+	var id int64
+	err := tx.QueryRow(ctx, qFindTagCategory, defaultTagCategory, siteID).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = tx.QueryRow(ctx, qEnsureDefaultTagCategory, defaultTagCategory, siteID).Scan(&id)
+	}
+	return id, err
+}
+
 func (d *DB) SaveTag(ctx context.Context, siteID int64, t TagRow) error {
+	if t.CategoryID != nil {
+		return saveAdminTagRow(ctx, d.pool, siteID, t)
+	}
+	tx, err := d.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(context.WithoutCancel(ctx))
+	id, err := ensureDefaultTagCategory(ctx, tx, siteID)
+	if err != nil {
+		return err
+	}
+	t.CategoryID = &id
+	if err := saveAdminTagRow(ctx, tx, siteID, t); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+type adminTagWriter interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}
+
+func saveAdminTagRow(ctx context.Context, writer adminTagWriter, siteID int64, t TagRow) error {
 	if t.ID == 0 {
 		var id int64
-		if err := d.pool.QueryRow(ctx, qInsertTagRow, t.Name, t.CategoryID, siteID, t.IsIndexed).Scan(&id); err != nil {
+		if err := writer.QueryRow(ctx, qInsertTagRow, t.Name, t.CategoryID, siteID, t.IsIndexed).Scan(&id); err != nil {
 			return fmt.Errorf("create tag %q: %w", t.Name, err)
 		}
 		return nil
 	}
-	if _, err := d.pool.Exec(ctx, qUpdateTag, t.ID, t.Name, t.CategoryID, siteID, t.IsIndexed); err != nil {
+	if _, err := writer.Exec(ctx, qUpdateTag, t.ID, t.Name, t.CategoryID, siteID, t.IsIndexed); err != nil {
 		return fmt.Errorf("update tag %d: %w", t.ID, err)
 	}
 	return nil

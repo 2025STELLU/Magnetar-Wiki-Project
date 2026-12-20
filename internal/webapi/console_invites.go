@@ -1,7 +1,6 @@
 package webapi
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -15,7 +14,6 @@ import (
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
 	"github.com/2025STELLU/MagnetarWiki/internal/site"
-	"github.com/2025STELLU/MagnetarWiki/internal/token"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikijson"
 )
 
@@ -42,11 +40,16 @@ func (h *ConsoleInvites) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	loc := h.deps.Bundle.For(r.Context())
 	head, _, _ := strings.Cut(rest, "/")
+	w.Header().Set("Cache-Control", "private, no-store")
 	switch {
 	case head == "list" && r.Method == http.MethodGet:
 		h.list(w, r, loc)
-	case head == "create" && r.Method == http.MethodPost:
-		h.create(w, r, loc)
+	case rest == "options" && r.Method == http.MethodGet:
+		h.inviteOptions(w, r, loc)
+	case rest == "create" && r.Method == http.MethodPost:
+		h.writeInvite(w, r, loc)
+	case rest == "resend" && r.Method == http.MethodPost:
+		h.resendInvite(w, r, loc)
 	case head == "revoke" && r.Method == http.MethodPost:
 		h.revoke(w, r, loc)
 	case head == "suspicious" && r.Method == http.MethodGet:
@@ -73,11 +76,26 @@ func (h *ConsoleInvites) superuser(w http.ResponseWriter, r *http.Request, loc *
 }
 
 func (h *ConsoleInvites) list(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	if !h.deps.consoleAllowed(w, r, loc, perms.ManageUsers) {
+	if _, _, ok := h.inviteGrants(w, r, loc, perms.ManageUsers); !ok {
 		return
 	}
 	ctx := r.Context()
-	rows, _, err := h.deps.DB.AdminInvites(ctx, siteID(ctx), 100, 0)
+	page := 1
+	if raw := r.URL.Query().Get("page"); raw != "" {
+		p, err := strconv.Atoi(raw)
+		if err != nil || p < 1 || p > 10000 {
+			writeJSON(w, 400, field("error", loc.T("api-bad-request")))
+			return
+		}
+		page = p
+	}
+	const pageSize = 50
+	status := r.URL.Query().Get("status")
+	if status != "" && status != "unused" && status != "used" {
+		writeJSON(w, 400, field("error", loc.T("api-bad-request")))
+		return
+	}
+	rows, total, err := h.deps.DB.AdminInvitesFiltered(ctx, siteID(ctx), pageSize, (page-1)*pageSize, status)
 	if err != nil {
 		h.deps.log().Error("list invites", "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
@@ -90,14 +108,19 @@ func (h *ConsoleInvites) list(w http.ResponseWriter, r *http.Request, loc *i18n.
 	}
 	items := make(wikijson.Array, 0, len(rows))
 	for _, row := range rows {
+		var link string
+		if row.Delivery == "link" && row.ActivatedAt == nil {
+			link = base + acceptPrefix + row.UIDB64 + "/" + row.Token
+		}
 		var activatedAt any
 		if row.ActivatedAt != nil {
 			activatedAt = row.ActivatedAt.UTC().Format(time.RFC3339)
 		}
 		items = append(items, wikijson.Object{
 			{Key: "id", Value: row.ID},
-			{Key: "code", Value: row.Token},
-			{Key: "url", Value: base + acceptPrefix + row.UIDB64 + "/" + row.Token},
+			{Key: "url", Value: link},
+			{Key: "delivery", Value: row.Delivery},
+			{Key: "wikidot_name", Value: row.WikidotUsername},
 			{Key: "email", Value: row.Email},
 			{Key: "kind", Value: row.Kind},
 			{Key: "created_at", Value: row.CreatedAt.UTC().Format(time.RFC3339)},
@@ -105,86 +128,13 @@ func (h *ConsoleInvites) list(w http.ResponseWriter, r *http.Request, loc *i18n.
 			{Key: "activated_by", Value: row.ActivatedUsername},
 		})
 	}
-	body, err := wikijson.Marshal(wikijson.Object{{Key: "invites", Value: items}})
+	body, err := wikijson.Marshal(wikijson.Object{{Key: "invites", Value: items}, {Key: "more", Value: total > page*pageSize}})
 	if err != nil {
 		h.deps.log().Error("marshal invites", "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
 		return
 	}
 	writeJSON(w, http.StatusOK, body)
-}
-
-type inviteCreateBody struct {
-	Email string `json:"email"`
-}
-
-// create mints a single-use registration invite link for the given email,
-// following the same flow as the old admin's invite-link action.
-func (h *ConsoleInvites) create(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	current := consoleWriteSite(w, r, loc)
-	if current == nil {
-		return
-	}
-	if !h.deps.consoleAllowed(w, r, loc, perms.ManageUsers) {
-		return
-	}
-	raw, err := io.ReadAll(io.LimitReader(r.Body, maxParsed))
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
-		return
-	}
-	var body inviteCreateBody
-	if err := json.Unmarshal(raw, &body); err != nil {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
-		return
-	}
-	email := strings.TrimSpace(body.Email)
-	if email == "" {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-missing-email")))
-		return
-	}
-	ctx := r.Context()
-	if _, err := h.deps.DB.UserByEmail(ctx, email); err == nil {
-		writeJSON(w, http.StatusConflict, field("error", loc.T("api-email-taken")))
-		return
-	} else if !errors.Is(err, db.ErrNotFound) {
-		h.deps.log().Error("look up email", "err", err)
-		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
-		return
-	}
-	now := time.Now()
-	id, err := h.deps.DB.CreateInvitedUser(ctx, email, now)
-	if err != nil {
-		h.deps.log().Error("create invited user", "err", err)
-		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
-		return
-	}
-	minted := h.deps.Tokens.Make(token.InviteValue(id, false), now)
-	uid := base64.RawURLEncoding.EncodeToString([]byte(strconv.FormatInt(id, 10)))
-	by := auth.FromContext(ctx)
-	var owner *int64
-	if by != nil {
-		owner = &by.ID
-	}
-	linkID, err := h.deps.DB.CreateInviteLink(ctx, siteID(ctx), "register", "link",
-		email, "", minted, uid, owner, id, now)
-	if err != nil {
-		h.deps.log().Error("write invite link", "err", err)
-		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
-		return
-	}
-	logAdminAction(ctx, h.deps, db.AdminCreated, "invite-links", linkID, email)
-	url := h.deps.Trust.Scheme(r) + "://" + site.LinkHost(r.Context(), current.Domain) + acceptPrefix + uid + "/" + minted
-	out, err := wikijson.Marshal(wikijson.Object{
-		{Key: "ok", Value: true},
-		{Key: "url", Value: url},
-	})
-	if err != nil {
-		h.deps.log().Error("marshal invite", "err", err)
-		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
-		return
-	}
-	writeJSON(w, http.StatusOK, out)
 }
 
 type inviteRevokeBody struct {
@@ -195,32 +145,24 @@ func (h *ConsoleInvites) revoke(w http.ResponseWriter, r *http.Request, loc *i18
 	if consoleWriteSite(w, r, loc) == nil {
 		return
 	}
-	if !h.deps.consoleAllowed(w, r, loc, perms.ManageUsers) {
+	actor, _, ok := h.inviteGrants(w, r, loc, perms.ManageUsers)
+	if !ok {
 		return
 	}
-	raw, err := io.ReadAll(io.LimitReader(r.Body, maxParsed))
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
-		return
-	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1024)
 	var body inviteRevokeBody
-	if err := json.Unmarshal(raw, &body); err != nil || body.ID == 0 {
-		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
+	if decodeSubsite(r, &body) != nil || body.ID <= 0 {
+		writeJSON(w, 400, field("error", loc.T("api-bad-request")))
 		return
 	}
-	if err := h.deps.DB.DeleteInvite(r.Context(), siteID(r.Context()), body.ID); err != nil {
-		h.deps.log().Error("revoke invite", "id", body.ID, "err", err)
-		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
-		return
+	switch err := h.deps.DB.DeleteConsoleInvite(r.Context(), siteID(r.Context()), body.ID, actor, time.Now()); {
+	case errors.Is(err, db.ErrNotFound):
+		writeJSON(w, 404, field("error", loc.T("api-page-not-found")))
+	case err != nil:
+		writeJSON(w, 500, field("error", loc.T("api-internal-error")))
+	default:
+		writeJSON(w, 200, `{"ok":true}`)
 	}
-	logAdminAction(r.Context(), h.deps, db.AdminDeleted, "invite-links", body.ID, "")
-	okBody, err := wikijson.Marshal(wikijson.Object{{Key: "ok", Value: true}})
-	if err != nil {
-		h.deps.log().Error("marshal revoke invite", "err", err)
-		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
-		return
-	}
-	writeJSON(w, http.StatusOK, okBody)
 }
 
 func (h *ConsoleInvites) suspicious(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {

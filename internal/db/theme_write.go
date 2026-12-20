@@ -75,10 +75,17 @@ UPDATE web_theme SET name = $2, slug = $3, mode = $4, css = $5, external_url = $
 WHERE id = $1 AND site_id = $8`)
 
 func (d *DB) SaveTheme(ctx context.Context, siteID int64, t ThemeRow) (int64, error) {
+	return saveTheme(ctx, d.pool, siteID, t)
+}
+
+func saveTheme(ctx context.Context, q interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}, siteID int64, t ThemeRow) (int64, error) {
 	at := time.Now()
 	if t.ID == 0 {
 		var id int64
-		err := d.pool.QueryRow(ctx, qInsertTheme, t.Name, t.Slug, t.Mode, t.CSS, t.ExternalURL, at, siteID).Scan(&id)
+		err := q.QueryRow(ctx, qInsertTheme, t.Name, t.Slug, t.Mode, t.CSS, t.ExternalURL, at, siteID).Scan(&id)
 		if themeSlugTaken(err) {
 			return 0, ErrThemeSlugTaken
 		}
@@ -87,7 +94,7 @@ func (d *DB) SaveTheme(ctx context.Context, siteID int64, t ThemeRow) (int64, er
 		}
 		return id, nil
 	}
-	tag, err := d.pool.Exec(ctx, qUpdateTheme, t.ID, t.Name, t.Slug, t.Mode, t.CSS, t.ExternalURL, at, siteID)
+	tag, err := q.Exec(ctx, qUpdateTheme, t.ID, t.Name, t.Slug, t.Mode, t.CSS, t.ExternalURL, at, siteID)
 	if themeSlugTaken(err) {
 		return 0, ErrThemeSlugTaken
 	}

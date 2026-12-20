@@ -480,6 +480,7 @@ func (h *Handler) shellData(req *request, out body, canonical, navTop, navSide s
 		ComputedStyles:    out.styles,
 		NavTop:            navTop,
 		NavSide:           navSide,
+		WorksReader:       !site.IsSandbox(req.site),
 		Title:             out.title,
 		Content:           out.html,
 		Breadcrumbs:       crumbs,

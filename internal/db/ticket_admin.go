@@ -126,6 +126,20 @@ func (d *DB) ReviewTicket(ctx context.Context, siteID, id int64, status, notes, 
 	return tx.Commit(ctx)
 }
 
+// Clear the old decision without changing the reply,
+// notes or membership grants. Return false when there is nothing to reopen.
+var qReopenConsoleTicket = register("ReopenConsoleTicket", `
+UPDATE web_userticket SET status=$3, reviewed_at=NULL, reviewed_by_id=NULL
+WHERE site_id=$1 AND id=$2 AND status IN ($4,$5,$6)`)
+
+func (d *DB) ReopenConsoleTicket(ctx context.Context, siteID, id int64) (bool, error) {
+	result, err := d.pool.Exec(ctx, qReopenConsoleTicket, siteID, id, TicketPending, TicketApproved, TicketRejected, TicketClosed)
+	if err != nil {
+		return false, fmt.Errorf("reopen ticket %d: %w", id, err)
+	}
+	return result.RowsAffected() == 1, nil
+}
+
 type InviteRow struct {
 	ID                int64
 	Kind              string
@@ -142,9 +156,12 @@ type InviteRow struct {
 var qAdminInvites = register("AdminInvites", `
 SELECT id, kind, delivery, email, wikidot_username, token, uidb64,
        created_at, activated_at, activated_username
-FROM web_invitelink WHERE site_id = $3 ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2`)
+FROM web_invitelink WHERE site_id = $3
+AND ($4 = '' OR (activated_at IS NULL AND $4 = 'unused') OR (activated_at IS NOT NULL AND $4 = 'used'))
+ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2`)
 
-var qAdminInviteCount = register("AdminInviteCount", `SELECT count(*) FROM web_invitelink WHERE site_id = $1`)
+var qAdminInviteCount = register("AdminInviteCount", `SELECT count(*) FROM web_invitelink WHERE site_id = $1
+AND ($2 = '' OR (activated_at IS NULL AND $2 = 'unused') OR (activated_at IS NOT NULL AND $2 = 'used'))`)
 
 var qOpenInviteCount = register("OpenInviteCount", `
 SELECT count(*) FROM web_invitelink WHERE activated_at IS NULL AND site_id = $1`)
@@ -158,11 +175,15 @@ func (d *DB) OpenInviteCount(ctx context.Context, siteID int64) (int, error) {
 }
 
 func (d *DB) AdminInvites(ctx context.Context, siteID int64, limit, offset int) ([]InviteRow, int, error) {
+	return d.AdminInvitesFiltered(ctx, siteID, limit, offset, "")
+}
+
+func (d *DB) AdminInvitesFiltered(ctx context.Context, siteID int64, limit, offset int, status string) ([]InviteRow, int, error) {
 	var total int
-	if err := d.pool.QueryRow(ctx, qAdminInviteCount, siteID).Scan(&total); err != nil {
+	if err := d.pool.QueryRow(ctx, qAdminInviteCount, siteID, status).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count invite links: %w", err)
 	}
-	rows, err := d.pool.Query(ctx, qAdminInvites, limit, offset, siteID)
+	rows, err := d.pool.Query(ctx, qAdminInvites, limit, offset, siteID, status)
 	if err != nil {
 		return nil, 0, fmt.Errorf("list invite links: %w", err)
 	}

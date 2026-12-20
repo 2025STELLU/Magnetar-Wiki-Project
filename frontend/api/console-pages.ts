@@ -14,9 +14,9 @@ export interface ConsolePageDetail extends ConsolePage {
   can_delete: boolean
 }
 
-export async function listPages(q = '', offset = 0, signal?: AbortSignal) {
-  return await wFetch<{ pages: ConsolePage[]; total: number; can_manage_permissions: boolean }>(
-    `/pw-api/console/pages/list?q=${encodeURIComponent(q)}&offset=${offset}`,
+export async function listPages(q = '', offset = 0, signal?: AbortSignal, category = '') {
+  return await wFetch<{ pages: ConsolePage[]; total: number; can_manage_permissions: boolean; categories: string[]; can_batch: boolean }>(
+    `/pw-api/console/pages/list?q=${encodeURIComponent(q)}&offset=${offset}${category ? `&c=${encodeURIComponent(category)}` : ''}`,
     { signal },
   )
 }
@@ -26,6 +26,10 @@ export async function getPageDetail(name: string, signal?: AbortSignal) {
     `/pw-api/console/pages/detail?name=${encodeURIComponent(name)}`,
     { signal },
   )
+}
+
+export function getPageDetailByID(id: number, signal: AbortSignal) {
+  return wFetch<{ page: ConsolePageDetail }>(`/pw-api/console/pages/detail?id=${id}`, { signal, cache: 'no-store' })
 }
 
 export async function deletePage(name: string) {
@@ -78,5 +82,18 @@ export function previewPageAccess(page: PagePermissions, target: 'self' | 'guest
     mode: 'same-origin',
     signal,
     body: { page_id: page.page_id, revision: page.revision, ...selection },
+  })
+}
+
+
+export type PageBatchAction = 'index' | 'noindex' | 'revert' | 'delete'
+export type PageBatchState = 'ok' | 'unavailable' | 'no_history' | 'failed'
+
+export function applyPageBatch(action: PageBatchAction, pages: Pick<ConsolePage, 'id' | 'name'>[], steps: number) {
+  return wFetch<{ results: { id: number; state: PageBatchState }[] }>('/pw-api/console/pages/batch', {
+    method: 'POST',
+    sendJson: true,
+    cache: 'no-store',
+    body: { action, pages: pages.map(({ id, name }) => ({ id, name })), steps, confirmed: true },
   })
 }

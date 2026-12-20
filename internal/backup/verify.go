@@ -147,9 +147,18 @@ func checkFile(r *Report, body io.Reader, rel, want string) {
 func checkMigrations(r *Report, m Manifest) {
 	// Never restore a post-ACL archive as if every page had inherited its
 	// defaults just because both the copy and its manifest entry are absent.
-	_, hasRules := m.Tables["magnetar_article_acl"]
-	if slices.Contains(m.Migrations, "0030_article_acl.sql") != hasRules {
-		r.problem("magnetar_article_acl does not match the migration history")
+	for _, entry := range []struct{ migration, table string }{
+		{"0030_article_acl.sql", "magnetar_article_acl"},
+		{"0037_sandbox.sql", "magnetar_sandbox_public"},
+		{"0037_sandbox.sql", sandboxQuotaTable},
+		{"0038_page_dock.sql", "magnetar_page_dock"},
+	} {
+		if _, exists := m.Tables[entry.table]; slices.Contains(m.Migrations, entry.migration) != exists {
+			r.problem("%s does not match the migration history", entry.table)
+		}
+	}
+	if m.Site != "" && m.Tables[sandboxQuotaTable].Bytes != 0 {
+		r.problem("a site backup must not contain instance-wide sandbox quotas")
 	}
 	carried := map[string]bool{}
 	for _, name := range migrate.Names() {

@@ -2,7 +2,7 @@
     <div id="create-new-page" data-config="{{esc .Options}}"></div>
 {{else}}
     <section class="mw-missing" aria-labelledby="mw-missing-title">
-        <span class="mw-missing-code" aria-hidden="true">404</span>
+        <div class="mw-missing-index" aria-hidden="true"><span class="mw-missing-code">404</span><span class="mw-missing-line"></span></div>
         <h1 id="mw-missing-title">{{esc .Heading}}</h1>
         <p id="404-message" class="mw-missing-message">{{.Message}}</p>
         <div class="mw-missing-actions">

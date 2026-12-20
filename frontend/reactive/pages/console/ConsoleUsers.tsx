@@ -1,19 +1,24 @@
 import * as React from 'react'
 import { useEffect, useRef, useState } from 'react'
-import { ConsoleUserEntry, EMPTY_NAME_STYLE, getUserNameStyle, NameStyleConfig, saveUserNameStyle, searchConsoleUsers } from '~api/console'
+import { useLocation } from 'react-router-dom'
+import { EMPTY_NAME_STYLE, getUserNameStyle, NameStyleConfig, saveUserNameStyle } from '~api/console'
+import { ConsoleMemberSelection, getMemberSelection } from '~api/console-users'
 import useConstCallback from '~util/const-callback'
 import { t } from '~util/i18n'
 import { nameStyleProps } from '~util/user-view'
 import * as Styled from './Console.styles'
 import ConsoleMember from './ConsoleMember'
+import ConsoleUserDirectory from './ConsoleUserDirectory'
 
 const DIRECTIONS = ['to right', 'to left', 'to top', 'to bottom', 'to top right', 'to bottom right', 'to bottom left', 'to top left']
 
 const ConsoleUsers: React.FC = () => {
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState<ConsoleUserEntry[]>([])
-  const [searching, setSearching] = useState(false)
-  const [selected, setSelected] = useState<ConsoleUserEntry | null>(null)
+  const { search } = useLocation()
+  const userIDs = new URLSearchParams(search).getAll('id')
+  const rawUser = userIDs.length === 1 ? userIDs[0] : ''
+  const linkedID = /^[1-9][0-9]*$/.test(rawUser) ? Number(rawUser) : NaN
+  const [revision, setRevision] = useState(0)
+  const [selected, setSelected] = useState<ConsoleMemberSelection | null>(null)
   const [style, setStyle] = useState<NameStyleConfig>({ ...EMPTY_NAME_STYLE })
   const [useGradient, setUseGradient] = useState(false)
   const [styleLoading, setStyleLoading] = useState(false)
@@ -23,38 +28,7 @@ const ConsoleUsers: React.FC = () => {
   const [styleLoaded, setStyleLoaded] = useState(false)
   const request = useRef(0)
 
-  // 搜索框防抖300ms，输入满2个字符才触发搜索
-  useEffect(() => {
-    let current = true
-    const q = query.trim()
-    if (q.length < 2) {
-      setResults([])
-      setSearching(false)
-      return
-    }
-    setSearching(true)
-    const timer = setTimeout(() => {
-      searchConsoleUsers(q)
-        .then(resp => {
-          if (current) setResults(resp.users)
-        })
-        .catch(() => {
-          if (current) {
-            setResults([])
-            setNotice({ kind: 'error', text: t('console.users.search_failed') })
-          }
-        })
-        .finally(() => {
-          if (current) setSearching(false)
-        })
-    }, 300)
-    return () => {
-      current = false
-      clearTimeout(timer)
-    }
-  }, [query])
-
-  const pickUser = useConstCallback((u: ConsoleUserEntry) => {
+  const pickUser = useConstCallback((u: ConsoleMemberSelection) => {
     if (saving || memberBusy || (selected?.id === u.id && styleLoaded)) return
     const id = ++request.current
     setStyleLoaded(false)
@@ -76,6 +50,27 @@ const ConsoleUsers: React.FC = () => {
         if (request.current === id) setStyleLoading(false)
       })
   })
+
+  useEffect(() => {
+    if (!Number.isSafeInteger(linkedID)) return
+    const controller = new AbortController()
+    const generation = ++request.current
+    // Never leave another account's live form visible under a new bookmark.
+    setSelected(null)
+    setStyleLoading(false)
+    setStyleLoaded(false)
+    setNotice(null)
+    getMemberSelection(linkedID, controller.signal)
+      .then(user => {
+        if (!controller.signal.aborted && request.current === generation && user.id === linkedID) pickUser(user)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted && request.current === generation) {
+          setNotice({ kind: 'error', text: t('console.users.detail_failed') })
+        }
+      })
+    return () => controller.abort()
+  }, [linkedID, pickUser])
 
   const set = useConstCallback((patch: Partial<NameStyleConfig>) => {
     setStyle(prev => ({ ...prev, ...patch }))
@@ -119,37 +114,7 @@ const ConsoleUsers: React.FC = () => {
       <Styled.Desc>{t('console.users.desc')}</Styled.Desc>
       {notice && <Styled.Notice $kind={notice.kind === 'ok' ? 'ok' : undefined}>{notice.text}</Styled.Notice>}
 
-      <Styled.Field>
-        <Styled.Label htmlFor="console-user-find">{t('console.users.search_label')}</Styled.Label>
-        <Styled.Input id="console-user-find" value={query} placeholder={t('console.users.search_placeholder')} onChange={e => setQuery(e.target.value)} />
-      </Styled.Field>
-
-      {searching && <Styled.Loading>{t('console.users.searching')}</Styled.Loading>}
-      {!searching && query.trim().length >= 2 && results.length === 0 && <Styled.Desc>{t('console.users.no_results')}</Styled.Desc>}
-      {results.length > 0 && (
-        <Styled.Table>
-          <tbody>
-            {results.map(u => (
-              <tr key={u.id} onClick={() => pickUser(u)} style={{ cursor: 'pointer', background: selected?.id === u.id ? '#f0f6ff' : undefined }}>
-                <td>
-                  <button
-                    type="button"
-                    disabled={saving || memberBusy}
-                    onClick={e => {
-                      e.stopPropagation()
-                      pickUser(u)
-                    }}
-                  >
-                    <strong>{u.username}</strong>
-                  </button>
-                  {u.display_name && u.display_name !== u.username && <span style={{ marginLeft: 8, color: '#888' }}>{u.display_name}</span>}
-                </td>
-                <td>Lv{u.level}</td>
-              </tr>
-            ))}
-          </tbody>
-        </Styled.Table>
-      )}
+      <ConsoleUserDirectory disabled={saving || memberBusy} selectedId={selected?.id} revision={revision} select={pickUser} />
 
       {selected && (
         <>
@@ -159,9 +124,13 @@ const ConsoleUsers: React.FC = () => {
             user={selected}
             busy={saving || memberBusy}
             setBusy={setMemberBusy}
+            {...{ onIdentityChanged: (change: { action: string; value?: string }) => {
+              if (change.action === 'username' && change.value) setSelected({ ...selected, username: change.value })
+              setRevision(n => n + 1)
+            } }}
             onProfile={display_name => {
               setSelected({ ...selected, display_name })
-              setResults(prev => prev.map(u => (u.id === selected.id ? { ...u, display_name } : u)))
+              setRevision(n => n + 1)
             }}
           />
           {styleLoading ? (

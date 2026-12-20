@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -36,9 +37,13 @@ type RestoreResult struct {
 
 var ErrNotEmpty = errors.New("the database already holds data")
 
+const sandboxQuotaTable = "magnetar_sandbox_quota"
+
 // The migrations fill these before anyone uses the database, so rows in them
-// alone leave nothing to replace or keep.
+// alone leave nothing to replace or keep. Mutable sandbox quotas need
+// the factory-default comparison below.
 var seeded = map[string]bool{
+	sandboxQuotaTable:      true,
 	"auth_permission":      true,
 	"django_content_type":  true,
 	"magnetar_update":      true,
@@ -115,7 +120,7 @@ func Restore(ctx context.Context, name string, opts RestoreOptions) (RestoreResu
 	}
 	// The baseline seeds permissions, content types and the built-in roles, and
 	// the backup carries its own copy of all of them.
-	if err := emptyEverything(ctx, tx); err != nil {
+	if err := emptyEverything(ctx, tx, m.Site != ""); err != nil {
 		return out, err
 	}
 	keys, err := db.LiftForeignKeys(ctx, tx)
@@ -156,10 +161,15 @@ func Restore(ctx context.Context, name string, opts RestoreOptions) (RestoreResu
 	return out, nil
 }
 
-func emptyEverything(ctx context.Context, tx pgx.Tx) error {
+func emptyEverything(ctx context.Context, tx pgx.Tx, oneSite bool) error {
 	tables, err := db.BackupTables(ctx, tx.Conn())
 	if err != nil {
 		return err
+	}
+	if oneSite {
+		// The archive leaves these behind. Keep the values just seeded by the
+		// migrations rather than importing another operator's quotas.
+		tables = slices.DeleteFunc(tables, func(name string) bool { return name == sandboxQuotaTable })
 	}
 	return db.TruncateAll(ctx, tx, tables)
 }
@@ -193,6 +203,20 @@ func readyToRestore(ctx context.Context, conn *pgx.Conn, m Manifest, opts Restor
 	full, err := db.NonEmptyTables(ctx, conn, used)
 	if err != nil {
 		return false, err
+	}
+	if slices.Contains(tables, sandboxQuotaTable) {
+		// Migration 0037 starts with these ten rows. The level constraint
+		// and primary key make the ordered array an exact comparison;
+		// changed quotas, including missing rows, are operator data.
+		var changed bool
+		err := conn.QueryRow(ctx, `SELECT array_agg(pages ORDER BY level)
+			IS DISTINCT FROM ARRAY[2,3,5,8,8,12,12,20,20,20] FROM magnetar_sandbox_quota`).Scan(&changed)
+		if err != nil {
+			return false, fmt.Errorf("check whether sandbox quotas are still at their defaults: %w", err)
+		}
+		if changed {
+			full = append(full, sandboxQuotaTable)
+		}
 	}
 	// A site archive is not a merge: rebuilding the schema would remove
 	// every other wiki. Force is only valid for whole-instance backups.
@@ -235,8 +259,12 @@ func emptySiteTarget(root string) error {
 }
 
 func loadTables(ctx context.Context, tx pgx.Tx, name string, m Manifest, out func(string)) (int64, error) {
-	// The references are off while this runs, so the tables can arrive in any
-	// order and this stays one pass.
+	// Foreign keys are temporarily off, but the universe checks intentionally
+	// remain on. They look up web_site and web_article during COPY, so hold
+	// their input until the regular tables are in (even in older archives).
+	universeOrder := []string{"magnetar_work", "magnetar_series", "magnetar_series_entry"}
+	deferred := staging{paths: map[string]string{}}
+	defer deferred.remove()
 	file, err := os.Open(name)
 	if err != nil {
 		return 0, err
@@ -251,6 +279,13 @@ func loadTables(ctx context.Context, tx pgx.Tx, name string, m Manifest, out fun
 
 	var total int64
 	done := 0
+	load := func(r io.Reader, table string) error {
+		done++
+		report(out, fmt.Sprintf("[%d/%d] %s", done, len(m.Tables), table))
+		rows, err := db.CopyIn(ctx, tx, r, table)
+		total += rows
+		return err
+	}
 	tr := tar.NewReader(zip)
 	for {
 		head, err := tr.Next()
@@ -267,13 +302,38 @@ func loadTables(ctx context.Context, tx pgx.Tx, name string, m Manifest, out fun
 			continue
 		}
 		table := strings.TrimSuffix(path.Base(head.Name), dataSuffix)
-		done++
-		report(out, fmt.Sprintf("[%d/%d] %s", done, len(m.Tables), table))
-		rows, err := db.CopyIn(ctx, tx, tr, table)
-		if err != nil {
+		if head.Size > 0 && slices.Contains(universeOrder, table) {
+			if deferred.paths[table] != "" {
+				return total, fmt.Errorf("duplicate data for %s", table)
+			}
+			spool, err := os.CreateTemp("", "pwbak-restore-*")
+			if err != nil {
+				return total, fmt.Errorf("stage %s for restore: %w", table, err)
+			}
+			deferred.paths[table] = spool.Name()
+			_, err = io.Copy(spool, tr)
+			if err := errors.Join(err, spool.Close()); err != nil {
+				return total, fmt.Errorf("stage %s for restore: %w", table, err)
+			}
+			continue
+		}
+		if err := load(tr, table); err != nil {
 			return total, err
 		}
-		total += rows
+	}
+	for _, table := range universeOrder {
+		at := deferred.paths[table]
+		if at == "" {
+			continue
+		}
+		f, err := os.Open(at)
+		if err != nil {
+			return total, fmt.Errorf("read staged data for %s: %w", table, err)
+		}
+		err = load(f, table)
+		if err := errors.Join(err, f.Close()); err != nil {
+			return total, err
+		}
 	}
 	return total, nil
 }

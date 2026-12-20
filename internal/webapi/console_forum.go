@@ -78,6 +78,8 @@ func (h *ConsoleForum) list(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 			{Key: "id", Value: c.ID},
 			{Key: "name", Value: c.Name},
 			{Key: "description", Value: c.Description},
+			{Key: "order", Value: c.Order},
+			{Key: "is_for_comments", Value: c.IsForComments},
 		})
 	}
 	sectionItems := make(wikijson.Array, 0, len(sections))
@@ -90,6 +92,9 @@ func (h *ConsoleForum) list(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 			{Key: "id", Value: s.ID},
 			{Key: "name", Value: s.Name},
 			{Key: "description", Value: s.Description},
+			{Key: "order", Value: s.Order},
+			{Key: "is_hidden", Value: s.IsHidden},
+			{Key: "is_hidden_for_users", Value: s.IsHiddenForUser},
 			{Key: "categories", Value: cats},
 		})
 	}
@@ -105,9 +110,12 @@ func (h *ConsoleForum) list(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 }
 
 type forumSectionSaveBody struct {
-	ID          *int64 `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	ID              *int64 `json:"id"`
+	Name            string `json:"name"`
+	Description     string `json:"description"`
+	Order           *int32 `json:"order"`
+	IsHidden        *bool  `json:"is_hidden"`
+	IsHiddenForUser *bool  `json:"is_hidden_for_users"`
 }
 
 func (h *ConsoleForum) saveSection(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
@@ -145,10 +153,18 @@ func (h *ConsoleForum) saveSection(w http.ResponseWriter, r *http.Request, loc *
 			return
 		}
 	}
-	// Name/description are the console-editable fields; order and
-	// visibility flags keep their stored values.
 	row.Name = body.Name
 	row.Description = body.Description
+	// Clients from before the fields were editable still preserve existing values.
+	if body.Order != nil {
+		row.Order = int(*body.Order)
+	}
+	if body.IsHidden != nil {
+		row.IsHidden = *body.IsHidden
+	}
+	if body.IsHiddenForUser != nil {
+		row.IsHiddenForUser = *body.IsHiddenForUser
+	}
 	if err := h.deps.DB.SaveForumSection(ctx, site, row); err != nil {
 		h.deps.log().Error("save forum section", "name", body.Name, "err", err)
 		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
@@ -194,10 +210,12 @@ func (h *ConsoleForum) deleteSection(w http.ResponseWriter, r *http.Request, loc
 }
 
 type forumCategorySaveBody struct {
-	ID          *int64 `json:"id"`
-	SectionID   int64  `json:"section_id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	ID            *int64 `json:"id"`
+	SectionID     int64  `json:"section_id"`
+	Name          string `json:"name"`
+	Description   string `json:"description"`
+	Order         *int32 `json:"order"`
+	IsForComments *bool  `json:"is_for_comments"`
 }
 
 func (h *ConsoleForum) saveCategory(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
@@ -242,6 +260,12 @@ func (h *ConsoleForum) saveCategory(w http.ResponseWriter, r *http.Request, loc 
 	row.SectionID = body.SectionID
 	row.Name = body.Name
 	row.Description = body.Description
+	if body.Order != nil {
+		row.Order = int(*body.Order)
+	}
+	if body.IsForComments != nil {
+		row.IsForComments = *body.IsForComments
+	}
 	if err := h.deps.DB.SaveForumCategory(ctx, site, row); err != nil {
 		h.deps.log().Error("save forum category", "name", body.Name, "err", err)
 		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))

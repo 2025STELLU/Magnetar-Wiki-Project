@@ -92,7 +92,7 @@ func (h *ConsoleForumPosts) list(w http.ResponseWriter, r *http.Request, loc *i1
 	if n, err := strconv.Atoi(q.Get("offset")); err == nil && n >= 0 {
 		offset = n
 	}
-	rows, total, err := h.deps.DB.AdminForumPosts(r.Context(), siteID(r.Context()), query, categoryID, limit, offset)
+	rows, total, err := h.deps.DB.AdminForumPosts(r.Context(), siteID(r.Context()), query, categoryID, q.Get("comments") != "off", limit, offset)
 	if err != nil {
 		h.deps.log().Error("list forum posts", "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
@@ -153,6 +153,7 @@ func (h *ConsoleForumPosts) detail(w http.ResponseWriter, r *http.Request, loc *
 		{Key: "title", Value: p.Thread},
 		{Key: "author", Value: p.Author},
 		{Key: "category", Value: p.Category},
+		{Key: "thread_id", Value: p.ThreadID},
 		{Key: "summary", Value: p.Summary},
 		{Key: "post_count", Value: p.PostCount},
 		{Key: "locked", Value: p.Locked},

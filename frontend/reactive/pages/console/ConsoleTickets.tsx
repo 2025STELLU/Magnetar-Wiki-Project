@@ -1,5 +1,6 @@
 import * as React from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   ConsoleTicket,
   ConsoleTicketDetail,
@@ -36,7 +37,17 @@ function formatTime(iso: string): string {
 const ConsoleTickets: React.FC = () => {
   const { consoleTicketKinds } = useConfigContext()
   const kinds = KINDS.filter(k => consoleTicketKinds?.includes(k))
-  const [kind, setKind] = useState<TicketKind>(kinds[0])
+  const [params] = useSearchParams()
+  const paramKind = params.get('type')
+  const linkKind = KINDS.find(k => k === paramKind)
+  const paramID = params.get('id')
+  const linkID = paramID && /^[1-9][0-9]*$/.test(paramID) ? Number(paramID) : NaN
+  const allowedLinkKind = linkKind && kinds.includes(linkKind) ? linkKind : undefined
+  const canOpenLink = !!allowedLinkKind && Number.isSafeInteger(linkID)
+  const [activeLink, setActiveLink] = useState(params.toString())
+  const detailRequest = useRef(0)
+  const listRequest = useRef(0)
+  const [kind, setKind] = useState<TicketKind>(allowedLinkKind ?? kinds[0])
   const [status, setStatus] = useState<TicketStatus>('pending')
   const [tickets, setTickets] = useState<ConsoleTicket[]>([])
   const [total, setTotal] = useState(0)
@@ -52,25 +63,25 @@ const ConsoleTickets: React.FC = () => {
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
   const loadList = useConstCallback((k: TicketKind, s: TicketStatus, off: number) => {
+    const request = ++listRequest.current
     setLoading(true)
-    setNotice(null)
     listTickets(k, s, off)
       .then(resp => {
+        if (request !== listRequest.current) return
         setTickets(resp.items)
         setTotal(resp.total)
       })
-      .catch(() => setNotice({ kind: 'error', text: t('console.tickets.load_failed') }))
-      .finally(() => setLoading(false))
+      .catch(() => { if (request === listRequest.current) setNotice({ kind: 'error', text: t('console.tickets.load_failed') }) })
+      .finally(() => { if (request === listRequest.current) setLoading(false) })
   })
 
   useEffect(() => {
     setOffset(0)
-    setSelectedId(null)
-    setDetail(null)
     if (kind) loadList(kind, status, 0)
   }, [kind, status, loadList])
 
   const pickTicket = useConstCallback((id: number) => {
+    const request = ++detailRequest.current
     setSelectedId(id)
     setDetail(null)
     setNote('')
@@ -80,18 +91,47 @@ const ConsoleTickets: React.FC = () => {
     setDetailLoading(true)
     getTicketDetail(id)
       .then(resp => {
+        if (request !== detailRequest.current) return
         setDetail(resp.ticket)
         setNote(resp.ticket.admin_notes || '')
         setReplyText(resp.ticket.reply || '')
       })
-      .catch(() => setNotice({ kind: 'error', text: t('console.tickets.detail_failed') }))
-      .finally(() => setDetailLoading(false))
+      .catch(() => { if (request === detailRequest.current) setNotice({ kind: 'error', text: t('console.tickets.detail_failed') }) })
+      .finally(() => { if (request === detailRequest.current) setDetailLoading(false) })
   })
+
+  useEffect(() => {
+    if (!canOpenLink || !linkKind) return
+    setKind(linkKind)
+    pickTicket(linkID)
+    return () => { detailRequest.current++ }
+  }, [canOpenLink, linkKind, linkID, pickTicket])
+
+  const dismissTicket = useConstCallback(() => {
+    detailRequest.current++
+    setSelectedId(null)
+    setDetail(null)
+    setDetailLoading(false)
+  })
+
+  useEffect(() => {
+    const next = params.toString()
+    if (next === activeLink) return
+    setActiveLink(next)
+    if (!canOpenLink) {
+      dismissTicket()
+      if (allowedLinkKind) {
+        setKind(allowedLinkKind)
+        setStatus('pending')
+      }
+    }
+  }, [params, activeLink, canOpenLink, allowedLinkKind, dismissTicket])
 
   const refreshDetail = useConstCallback(async (id: number) => {
     try {
+      const request = detailRequest.current
       const resp = await getTicketDetail(id)
-      setDetail(resp.ticket)
+      if (request === detailRequest.current) setDetail(resp.ticket)
     } catch {
       // 列表已刷新，详情刷新失败不打扰
     }
@@ -115,9 +155,9 @@ const ConsoleTickets: React.FC = () => {
     if (selectedId == null || busy) return
     setBusy(true)
     try {
-      const rid = roleId.trim() === '' ? undefined : Number(roleId)
+      const rid = action === 'approve' && roleId.trim() !== '' ? Number(roleId) : undefined
       await handleTicket(selectedId, action, note, rid)
-      setNotice({ kind: 'ok', text: t('console.tickets.handle_ok') })
+      setNotice({ kind: 'ok', text: t(action === 'reopen' ? 'console.tickets.reopened' : 'console.tickets.handle_ok') })
       loadList(kind, status, offset)
       await refreshDetail(selectedId)
     } catch {
@@ -129,8 +169,7 @@ const ConsoleTickets: React.FC = () => {
 
   const goPage = useConstCallback((next: number) => {
     setOffset(next)
-    setSelectedId(null)
-    setDetail(null)
+    dismissTicket()
     loadList(kind, status, next)
   })
 
@@ -147,7 +186,7 @@ const ConsoleTickets: React.FC = () => {
         {kinds.map(k => (
           <Styled.Button
             key={k}
-            onClick={() => setKind(k)}
+            onClick={() => { dismissTicket(); setKind(k) }}
             style={kind === k ? undefined : { background: '#999' }}
           >
             {t(`console.tickets.tab_${k}`)}
@@ -159,7 +198,7 @@ const ConsoleTickets: React.FC = () => {
         {STATUSES.map(s => (
           <Styled.Button
             key={s}
-            onClick={() => setStatus(s)}
+            onClick={() => { dismissTicket(); setStatus(s) }}
             style={status === s ? undefined : { background: '#999' }}
           >
             {s === 'all' ? t('console.tickets.status_all') : statusLabel(s)}
@@ -294,15 +333,13 @@ const ConsoleTickets: React.FC = () => {
                 />
               </Styled.Field>
 
-              {isApplication && (
+              {isApplication && !!detail.grantable_roles?.length && (
                 <Styled.Field>
-                  <Styled.Label>{t('console.tickets.role_id_label')}</Styled.Label>
-                  <Styled.Input
-                    value={roleId}
-                    placeholder={t('console.tickets.role_id_placeholder')}
-                    onChange={e => setRoleId(e.target.value.replace(/[^0-9]/g, ''))}
-                    style={{ width: 160 }}
-                  />
+                  <Styled.Label htmlFor="ticket-grant-role">{t('console.tickets.grant_role')}</Styled.Label>
+                  <select id="ticket-grant-role" value={roleId} onChange={e => setRoleId(e.target.value)} disabled={busy}>
+                    <option value="">{t('console.tickets.no_new_role')}</option>
+                    {detail.grantable_roles.map(role => <option key={role.id} value={role.id}>{role.name}</option>)}
+                  </select>
                 </Styled.Field>
               )}
 
@@ -316,6 +353,11 @@ const ConsoleTickets: React.FC = () => {
                       {t('console.tickets.reject')}
                     </Styled.Button>
                   </>
+                )}
+                {detail.status !== 'pending' && (
+                  <Styled.Button onClick={() => onHandle('reopen')} disabled={busy}>
+                    {t('console.tickets.reopen')}
+                  </Styled.Button>
                 )}
                 <Styled.Button onClick={() => onHandle('close')} disabled={busy} style={{ background: '#999' }}>
                   {t('console.tickets.close')}

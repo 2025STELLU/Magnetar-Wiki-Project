@@ -1,4 +1,5 @@
 import { wFetch } from '../util/fetch-util'
+import type { AdminLogEntry } from './console-adminlog'
 
 export type ConsoleMailStatus = 'tls-configured' | 'disabled' | 'invalid'
 
@@ -8,7 +9,21 @@ export interface ConsoleOverview {
   articles?: number
   pending_reports?: number
   pending_tickets?: number
+  pending_applications?: number
+  open_invites?: number
   tools: string[]
+  site_summary?: { title: string; home_page: string; language: string; time_zone: string; rating_mode: string; tag_policy: string }
+  recent_actions?: AdminLogEntry[]
+  recent_changes?: {
+    title: string
+    page: string
+    author: string
+    profile: string
+    revision: number
+    comment: string
+    flags: { id: string; label: string }[]
+    at: string
+  }[]
   edit_pages: Partial<Record<'home' | 'top' | 'side', string>>
 }
 

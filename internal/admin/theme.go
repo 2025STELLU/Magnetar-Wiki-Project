@@ -3,7 +3,6 @@ package admin
 import (
 	"errors"
 	"net/http"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -11,9 +10,9 @@ import (
 	"github.com/2025STELLU/MagnetarWiki/internal/csrf"
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
-	"github.com/2025STELLU/MagnetarWiki/internal/paths"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
 	"github.com/2025STELLU/MagnetarWiki/internal/site"
+	"github.com/2025STELLU/MagnetarWiki/internal/themecss"
 )
 
 const themeSlug = "themes"
@@ -172,20 +171,7 @@ func (h *Handler) checkTheme(loc *i18n.Localizer, row db.ThemeRow) string {
 }
 
 func (h *Handler) writeThemeCSS(siteSlug string, row db.ThemeRow) error {
-	if row.Mode != db.ThemeInline || row.Slug == "" {
-		return nil
-	}
-	jail := paths.In(h.deps.Files)
-	dir := filepath.Join(h.deps.Files, "theme", siteSlug)
-	if err := jail.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	target := filepath.Join(dir, row.Slug+".css")
-	tmp := target + ".tmp"
-	if err := jail.WriteFile(tmp, []byte(row.CSS), 0o644); err != nil {
-		return err
-	}
-	return jail.Rename(tmp, target)
+	return themecss.Publish(h.deps.Files, siteSlug, row)
 }
 
 func notFound(w http.ResponseWriter) {

@@ -25,6 +25,15 @@ func TestThemeURLOfInlineTheme(t *testing.T) {
 	}
 }
 
+func TestThemeURLChangesBetweenSameSecondEdits(t *testing.T) {
+	theme := &db.Theme{Slug: "night", Mode: db.ThemeInline, UpdatedAt: time.Unix(1700000000, 1000)}
+	before := ThemeURL(theme)
+	theme.UpdatedAt = theme.UpdatedAt.Add(time.Microsecond)
+	if before == ThemeURL(theme) {
+		t.Fatal("second edit reused immutable CSS URL")
+	}
+}
+
 func TestThemeURLOfExternalTheme(t *testing.T) {
 	theme := &db.Theme{Slug: "dark", Mode: db.ThemeExternal, ExternalURL: "  https://cdn.example/x.css  "}
 	want := "https://cdn.example/x.css"

@@ -17,6 +17,7 @@ import (
 	"github.com/2025STELLU/MagnetarWiki/internal/csrf"
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
+	"github.com/2025STELLU/MagnetarWiki/internal/mail"
 	"github.com/2025STELLU/MagnetarWiki/internal/module"
 	"github.com/2025STELLU/MagnetarWiki/internal/page"
 	"github.com/2025STELLU/MagnetarWiki/internal/pagerender"
@@ -24,6 +25,7 @@ import (
 	"github.com/2025STELLU/MagnetarWiki/internal/renderer"
 	"github.com/2025STELLU/MagnetarWiki/internal/roles"
 	"github.com/2025STELLU/MagnetarWiki/internal/site"
+	"github.com/2025STELLU/MagnetarWiki/internal/static"
 	"github.com/2025STELLU/MagnetarWiki/internal/token"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikijson"
 )
@@ -41,14 +43,15 @@ const (
 const maxParsed = 1 << 20
 
 type Deps struct {
-	DB     *db.DB
-	Tokens token.Generator
-	Trust  *proxyheader.Trust
-	Engine renderer.Renderer
-	Bundle *i18n.Bundle
-	Icons  roles.IconLoader
-	Files  string
-	Log    *slog.Logger
+	DB          *db.DB
+	Tokens      token.Generator
+	Trust       *proxyheader.Trust
+	Engine      renderer.Renderer
+	Bundle      *i18n.Bundle
+	Icons       roles.IconLoader
+	ThemeAssets *static.Assets
+	Files       string
+	Log         *slog.Logger
 
 	// Empty disables platform subsite management; never default to a request host.
 	SubsiteBase string
@@ -57,6 +60,7 @@ type Deps struct {
 
 	// Safe installation-wide classification captured at startup, not a transport or credentials.
 	PlatformMailStatus ConsoleMailStatus
+	Mail               mail.Sender
 
 	// Zero means no ceiling at all, which is what an unconfigured site gets.
 	SoftLimit int64

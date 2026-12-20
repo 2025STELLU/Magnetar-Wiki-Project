@@ -15,7 +15,6 @@ import (
 	"github.com/2025STELLU/MagnetarWiki/internal/password"
 	"github.com/2025STELLU/MagnetarWiki/internal/shell"
 	"github.com/2025STELLU/MagnetarWiki/internal/site"
-	"github.com/2025STELLU/MagnetarWiki/internal/token"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikidot"
 )
 
@@ -45,6 +44,10 @@ func (h *AcceptHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
 		return
 	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	// Keep form POSTs same-origin while preventing off-site referrers.
+	// Chromium sends Origin: null for form POSTs from a no-referrer page.
+	w.Header().Set("Referrer-Policy", "same-origin")
 	ctx := r.Context()
 	current := site.FromContext(ctx)
 	if current == nil {
@@ -128,12 +131,19 @@ func (h *AcceptHandler) invited(r *http.Request, uid, secret string) (*db.User, 
 	if err != nil {
 		return nil, err
 	}
-	used, err := h.deps.DB.TokenUsed(ctx, secret)
+	created, err := h.deps.DB.LiveInvite(ctx, siteID(ctx), id, secret)
+	if errors.Is(err, db.ErrNotFound) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
-	if used || !h.deps.Tokens.Check(secret, token.InviteValue(user.ID, user.IsActive), time.Now()) {
+	if !h.deps.Tokens.CheckPersistedInvite(secret, id, user.IsActive, created, time.Now()) {
 		return nil, nil
+	}
+	used, err := h.deps.DB.TokenUsed(ctx, secret)
+	if err != nil || used {
+		return nil, err
 	}
 	return user, nil
 }
@@ -195,13 +205,11 @@ func (h *AcceptHandler) accept(w http.ResponseWriter, r *http.Request, loc *i18n
 		return false, err
 	}
 
-	if err := h.deps.DB.ActivateUser(ctx, invited.ID, name, display, hash); err != nil {
-		return false, err
-	}
-	if err := h.deps.DB.MarkTokenUsed(ctx, secret, true); err != nil {
-		return false, err
-	}
-	if err := h.deps.DB.ActivateInviteLink(ctx, secret, name, time.Now()); err != nil {
+	if err := h.deps.DB.AcceptSiteInvitation(ctx, siteID(ctx), invited.ID, secret, name, display, hash, time.Now()); err != nil {
+		if errors.Is(err, db.ErrNotFound) || errors.Is(err, db.ErrConsoleInviteEmailTaken) {
+			form.Error, form.Fatal = loc.T("accept.error-invalid"), true
+			return false, nil
+		}
 		return false, err
 	}
 	if err := h.deps.welcome(ctx, invited.ID); err != nil {

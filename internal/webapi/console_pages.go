@@ -12,6 +12,7 @@ import (
 	"github.com/2025STELLU/MagnetarWiki/internal/auth"
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/i18n"
+	"github.com/2025STELLU/MagnetarWiki/internal/pageconfig"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
 	"github.com/2025STELLU/MagnetarWiki/internal/repo"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikijson"
@@ -50,6 +51,8 @@ func (h *ConsolePages) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.list(w, r, loc)
 	case head == "detail" && r.Method == http.MethodGet:
 		h.detail(w, r, loc)
+	case rest == "batch" && r.Method == http.MethodPost:
+		h.batch(w, r, loc)
 	case head == "delete" && r.Method == http.MethodPost:
 		h.delete(w, r, loc)
 	default:
@@ -58,10 +61,23 @@ func (h *ConsolePages) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ConsolePages) checkedPage(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer, name, need string) (*db.Article, perms.Set) {
+	return h.checkedPageBound(w, r, loc, name, need, 0)
+}
+
+// Bound checks a bookmark resolved by ID using the same rules as the name
+// endpoint, and verifies the name still resolves to the originally read ID.
+func (h *ConsolePages) checkedPageBound(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer, name, need string, expectedID int64) (*db.Article, perms.Set) {
 	ctx := r.Context()
 	if auth.FromContext(ctx) == nil {
 		writeJSON(w, http.StatusUnauthorized, field("error", loc.T("api-login-required")))
 		return nil, perms.Set{}
+	}
+	refuse := func() {
+		if expectedID > 0 {
+			writeJSON(w, http.StatusNotFound, field("error", loc.T("api-page-not-found")))
+		} else {
+			writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
+		}
 	}
 	// Check visibility before looking up the page, including when the
 	// requested name doesn't exist. Mutation grants must wait for the ACL.
@@ -72,14 +88,22 @@ func (h *ConsolePages) checkedPage(w http.ResponseWriter, r *http.Request, loc *
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
 		return nil, perms.Set{}
 	}
-	subject, grants, ok := h.deps.consoleAccess(w, r, loc, object, perms.ViewArticles)
+	subject, grants, ok := h.deps.consoleAccess(w, r, loc, object)
 	if !ok {
+		return nil, perms.Set{}
+	}
+	if !grants.Has(perms.ViewArticles) {
+		refuse()
 		return nil, perms.Set{}
 	}
 	article, err := h.deps.DB.ArticleByName(ctx, siteID(ctx), name)
 	if err != nil && !errors.Is(err, db.ErrNotFound) {
 		h.deps.log().Error("read console page", "name", name, "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
+		return nil, perms.Set{}
+	}
+	if expectedID > 0 && (article == nil || article.ID != expectedID) {
+		refuse()
 		return nil, perms.Set{}
 	}
 	if article != nil {
@@ -92,7 +116,7 @@ func (h *ConsolePages) checkedPage(w http.ResponseWriter, r *http.Request, loc *
 		grants = perms.Resolve(subject, object)
 	}
 	if !grants.Has(perms.ViewArticles) || !grants.Has(need) {
-		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
+		refuse()
 		return nil, perms.Set{}
 	}
 	if article == nil {
@@ -120,7 +144,8 @@ func pageListJSON(rows []db.AdminPageRow, total int) wikijson.Object {
 }
 
 func (h *ConsolePages) list(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	held, ok := h.deps.consoleGrants(w, r, loc, nil, perms.ViewArticles)
+	w.Header().Set("Cache-Control", "private, no-store")
+	subject, held, ok := h.deps.consoleAccess(w, r, loc, nil, perms.ViewArticles)
 	if !ok {
 		return
 	}
@@ -128,18 +153,13 @@ func (h *ConsolePages) list(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
 		return
 	}
-	var hidden []string
-	if !held.All() {
-		var err error
-		hidden, err = repo.HiddenCategories(r.Context(), h.deps.DB, auth.FromContext(r.Context()))
-		if err != nil {
-			h.deps.log().Error("resolve console page visibility", "err", err)
-			writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
-			return
-		}
-	}
 	q := r.URL.Query()
 	query := strings.TrimSpace(q.Get("q"))
+	category := strings.TrimSpace(q.Get("c"))
+	if len(category) > 128 {
+		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
+		return
+	}
 	limit := 20
 	if n, err := strconv.Atoi(q.Get("limit")); err == nil && n > 0 && n <= 100 {
 		limit = n
@@ -148,16 +168,57 @@ func (h *ConsolePages) list(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 	if n, err := strconv.Atoi(q.Get("offset")); err == nil && n >= 0 {
 		offset = n
 	}
-	rows, total, err := h.deps.DB.ConsoleVisiblePages(r.Context(), siteID(r.Context()), query, hidden, limit, offset)
-	if err != nil {
-		h.deps.log().Error("list pages", "err", err)
+	ctx := r.Context()
+	sid := siteID(ctx)
+	report := func(message string, err error) {
+		h.deps.log().Error(message, "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
+	}
+
+	names, err := h.deps.DB.ConsolePageCategoryNames(ctx, sid)
+	if err != nil {
+		report("list console page categories", err)
 		return
 	}
-	body, err := wikijson.Marshal(append(pageListJSON(rows, total), wikijson.Field{Key: "can_manage_permissions", Value: held.Has(perms.ManagePermissions)}))
+	resolver := repo.NewPerms(ctx, h.deps.DB)
+	var hidden []string
+	choices := make(wikijson.Array, 0, len(names))
+	for _, name := range names {
+		if !held.All() {
+			object, err := resolver.Category(name)
+			if err != nil {
+				report("resolve console page visibility", err)
+				return
+			}
+			if !perms.Resolve(subject, object).Has(perms.ViewArticles) {
+				hidden = append(hidden, name)
+				continue
+			}
+		}
+		choices = append(choices, name)
+	}
+	rows, total, err := h.deps.DB.ConsoleVisiblePages(ctx, sid, query, category, hidden, limit, offset)
 	if err != nil {
-		h.deps.log().Error("marshal page list", "err", err)
-		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
+		report("list pages", err)
+		return
+	}
+	canBatch := false
+	if held.Has(perms.EditArticles) && sid > 0 {
+		actor := auth.FromContext(ctx)
+		roles, err := h.deps.DB.RolesByUser(ctx, sid, actor.ID)
+		if err != nil {
+			report("resolve console page staff", err)
+			return
+		}
+		canBatch = pageconfig.IsStaff(actor, roles)
+	}
+	body, err := wikijson.Marshal(append(pageListJSON(rows, total),
+		wikijson.Field{Key: "can_manage_permissions", Value: held.Has(perms.ManagePermissions)},
+		wikijson.Field{Key: "can_batch", Value: canBatch},
+		wikijson.Field{Key: "categories", Value: choices},
+	))
+	if err != nil {
+		report("marshal page list", err)
 		return
 	}
 	writeJSON(w, http.StatusOK, body)
@@ -174,16 +235,44 @@ func pageSummary(source string) string {
 }
 
 func (h *ConsolePages) detail(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) {
-	name := strings.TrimSpace(r.URL.Query().Get("name"))
+	ctx := r.Context()
+	query := r.URL.Query()
+	name := strings.TrimSpace(query.Get("name"))
+	var expectedID int64
+	if query.Has("id") {
+		w.Header().Set("Cache-Control", "private, no-store")
+		if auth.FromContext(ctx) == nil {
+			writeJSON(w, http.StatusUnauthorized, field("error", loc.T("api-login-required")))
+			return
+		}
+		if id, err := strconv.ParseInt(query.Get("id"), 10, 64); err == nil &&
+			id > 0 && strconv.FormatInt(id, 10) == query.Get("id") &&
+			len(query["id"]) == 1 && !query.Has("name") && siteID(ctx) > 0 {
+			expectedID = id
+		} else {
+			writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
+			return
+		}
+		candidate, err := h.deps.DB.ArticleByID(ctx, siteID(ctx), expectedID)
+		if errors.Is(err, db.ErrNotFound) {
+			writeJSON(w, http.StatusNotFound, field("error", loc.T("api-page-not-found")))
+			return
+		}
+		if err != nil {
+			h.deps.log().Error("resolve console page bookmark", "id", expectedID, "err", err)
+			writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
+			return
+		}
+		name = candidate.FullName()
+	}
 	if name == "" {
 		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
 		return
 	}
-	article, grants := h.checkedPage(w, r, loc, name, perms.EditArticles)
+	article, grants := h.checkedPageBound(w, r, loc, name, perms.EditArticles, expectedID)
 	if article == nil {
 		return
 	}
-	ctx := r.Context()
 	source, err := h.deps.DB.LatestSource(ctx, article.ID)
 	if err != nil {
 		h.deps.log().Error("read page source", "id", article.ID, "err", err)

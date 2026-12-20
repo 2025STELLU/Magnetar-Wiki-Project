@@ -33,9 +33,30 @@ export interface TagCategorySaveBody {
   priority?: number | null
 }
 
+interface TagList {
+  tags: ConsoleTag[]
+  categories: ConsoleTagCategory[]
+}
+
+export interface TagListFilter {
+  query: string
+  category: string
+  limit: number
+  offset: number
+}
+
+const listEndpoint = '/pw-api/console/tags/list'
+
 export async function listTags() {
-  return await wFetch<{ tags: ConsoleTag[]; categories: ConsoleTagCategory[] }>(
-    '/pw-api/console/tags/list'
+  return await wFetch<TagList>(listEndpoint)
+}
+
+export async function listTagPage(filter: TagListFilter, signal: AbortSignal) {
+  const params = new URLSearchParams({ q: filter.query, limit: String(filter.limit), offset: String(filter.offset) })
+  if (filter.category) params.set('category_id', filter.category)
+  return await wFetch<TagList & { total: number; limit: number; offset: number }>(
+    `${listEndpoint}?${params}`,
+    { signal }
   )
 }
 

@@ -44,3 +44,20 @@ export async function checkUpdate() {
     body: {},
   })
 }
+
+export interface ThemeDraft {
+  id: number
+  name: string
+  slug: string
+  mode: 'inline' | 'external'
+  css: string
+  external_url: string
+}
+
+export const getThemeDraft = (query: string) => wFetch<ThemeDraft>('/pw-api/console/themes/detail?' + query)
+
+export const saveTheme = (body: ThemeDraft) =>
+  wFetch<{ id: number }>('/pw-api/console/themes/save', { method: 'POST', sendJson: true, body })
+
+export const deleteTheme = (id: number) =>
+  wFetch<{ id: number }>('/pw-api/console/themes/delete', { method: 'POST', sendJson: true, body: { id } })

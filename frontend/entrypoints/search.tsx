@@ -53,7 +53,7 @@ function relTime(s: string | null): string {
 
 function preciseTime(s: string | null): string {
   const d = parseTime(s)
-  return d ? formatDate(d) : ''
+  return d ? formatDate(d, t('search.date-format')) : ''
 }
 
 const SearchModule: React.FC<Props> = ({
@@ -302,26 +302,31 @@ const SearchModule: React.FC<Props> = ({
               <div className="w-search-result" key={`${r.url}-${i}`}>
                 <a className="w-search-result-link" href={r.url} aria-labelledby={`${filtersId}-result-${i}`}>
                   <span className="w-search-result-title" id={`${filtersId}-result-${i}`}>
-                    {highlightWords(r.title, r.words)}
+                    {highlightWords(r.title || t('search.untitled'), r.words)}
                   </span>
                   {r.excerpt && <span className="w-search-result-excerpt">{highlightWords(r.excerpt, r.words)}</span>}
                 </a>
                 <div className="w-search-result-meta">
                   {r.site && <span className="w-search-result-site">{r.site}</span>}
+                  {r.category && (
+                    <span className="w-search-result-category">
+                      {t('search.category-label', { category: r.category === '_default' ? t('search.category-default') : r.category })}
+                    </span>
+                  )}
                   {r.author && (
                     <a className="w-search-result-author" href={r.author.url}>
                       {r.author.name}
                     </a>
                   )}
                   {r.createdAt && (
-                    <span className="w-search-result-date" title={preciseTime(r.createdAt)}>
+                    <time className="w-search-result-date" dateTime={parseTime(r.createdAt)?.toISOString()} title={preciseTime(r.createdAt)}>
                       {t('search.created', { when: relTime(r.createdAt) })}
-                    </span>
+                    </time>
                   )}
                   {r.updatedAt && (
-                    <span className="w-search-result-date" title={preciseTime(r.updatedAt)}>
+                    <time className="w-search-result-date" dateTime={parseTime(r.updatedAt)?.toISOString()} title={preciseTime(r.updatedAt)}>
                       {t('search.updated', { when: relTime(r.updatedAt) })}
-                    </span>
+                    </time>
                   )}
                   {r.rating && <span className="w-search-result-rating">{r.rating}</span>}
                   <span className="w-search-result-comments">{t('search.comment-count', { count: r.comments ?? 0 })}</span>

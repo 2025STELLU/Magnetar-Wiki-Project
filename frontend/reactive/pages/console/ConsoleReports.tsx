@@ -1,5 +1,6 @@
 import * as React from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import {
   ConsoleReport,
   ConsoleReportDetail,
@@ -8,7 +9,9 @@ import {
   listReports,
   ReportTab,
 } from '~api/console-reports'
+import { useConfigContext } from '~reactive/config'
 import useConstCallback from '~util/const-callback'
+import ConsoleReportConversation from './ConsoleReportConversation'
 import { t } from '~util/i18n'
 import * as Styled from './Console.styles'
 
@@ -27,6 +30,8 @@ function formatTime(iso: string): string {
 }
 
 const ConsoleReports: React.FC = () => {
+  const { search } = useLocation()
+  const { user } = useConfigContext()
   const [tab, setTab] = useState<ReportTab>('pending')
   const [reports, setReports] = useState<ConsoleReport[]>([])
   const [total, setTotal] = useState(0)
@@ -36,6 +41,8 @@ const ConsoleReports: React.FC = () => {
   const [detail, setDetail] = useState<ConsoleReportDetail | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [note, setNote] = useState('')
+  const [reply, setReply] = useState('')
+  const selection = useRef(0)
   const [handling, setHandling] = useState(false)
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
@@ -53,6 +60,7 @@ const ConsoleReports: React.FC = () => {
 
   // 切换tab时回到第一页并清空详情
   useEffect(() => {
+    selection.current++
     setOffset(0)
     setSelectedId(null)
     setDetail(null)
@@ -60,37 +68,53 @@ const ConsoleReports: React.FC = () => {
   }, [tab, loadList])
 
   const pickReport = useConstCallback((id: number) => {
+    const revision = ++selection.current
     setSelectedId(id)
     setDetail(null)
     setNote('')
+    setReply('')
     setNotice(null)
     setDetailLoading(true)
     getReportDetail(id)
       .then(resp => {
+        if (revision !== selection.current) return
         setDetail(resp.report)
         setNote(resp.report.admin_notes || '')
+        setReply(resp.report.reply || '')
       })
-      .catch(() => setNotice({ kind: 'error', text: t('console.reports.detail_failed') }))
-      .finally(() => setDetailLoading(false))
+      .catch(() => { if (revision === selection.current) setNotice({ kind: 'error', text: t('console.reports.detail_failed') }) })
+      .finally(() => { if (revision === selection.current) setDetailLoading(false) })
   })
 
-  const onHandle = useConstCallback(async (action: 'dismiss' | 'action_taken') => {
-    if (selectedId == null || handling) return
+  useEffect(() => {
+    const raw = new URLSearchParams(search).get('id')
+    const id = Number(raw)
+    if (raw && /^[1-9]\d*$/.test(raw) && Number.isSafeInteger(id)) pickReport(id)
+  }, [search, pickReport])
+
+  const onHandle = useConstCallback(async (action: 'dismiss' | 'action_taken' | 'reopen') => {
+    if (!detail || selectedId !== detail.id || handling) return
+    const revision = selection.current
     setHandling(true)
     try {
-      await handleReport(selectedId, action, note)
-      setNotice({ kind: 'ok', text: t('console.reports.handled_ok') })
+      await handleReport(detail.id, action, note !== detail.admin_notes ? note : undefined, reply !== detail.reply ? reply : undefined)
+      if (revision !== selection.current) return
       loadList(tab, offset)
-      const resp = await getReportDetail(selectedId)
+      const resp = await getReportDetail(detail.id)
+      if (revision !== selection.current) return
       setDetail(resp.report)
+      setNote(resp.report.admin_notes)
+      setReply(resp.report.reply)
+      setNotice({ kind: 'ok', text: t('console.reports.handled_ok') })
     } catch {
-      setNotice({ kind: 'error', text: t('console.reports.handle_failed') })
+      if (revision === selection.current) setNotice({ kind: 'error', text: t('console.reports.handle_failed') })
     } finally {
       setHandling(false)
     }
   })
 
   const goPage = useConstCallback((next: number) => {
+    selection.current++
     setOffset(next)
     setSelectedId(null)
     setDetail(null)
@@ -217,18 +241,27 @@ const ConsoleReports: React.FC = () => {
                 </Styled.Field>
               )}
 
+              {user?.admin && <ConsoleReportConversation key={detail.id} id={detail.id} />}
+
               <Styled.Field>
                 <Styled.Label>{t('console.reports.detail_notes_label')}</Styled.Label>
                 <textarea
                   value={note}
                   placeholder={t('console.reports.detail_notes_placeholder')}
+                  disabled={handling}
                   onChange={e => setNote(e.target.value)}
                   rows={3}
                   style={{ width: '100%', padding: 8, fontSize: 14, border: '1px solid #ccc', borderRadius: 4 }}
                 />
               </Styled.Field>
 
+              <Styled.Field>
+                <Styled.Label htmlFor="report-public-reply">{t('console.reports.public_reply')}</Styled.Label>
+                <textarea id="report-public-reply" value={reply} disabled={handling} onChange={e => setReply(e.target.value)} rows={3} style={{ width: '100%' }} />
+              </Styled.Field>
+
               <div style={{ display: 'flex', gap: 12 }}>
+                {detail.status !== 'pending' && <Styled.Button onClick={() => onHandle('reopen')} disabled={handling}>{t('console.reports.reopen')}</Styled.Button>}
                 <Styled.Button onClick={() => onHandle('action_taken')} disabled={handling}>
                   {handling ? t('console.reports.handling') : t('console.reports.action_taken')}
                 </Styled.Button>

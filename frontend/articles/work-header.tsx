@@ -48,7 +48,7 @@ export default function WorkHeader({ pageId, footer }: Props) {
     if (!page.canEdit) return null
     return (
       <div className="w-work-header is-plain">
-        <a className="w-work-universe" href={`${universe.url}/`}>{t('works.universe')} · {universe.title}</a>
+        <a className="w-work-universe" href={`${universe.url}/-/works`}>{t('works.universe')} · {universe.title}</a>
         {editing ? (
           <WorkEditor page={page} onDone={changed => { setEditing(false); if (changed) load() }} />
         ) : (
@@ -62,7 +62,7 @@ export default function WorkHeader({ pageId, footer }: Props) {
     <>
       <div className={`w-work-header is-${work.status}`}>
         <div className="w-work-line">
-          <a className="w-work-universe" href={`${universe.url}/`}>{t('works.universe')} · {universe.title}</a>
+          <a className="w-work-universe" href={`${universe.url}/-/works`}>{t('works.universe')} · {universe.title}</a>
           <span className="w-work-chip">{t(`works.kind.${work.kind}`)}</span>
           {work.status !== 'published' && <span className="w-work-chip is-status">{t(`works.status.${work.status}`)}</span>}
           <span className="w-work-meta">{t('works.length', { words: work.words.toLocaleString(), minutes: Math.max(work.minutes, 1) })}</span>
@@ -79,7 +79,9 @@ export default function WorkHeader({ pageId, footer }: Props) {
         {series && (
           <div className="w-work-series">
             <span>
-              {t('works.series-place', { title: series.info.title, n: series.position, total: series.chapters })}
+              {series.readerAvailable ? (
+                <a href={`/-/works/series/${series.info.id}`}>{t('works.series-place', { title: series.info.title, n: series.position, total: series.chapters })}</a>
+              ) : t('works.series-place', { title: series.info.title, n: series.position, total: series.chapters })}
               {series.info.status !== 'ongoing' && <span className="w-work-chip">{t(`works.series-status.${series.info.status}`)}</span>}
             </span>
             <button type="button" className="w-work-action" aria-expanded={showChapters} onClick={() => setShowChapters(!showChapters)}>

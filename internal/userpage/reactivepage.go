@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/2025STELLU/MagnetarWiki/internal/admincompat"
 	"github.com/2025STELLU/MagnetarWiki/internal/auth"
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/pageconfig"
@@ -99,7 +100,12 @@ func (h *ReactiveHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	current := site.FromContext(ctx)
 	viewer := auth.FromContext(ctx)
 	if current == nil || viewer == nil {
-		redirect(w, loginPath+"?to="+url.QueryEscape(r.URL.Path), http.StatusFound)
+		returnTo := r.URL.Path
+		if isConsolePath(returnTo) {
+			returnTo = admincompat.LoginReturn(r.URL)
+			w.Header().Set("Cache-Control", "private, no-store")
+		}
+		redirect(w, loginPath+"?to="+url.QueryEscape(returnTo), http.StatusFound)
 		return
 	}
 	// Resolve once so the route gate and the rendered menu use the same grants.
@@ -178,6 +184,17 @@ func (h *ReactiveHandler) config(r *http.Request, viewer *db.User, held perms.Se
 	out := wikijson.Object{{Key: "user", Value: user.Object()}, {Key: "reviewsTickets", Value: reviews}}
 	if isConsolePath(r.URL.Path) {
 		tools := append([]string{"overview"}, repo.ConsoleTools(held)...)
+		if user.Staff && viewer.ActiveAt(time.Now()) && held.Has(perms.ManageUsers) {
+			if held.Has(perms.InviteMembers) {
+				tools = append(tools, "newuser")
+			}
+			if held.Has(perms.ManageBots) {
+				tools = append(tools, "newbot")
+			}
+		}
+		if viewer.IsSuperuser {
+			tools = append(tools, "updates")
+		}
 		if site.CanManageSubsites(h.deps.SubsiteBase, viewer) {
 			tools = append(tools, "subsites")
 			out = append(out, wikijson.Field{Key: "canManageSubsites", Value: true})

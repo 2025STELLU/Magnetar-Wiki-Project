@@ -9,10 +9,12 @@ import (
 
 // ConsoleOverview is the dashboard card set for the /-/console admin shell.
 type ConsoleOverview struct {
-	Users          int
-	Articles       int
-	PendingReports int
-	PendingTickets int
+	Users               int
+	Articles            int
+	PendingReports      int
+	PendingTickets      int
+	PendingApplications int
+	OpenInvites         int
 }
 
 // Accounts are global. Only count active, explicitly assigned members here.
@@ -31,7 +33,7 @@ var qConsolePendingReports = register("ConsolePendingReports",
 	`SELECT count(*) FROM web_userreport WHERE status = $1 AND site_id = $2`)
 
 var qConsolePendingTickets = register("ConsolePendingTickets",
-	`SELECT count(*) FROM web_userticket WHERE status = $1 AND site_id = $2 AND kind = ANY($3::text[])`)
+	`SELECT count(*) FROM web_userticket WHERE status = $1 AND site_id = $2 AND kind = $3`)
 
 // ConsoleOverview avoids even reading counts outside the caller's scope.
 func (d *DB) ConsoleOverview(ctx context.Context, siteID int64, held perms.Set) (ConsoleOverview, error) {
@@ -49,17 +51,22 @@ func (d *DB) ConsoleOverview(ctx context.Context, siteID int64, held perms.Set) 
 			return out, fmt.Errorf("count console reports: %w", err)
 		}
 	}
-	var kinds []string
 	if held.Has(perms.ViewUserTickets) {
-		kinds = append(kinds, TicketKind)
-	}
-	if held.Has(perms.ReviewMembershipApplications) {
-		kinds = append(kinds, MembershipApplyKind)
-	}
-	if len(kinds) > 0 {
-		if err := d.pool.QueryRow(ctx, qConsolePendingTickets, TicketPending, siteID, kinds).Scan(&out.PendingTickets); err != nil {
+		if err := d.pool.QueryRow(ctx, qConsolePendingTickets, TicketPending, siteID, TicketKind).Scan(&out.PendingTickets); err != nil {
 			return out, fmt.Errorf("count console tickets: %w", err)
 		}
+	}
+	if held.Has(perms.ReviewMembershipApplications) {
+		if err := d.pool.QueryRow(ctx, qConsolePendingTickets, TicketPending, siteID, MembershipApplyKind).Scan(&out.PendingApplications); err != nil {
+			return out, fmt.Errorf("count console applications: %w", err)
+		}
+	}
+	if held.Has(perms.ManageUsers) {
+		count, err := d.OpenInviteCount(ctx, siteID)
+		if err != nil {
+			return out, err
+		}
+		out.OpenInvites = count
 	}
 	return out, nil
 }
