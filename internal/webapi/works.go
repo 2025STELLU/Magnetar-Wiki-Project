@@ -150,6 +150,12 @@ func (h *Works) read(r *http.Request, current *db.Site, user *db.User) (string, 
 		return h.universes(a, current)
 	case "work":
 		return h.work(a, current, strings.TrimSpace(q.Get("page")))
+	case "universe":
+		id, err := strconv.ParseInt(q.Get("id"), 10, 64)
+		if err != nil || id <= 0 {
+			return "", errBadWork
+		}
+		return h.universe(a, current, id)
 	case "series":
 		id, err := strconv.ParseInt(q.Get("id"), 10, 64)
 		if err != nil || id <= 0 {
@@ -213,7 +219,7 @@ func entryJSON(e *db.SeriesEntry) any {
 		title = e.FullName
 	}
 	return wikijson.Object{
-		{Key: "pageId", Value: e.FullName}, {Key: "url", Value: "/" + e.FullName},
+		{Key: "articleId", Value: e.ArticleID}, {Key: "pageId", Value: e.FullName}, {Key: "url", Value: "/" + e.FullName},
 		{Key: "title", Value: title}, {Key: "words", Value: e.WordCount},
 		{Key: "status", Value: e.Status}, {Key: "position", Value: e.Position},
 	}
@@ -238,6 +244,38 @@ func (h *Works) universes(a *access, current *db.Site) (string, error) {
 	return wikijson.Marshal(wikijson.Object{
 		{Key: "universes", Value: out},
 		{Key: "canManage", Value: a.site(perms.ManageCategories)},
+	})
+}
+
+// universe describes one universe with its serials.
+func (h *Works) universe(a *access, current *db.Site, id int64) (string, error) {
+	u, err := h.deps.DB.UniverseByID(a.ctx, current.ID, id)
+	if err != nil {
+		return "", err
+	}
+	if ok, err := a.category(u.Category, perms.ViewArticles); err != nil || !ok {
+		if err == nil {
+			err = errForbidden
+		}
+		return "", err
+	}
+	all, err := h.deps.DB.SeriesInUniverse(a.ctx, current.ID, id)
+	if err != nil {
+		return "", err
+	}
+	series := make(wikijson.Array, 0, len(all))
+	for i := range all {
+		item := seriesJSON(&all[i])
+		item = append(item, wikijson.Field{Key: "canManage", Value: h.mayManageSeries(a, &all[i])})
+		series = append(series, item)
+	}
+	canCreate, err := a.category(u.Category, perms.CreateArticles)
+	if err != nil {
+		return "", err
+	}
+	return wikijson.Marshal(wikijson.Object{
+		{Key: "universe", Value: universeJSON(u)}, {Key: "series", Value: series},
+		{Key: "canCreateSeries", Value: canCreate && a.user != nil},
 	})
 }
 

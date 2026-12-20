@@ -43,6 +43,20 @@ setLanguage(document.documentElement.lang)
 // Only the admin screen draws the graph, so sigma and graphology stay out of
 // the bundle every reader downloads.
 const AdminSusUsers = lazy(() => import('./entrypoints/admin-sus-users'))
+// Only pages inside a universe draw anything, so the header loads on demand.
+const WorkHeader = lazy(() => import('./articles/work-header'))
+
+function mountWorkHeader(pageId: string) {
+  const content = document.querySelector('#page-content')
+  if (!content || !pageId || document.querySelector('.w-work-header-root')) return
+  const head = document.createElement('div')
+  head.className = 'w-work-header-root'
+  content.before(head)
+  const foot = document.createElement('div')
+  foot.className = 'w-work-footer-root'
+  content.after(foot)
+  renderTo(head, <Suspense fallback={null}><WorkHeader pageId={pageId} footer={foot} /></Suspense>)
+}
 
 attachApiMessageListener()
 makeButtons()
@@ -60,11 +74,11 @@ function makePostLikes(node: HTMLElement) {
 
 window.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('#create-new-page').forEach((node: HTMLElement) => renderTo(node, <Page404 {...JSON.parse(node.dataset.config!)} />))
-  document
-    .querySelectorAll('#page-options-container')
-    .forEach((node: HTMLElement) =>
-      renderTo(node, <PageOptions {...JSON.parse(node.dataset.config!)} pageInfo={node.querySelector('#page-info')?.innerHTML} />),
-    )
+  document.querySelectorAll('#page-options-container').forEach((node: HTMLElement) => {
+    const config = JSON.parse(node.dataset.config!)
+    renderTo(node, <PageOptions {...config} pageInfo={node.querySelector('#page-info')?.innerHTML} />)
+    mountWorkHeader(config.pageId)
+  })
   document.querySelectorAll('#login-status').forEach((node: HTMLElement) => renderTo(node, <PageLoginStatus {...JSON.parse(node.dataset.config!)} />))
   document
     .querySelectorAll('.w-forum-new-thread')
