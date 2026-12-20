@@ -97,19 +97,26 @@
 /* Rating and favourites */
 .mw-legacy-rating-note { display: inline-block; margin-inline-start: .5em; font-size: .9em }
 #action-area > .mw-tool-panel[data-tool="rating"] {
-  --rate-size: 36px;
-  padding: 12px clamp(12px, 2vw, 20px) 14px;
+  --rate-size: 30px;
+  padding: 10px clamp(12px, 2vw, 16px) 10px;
+  line-height: 1.45;
 }
 #action-area > .mw-tool-panel[data-tool="rating"] .action-area-close::before { content: none }
 #action-area > .mw-tool-panel[data-tool="rating"] .action-area-close + h1 {
   min-height: var(--rate-size);
-  margin-bottom: 8px;
-  font-size: 18px;
+  margin-bottom: 6px;
+  font-size: 16px;
 }
+#action-area > .mw-tool-panel[data-tool="rating"] .action-area-close {
+  padding-block: 0;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+#action-area > .mw-tool-panel[data-tool="rating"] #who-rated-page-area h2 { font-size: 14px; margin-block: 10px 4px }
 #action-area > .mw-tool-panel[data-tool="rating"] .article-rating-widgets-area {
   flex-direction: row;
   clear: both;
-  gap: 10px 24px;
+  gap: 8px 20px;
   align-items: center;
 }
 #action-area > .mw-tool-panel[data-tool="rating"] .article-rating-widgets-area > div:first-child {
@@ -142,30 +149,34 @@
   outline: 2px solid var(--mw-accent);
   outline-offset: 2px;
 }
-@media (max-width: 720px), (any-pointer: coarse) {
-  #action-area > .mw-tool-panel[data-tool="rating"] { --rate-size: 44px }
+/* Touch screens get bigger targets, but only where touch is the main input;
+   a laptop with a touch panel keeps the compact row. */
+@media (max-width: 720px), (pointer: coarse) {
+  #action-area > .mw-tool-panel[data-tool="rating"] { --rate-size: 40px }
 }
 #action-area > .mw-tool-panel .page-rate-widget-box :is(.rate-points,button) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  border-radius: 9px;
+  border-radius: 7px;
   background: var(--mw-soft);
   color: var(--mw-accent);
   min-width: var(--rate-size, 38px);
   min-height: var(--rate-size, 38px);
   font-weight: 650;
 }
+#action-area > .mw-tool-panel[data-tool="rating"] .page-rate-widget-box .rate-points { padding-inline: 10px; font-size: 14px }
+#action-area > .mw-tool-panel[data-tool="rating"] .page-rate-widget-box button { font-size: 15px }
 #action-area > .mw-tool-panel .page-rate-widget-box :is(.rate-points,button[aria-pressed=true],button:not([aria-disabled=true]):hover) { color: var(--mw-accent-text); background: var(--mw-accent) }
 #action-area > .mw-tool-panel .page-rate-widget-box button { border: 1px solid transparent; font-size: 18px; cursor: pointer }
 #action-area > .mw-tool-panel[data-tool="rating"] button[aria-disabled=true] { opacity: .55; cursor: default }
 #action-area > .mw-tool-panel[data-tool="rating"] .rate-points { background-color: var(--mw-accent) !important; border: 0 }
 #action-area > .mw-tool-panel[data-tool="rating"] .page-rate-widget-box button { margin: 0; padding: 0 }
 #action-area > .mw-tool-panel .w-rating-clear-rating-button { width: auto; justify-self: start; font-size: 13px }
-#action-area > .mw-tool-panel .w-rate-dist { flex: 1 1 230px; display: grid; gap: 6px; font: 600 14px/1.5 var(--mw-font); font-variant-numeric: tabular-nums }
+#action-area > .mw-tool-panel .w-rate-dist { flex: 1 1 230px; display: grid; gap: 2px; font: 600 13px/1.4 var(--mw-font); font-variant-numeric: tabular-nums }
 #action-area > .mw-tool-panel .w-rate-row { grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px }
-#action-area > .mw-tool-panel .w-rate-bar { width: auto; height: 8px; background: var(--mw-bg); box-shadow: inset 0 0 0 1px var(--mw-border) }
+#action-area > .mw-tool-panel .w-rate-bar { width: auto; height: 6px; background: var(--mw-bg); box-shadow: inset 0 0 0 1px var(--mw-border) }
 #action-area > .mw-tool-panel .w-bar-fill { background: var(--mw-accent); transform-origin: left }
 #action-area > .mw-tool-panel .w-rate-row:last-child:not(:has(.w-afterstar)) .w-bar-fill { background: var(--mw-muted) }
 #action-area > .mw-tool-panel .w-rate-stat { gap: 6px; text-align: right; color: var(--mw-muted) }
