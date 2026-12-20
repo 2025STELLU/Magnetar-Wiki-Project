@@ -7,6 +7,8 @@ export interface SearchModuleParams {
   category?: string
   datefrom?: string
   dateto?: string
+  // 'all' searches every site the reader may read; empty searches this one.
+  scope?: string
   offset?: number
 }
 
@@ -21,6 +23,8 @@ export interface SearchResultItem {
   createdAt: string | null
   updatedAt: string | null
   rating: string | null
+  // Set on a search across sites: the site the page belongs to.
+  site?: string
 }
 
 export interface SearchModuleResponse {

@@ -71,7 +71,7 @@ const SearchModule: React.FC<Props> = ({
   const [criteria, setCriteria] = useState<SearchCriteria>(() => ownsAddress
     ? readSiteSearch(new URL(location.href), defaults)
     : { ...defaults, q: initialQ || '', author: initialAuthor || '', datefrom: initialDateFrom || '', dateto: initialDateTo || '' })
-  const { q, author, tags, category, datefrom: dateFrom, dateto: dateTo } = criteria
+  const { q, author, tags, category, datefrom: dateFrom, dateto: dateTo, scope } = criteria
   const [filtersOpen, setFiltersOpen] = useState(() => filterCount(criteria) > 0)
   const filtersId = useId()
   const activeFilters = filterCount(criteria)
@@ -141,6 +141,7 @@ const SearchModule: React.FC<Props> = ({
         category: category.trim(),
         datefrom: dateFrom,
         dateto: dateTo,
+        scope,
         offset,
       })
       if (my !== seq.current) return
@@ -206,6 +207,21 @@ const SearchModule: React.FC<Props> = ({
         <button className="w-search-reset" type="button" disabled={!hasCriteria && !q && !tags && !author && !category} onClick={reset}>
           {t('search.reset')}
         </button>
+      </div>
+
+      <div className="w-search-scope" role="radiogroup" aria-label={t('search.scope')}>
+        {(['', 'all'] as const).map(value => (
+          <button
+            key={value || 'site'}
+            type="button"
+            role="radio"
+            aria-checked={scope === value}
+            className="w-search-scope-option"
+            onClick={() => change('scope', value)}
+          >
+            {t(value ? 'search.scope-all' : 'search.scope-site')}
+          </button>
+        ))}
       </div>
 
       <button
@@ -292,6 +308,7 @@ const SearchModule: React.FC<Props> = ({
                   {r.excerpt && <span className="w-search-result-excerpt">{highlightWords(r.excerpt, r.words)}</span>}
                 </a>
                 <div className="w-search-result-meta">
+                  {r.site && <span className="w-search-result-site">{r.site}</span>}
                   {r.author && (
                     <a className="w-search-result-author" href={r.author.url}>
                       {r.author.name}

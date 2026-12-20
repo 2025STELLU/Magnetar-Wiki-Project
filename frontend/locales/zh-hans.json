@@ -1519,5 +1519,8 @@
   "console.subsites.local_dns": "本机测试无需公网 DNS。请用同一端口访问分站，单独登录。",
   "console.subsites.jump": "管理角色",
   "console.subsites.staff_question": "怎样只开放页面管理？",
-  "console.subsites.staff_help": "在目标分站的角色管理中新建自定义角色，勾选「设为本站工作人员」，并授予阅读和编辑权限。分配角色前，请检查该账号在本站的其他权限。"
+  "console.subsites.staff_help": "在目标分站的角色管理中新建自定义角色，勾选「设为本站工作人员」，并授予阅读和编辑权限。分配角色前，请检查该账号在本站的其他权限。",
+  "search.scope": "搜索范围",
+  "search.scope-site": "本站",
+  "search.scope-all": "全站"
 }

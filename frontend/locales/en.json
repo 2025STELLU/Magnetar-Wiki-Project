@@ -116,7 +116,7 @@
   "console.acl.save": "Save page rules",
   "console.acl.saved": "Page permissions saved.",
   "console.acl.pending": "Unsaved",
-  "console.acl.saving": "Saving…",
+  "console.acl.saving": "Saving\u2026",
   "console.acl.discard": "Discard unsaved permission changes on this page?",
   "console.acl.leave_title": "Unsaved permission changes",
   "console.acl.leave_desc": "Leaving will discard this draft. Your saved permissions will not change.",
@@ -218,5 +218,8 @@
   "search.filters": "Filters",
   "search.filters-active": "Filters ({count} active)",
   "search.date-from": "Start date",
-  "search.date-to": "End date"
+  "search.date-to": "End date",
+  "search.scope": "Search scope",
+  "search.scope-site": "This site",
+  "search.scope-all": "All sites"
 }

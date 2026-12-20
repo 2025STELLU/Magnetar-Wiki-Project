@@ -60,6 +60,12 @@ type Data interface {
 	UserJSON(u *db.User) (wikijson.Object, error)
 
 	SearchArticles(f db.SearchFilter, offset, limit int) ([]db.SearchHit, error)
+	// SearchSites lists every site a cross-site search reaches for user, the
+	// current one first, each scoped to what user may read there.
+	SearchSites(user *db.User) ([]SearchSite, error)
+	TagIDsByFullNameOn(siteID int64, category, name string) ([]int64, error)
+	SiteRatingModeOn(siteID int64) (string, error)
+	CategoryRatingModeOn(siteID int64, category string) (string, error)
 	SearchCount(f db.SearchFilter) (int, error)
 	TagIDsByFullName(category, name string) ([]int64, error)
 	AuthorsOfArticles(ids []int64) (map[int64][]db.User, error)
@@ -245,4 +251,12 @@ func ParseBool(value string) (parsed, ok bool) {
 		return false, true
 	}
 	return false, false
+}
+
+// SearchSite is one site a cross-site search covers.
+type SearchSite struct {
+	Scope   db.SiteScope
+	Title   string
+	Origin  string // scheme-relative origin, such as //atlas.wiki.example.org
+	Current bool
 }

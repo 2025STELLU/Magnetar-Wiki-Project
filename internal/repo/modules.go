@@ -6,6 +6,7 @@ import (
 
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
 	"github.com/2025STELLU/MagnetarWiki/internal/form"
+	"github.com/2025STELLU/MagnetarWiki/internal/module"
 	"github.com/2025STELLU/MagnetarWiki/internal/pageconfig"
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
 	"github.com/2025STELLU/MagnetarWiki/internal/printuser"
@@ -348,6 +349,22 @@ func UserJSON(ctx context.Context, d *db.DB, u *db.User) (wikijson.Object, error
 func (m moduleData) SearchArticles(f db.SearchFilter, offset, limit int) ([]db.SearchHit, error) {
 	f.SiteID = m.repo.siteID()
 	return m.repo.db.SearchArticles(m.repo.ctx, f, offset, limit)
+}
+
+func (m moduleData) SearchSites(user *db.User) ([]module.SearchSite, error) {
+	return SearchSites(m.repo.ctx, m.repo.db, m.repo.opts.Site, user)
+}
+
+func (m moduleData) TagIDsByFullNameOn(siteID int64, category, name string) ([]int64, error) {
+	return m.repo.db.TagIDsByFullName(m.repo.ctx, siteID, category, name)
+}
+
+func (m moduleData) SiteRatingModeOn(siteID int64) (string, error) {
+	return m.repo.db.SiteRatingMode(m.repo.ctx, siteID)
+}
+
+func (m moduleData) CategoryRatingModeOn(siteID int64, category string) (string, error) {
+	return m.repo.db.CategoryRatingMode(m.repo.ctx, siteID, category)
 }
 
 func (m moduleData) SearchCount(f db.SearchFilter) (int, error) {

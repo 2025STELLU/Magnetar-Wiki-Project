@@ -17,12 +17,42 @@ type SearchFilter struct {
 	To       *time.Time
 	Hidden   []string
 	SiteID   int64
+
+	// Sites, when set, searches every listed site instead of SiteID alone,
+	// each through what its reader may see there. SiteID and Hidden are then
+	// ignored.
+	Sites []SiteScope
+}
+
+// SiteScope is one site a cross-site search reaches. A reader who may read the
+// site in general has Hidden listing the categories closed to them; one who
+// may not has Only listing the categories opened to them, and nothing else.
+type SiteScope struct {
+	ID     int64
+	Hidden []string
+	Only   []string
 }
 
 func (f SearchFilter) where(b *listBuilder) string {
-	parts := []string{"si.article_id IS NOT NULL", "a.site_id = " + b.arg(f.SiteID)}
-	if len(f.Hidden) > 0 {
-		parts = append(parts, "NOT (a.category = ANY("+b.arg(f.Hidden)+"))")
+	parts := []string{"si.article_id IS NOT NULL"}
+	if len(f.Sites) > 0 {
+		scopes := make([]string, 0, len(f.Sites))
+		for _, sc := range f.Sites {
+			one := "a.site_id = " + b.arg(sc.ID)
+			switch {
+			case sc.Only != nil:
+				one += " AND a.category = ANY(" + b.arg(sc.Only) + ")"
+			case len(sc.Hidden) > 0:
+				one += " AND NOT (a.category = ANY(" + b.arg(sc.Hidden) + "))"
+			}
+			scopes = append(scopes, "("+one+")")
+		}
+		parts = append(parts, "("+strings.Join(scopes, " OR ")+")")
+	} else {
+		parts = append(parts, "a.site_id = "+b.arg(f.SiteID))
+		if len(f.Hidden) > 0 {
+			parts = append(parts, "NOT (a.category = ANY("+b.arg(f.Hidden)+"))")
+		}
 	}
 	if f.Category != "" {
 		parts = append(parts, "a.category = "+b.arg(strings.ToLower(f.Category)))
@@ -64,6 +94,7 @@ func (f SearchFilter) where(b *listBuilder) string {
 
 type SearchHit struct {
 	Article   Article
+	SiteID    int64
 	Plaintext string
 }
 
@@ -73,7 +104,7 @@ func (f SearchFilter) SelectSQL(offset, limit int) (string, []any) {
 }
 
 func (f SearchFilter) selectSQL(b *listBuilder, offset, limit int) string {
-	return "SELECT " + prefixedArticleColumns + ", si.content_plaintext\n" +
+	return "SELECT " + prefixedArticleColumns + ", a.site_id, si.content_plaintext\n" +
 		f.where(b) + "\nORDER BY a.created_at DESC, a.id DESC" +
 		"\nLIMIT " + b.arg(limit) + "\nOFFSET " + b.arg(offset)
 }
@@ -93,7 +124,7 @@ func (d *DB) SearchArticles(ctx context.Context, f SearchFilter, offset, limit i
 		var hit SearchHit
 		a := &hit.Article
 		if err := rows.Scan(&a.ID, &a.Category, &a.Name, &a.Title, &a.ParentID, &a.Locked,
-			&a.CreatedAt, &a.UpdatedAt, &a.MediaName, &hit.Plaintext); err != nil {
+			&a.CreatedAt, &a.UpdatedAt, &a.MediaName, &hit.SiteID, &hit.Plaintext); err != nil {
 			return nil, fmt.Errorf("scan search hit: %w", err)
 		}
 		out = append(out, hit)
