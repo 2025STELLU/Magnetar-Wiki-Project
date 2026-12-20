@@ -132,3 +132,103 @@ body.mw-reader { background: transparent }
 @keyframes cosmos-shimmer { to { background-position: 300% 0 } }
 @keyframes cosmos-rim { from { background-position: 0 0 } to { background-position: 100% 100% } }
 @keyframes cosmos-rise { from { opacity: 0; transform: translateY(14px) } }
+
+/* 通栏导航，菜单与正文对齐 */
+.mw-reader {
+  --cosmos-nav-row: 40px;
+  --cosmos-nav-target: 34px;
+  --cosmos-nav-line: rgba(142, 157, 232, .28);
+  --cosmos-nav-face: rgba(14, 18, 41, .8);
+  --cosmos-nav-tone: linear-gradient(
+    to bottom,
+    var(--cosmos-nav-line) 0 1px,
+    var(--cosmos-nav-face) 1px calc(100% - 1px),
+    var(--cosmos-nav-line) calc(100% - 1px) 100%);
+}
+@media (pointer: coarse) {
+  .mw-reader { --cosmos-nav-row: 46px; --cosmos-nav-target: 44px }
+}
+@media screen and (min-width: 1024px) {
+  .mw-reader:not(.mw-reading) #header:not(#_):not(#_):has(#top-bar li) > #top-bar {
+    margin-block-start: clamp(12px, 1.2vw, 20px);
+    min-block-size: var(--cosmos-nav-row);
+    padding-inline: 0;
+  }
+  .mw-reader:not(.mw-reading) #header:not(#_):not(#_):has(#top-bar li)::after {
+    block-size: var(--cosmos-nav-row);
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    /* 只延伸绘制范围，不扩大盒子或滚动区域 */
+    border-image: var(--cosmos-nav-tone) 0 fill / 0 / 0 100vmax;
+    pointer-events: none;
+  }
+  .mw-reader:not(.mw-reading) #header:has(#top-bar li) + #mw-reader-tools {
+    margin-block-start: calc(-1 * var(--cosmos-nav-row));
+    block-size: var(--cosmos-nav-row);
+    max-inline-size: 38%;
+    padding-inline: 0;
+  }
+  .mw-reader:not(.mw-reading) #header:has(#top-bar li) + #mw-reader-tools > button,
+  .mw-reader:not(.mw-reading) #header:has(#top-bar li) + #mw-reader-tools > details > summary,
+  .mw-reader:not(.mw-reading) #top-bar > .top-bar > ul > li > a,
+  .mw-reader:not(.mw-reading) #top-bar > ul > li > a {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    min-block-size: var(--cosmos-nav-target);
+    padding-block: 0;
+  }
+  .mw-reader.mw-reading #header:not(#_):not(#_):has(#top-bar li) { padding-block-end: 1rem }
+  .mw-reader.mw-reading #header:not(#_):not(#_) > #top-bar { display: none }
+  .mw-reader.mw-reading #header:not(#_):not(#_):has(#top-bar li)::after { content: none }
+  .mw-reader.mw-reading #header:has(#top-bar li) + #mw-reader-tools {
+    margin-block-start: 0;
+    block-size: auto;
+    max-inline-size: 100%;
+    padding: .45rem 0;
+    flex-wrap: wrap;
+  }
+}
+@media screen and (min-width: 801px) and (max-width: 1023px) {
+  .mw-reader:not(.mw-reading) #header:has(#top-bar li) {
+    grid-template-areas: "brand account" "tagline account" "search search" "menu menu";
+    padding-block-end: 0;
+  }
+  .mw-reader:not(.mw-reading) #header:has(#top-bar li) > #search-top-box {
+    inline-size: min(100%, 34rem);
+    justify-self: end;
+  }
+}
+@media screen and (max-width: 1023px) {
+  .mw-reader:not(.mw-reading) #top-bar:has(li) {
+    isolation: isolate;
+    margin-block: .4rem 0;
+    min-block-size: 44px;
+  }
+  .mw-reader:not(.mw-reading) #top-bar:has(li)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-image: var(--cosmos-nav-tone) 0 fill / 0 / 0 100vmax;
+    pointer-events: none;
+  }
+  .mw-reader:not(.mw-reading) #top-bar > ul > li > a,
+  .mw-reader:not(.mw-reading) #top-bar > :is(.top-bar, .mobile-top-bar) > ul > li > a {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    min-block-size: 44px;
+    padding-block: .25rem;
+  }
+}
+@media screen and (forced-colors: active) {
+  .mw-reader:not(.mw-reading) #header:not(#_):not(#_):has(#top-bar li)::after,
+  .mw-reader:not(.mw-reading) #top-bar:has(li)::before {
+    border-image: none;
+    border-block: 1px solid CanvasText;
+    background: Canvas;
+  }
+}
