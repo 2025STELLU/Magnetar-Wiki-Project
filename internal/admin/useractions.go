@@ -74,9 +74,15 @@ func (h *Handler) saveNewUser(w http.ResponseWriter, r *http.Request, loc *i18n.
 	ctx := r.Context()
 	name := strings.TrimSpace(r.PostFormValue("username"))
 	secret := r.PostFormValue("password")
+	generated := secret == ""
 	switch {
 	case name == "":
 		return h.newUser(w, r, loc, loc.T("admin.user-no-name"))
+	case generated:
+		var err error
+		if secret, err = generatedPassword(); err != nil {
+			return err
+		}
 	case len(secret) < 8:
 		return h.newUser(w, r, loc, loc.T("admin.password-too-short"))
 	}
@@ -96,12 +102,57 @@ func (h *Handler) saveNewUser(w http.ResponseWriter, r *http.Request, loc *i18n.
 	if err != nil {
 		return err
 	}
+	if r.PostFormValue("must_change_password") != "" {
+		if err := h.deps.DB.SetMustChangePassword(ctx, id, true); err != nil {
+			return err
+		}
+	}
+	if r.PostFormValue("join_site") != "" {
+		if err := h.joinSite(r, id); err != nil {
+			return err
+		}
+	}
 	if err := h.grantPicked(r, id); err != nil {
 		return err
 	}
 	h.noteID(r, db.AdminCreated, userSlug, id, name)
-	redirect(w, Prefix+userSlug+"/"+strconv.FormatInt(id, 10))
+	detail := Prefix + userSlug + "/" + strconv.FormatInt(id, 10)
+	if !generated {
+		redirect(w, detail)
+		return nil
+	}
+	// A generated password exists nowhere else, so it shows once, here.
+	return h.page(w, r, loc, loc.T("admin.new-user"), "user_created.html", map[string]any{
+		"Name":     name,
+		"Password": secret,
+		"Detail":   detail,
+		"Back":     Prefix + userSlug + "/",
+	})
+}
+
+// joinSite makes the account a member of this site through its member role.
+func (h *Handler) joinSite(r *http.Request, userID int64) error {
+	roles, err := h.deps.DB.AllRoles(r.Context(), siteID(r.Context()))
+	if err != nil {
+		return err
+	}
+	for _, role := range roles {
+		if role.Slug == memberRoleSlug {
+			return h.deps.DB.GrantRole(r.Context(), siteID(r.Context()), userID, role.ID)
+		}
+	}
 	return nil
+}
+
+const memberRoleSlug = "member"
+
+// generatedPassword reads 15 random bytes as 20 URL-safe characters.
+func generatedPassword() (string, error) {
+	var raw [15]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(raw[:]), nil
 }
 
 func (h *Handler) newBot(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer, problem string) error {

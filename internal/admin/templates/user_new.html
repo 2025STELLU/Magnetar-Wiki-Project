@@ -11,10 +11,12 @@
         <label class="control-label" for="id_password">{{t "admin.f-password"}}</label>
         <div class="controls">
           <input type="password" id="id_password" name="password" class="narrow-4" autocomplete="new-password">
-          <span class="hint">{{t "admin.h-new-password"}}</span>
+          <span class="hint">{{t "admin.h-new-password"}} {{t "admin.h-new-password-generate"}}</span>
         </div>
       </div>
       {{template "row_check" dict "n" "is_active" "k" "admin.f-active" "l" "admin.l-active" "v" true}}
+      {{template "row_check" dict "n" "must_change_password" "k" "admin.f-must-change-password" "l" "admin.l-must-change-password" "v" true}}
+      {{template "row_check" dict "n" "join_site" "k" "admin.f-join-site" "l" "admin.l-join-site" "v" true}}
       {{template "role_picks" .}}
       <div class="form-actions">
         <button type="submit" class="btn btn-primary"><i class="fas fa-plus"></i>{{t "admin.create"}}</button>

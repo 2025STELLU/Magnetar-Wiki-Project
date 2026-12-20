@@ -41,6 +41,10 @@ type User struct {
 	XP    int64
 	Level int
 
+	// MustChangePassword holds the account at the password form until its
+	// owner picks a new one, as an administrator may ask when creating it.
+	MustChangePassword bool
+
 	// MagnetarWiki: admin-assigned username styling. Nil means no styling.
 	// Set only for the current site.
 	NameStyle *NameStyle
@@ -92,7 +96,7 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
-const userColumns = `id, type, username, wikidot_username, display_name, avatar, is_active, inactive_until, is_superuser, is_forum_active, forum_inactive_until, can_send_direct_messages, email_verified_at, language, direct_messages_until, xp, level`
+const userColumns = `id, type, username, wikidot_username, display_name, avatar, is_active, inactive_until, is_superuser, is_forum_active, forum_inactive_until, can_send_direct_messages, email_verified_at, language, direct_messages_until, xp, level, must_change_password`
 
 // The left join keeps account and style lookups to one round trip.
 // A context without a site binds SQL NULL and never selects a style.
@@ -263,7 +267,7 @@ func userDest(u *User) (dest []any, finish func()) {
 		&u.ID, &u.Type, &u.Username, &wikidotUsername, &displayName, &avatar,
 		&u.IsActive, &u.InactiveUntil, &u.IsSuperuser,
 		&u.IsForumActive, &u.ForumInactiveUntil, &u.CanSendDirectMessages, &u.EmailVerifiedAt,
-		&u.Language, &u.DirectMessagesUntil, &u.XP, &u.Level,
+		&u.Language, &u.DirectMessagesUntil, &u.XP, &u.Level, &u.MustChangePassword,
 	}
 	return dest, func() {
 		u.WikidotUsername = deref(wikidotUsername)
@@ -403,6 +407,16 @@ UPDATE web_user SET password = $2 WHERE id = $1`)
 func (d *DB) SetPassword(ctx context.Context, id int64, hash string) error {
 	if _, err := d.pool.Exec(ctx, qSetPassword, id, hash); err != nil {
 		return fmt.Errorf("store password of user %d: %w", id, err)
+	}
+	return nil
+}
+
+var qSetMustChangePassword = register("SetMustChangePassword", `
+UPDATE web_user SET must_change_password = $2 WHERE id = $1`)
+
+func (d *DB) SetMustChangePassword(ctx context.Context, id int64, must bool) error {
+	if _, err := d.pool.Exec(ctx, qSetMustChangePassword, id, must); err != nil {
+		return fmt.Errorf("store password change flag of user %d: %w", id, err)
 	}
 	return nil
 }

@@ -31,7 +31,7 @@ const RenameCooldown = 30 * 24 * time.Hour
 var outcomes = []string{
 	"email-sent", "email-approval-sent", "email-verified-sent", "email-taken",
 	"email-invalid", "email-same", "email-needs-password", "email-code-unavailable",
-	"password-changed", "password-wrong", "password-unusable", "password-mismatch", "password-weak",
+	"password-changed", "password-required", "password-wrong", "password-unusable", "password-mismatch", "password-weak",
 	"name-changed", "name-cooldown", "name-taken", "name-invalid",
 }
 
@@ -182,6 +182,12 @@ func (h *SettingsHandler) password(w http.ResponseWriter, r *http.Request, loc *
 	}
 	if err := h.deps.DB.SetPassword(ctx, user.ID, hash); err != nil {
 		return "", err
+	}
+	if user.MustChangePassword {
+		if err := h.deps.DB.SetMustChangePassword(ctx, user.ID, false); err != nil {
+			return "", err
+		}
+		user.MustChangePassword = false
 	}
 	if err := h.deps.signIn(ctx, w, r, user); err != nil {
 		return "", err
