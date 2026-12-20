@@ -46,7 +46,7 @@ export default function WorkHeader({ pageId, footer }: Props) {
     if (!page.canEdit) return null
     return (
       <div className="w-work-header is-plain">
-        <span className="w-work-universe">{t('works.universe')} · {universe.title}</span>
+        <a className="w-work-universe" href={`${universe.url}/`}>{t('works.universe')} · {universe.title}</a>
         {editing ? (
           <WorkEditor page={page} onDone={changed => { setEditing(false); if (changed) load() }} />
         ) : (
@@ -60,7 +60,7 @@ export default function WorkHeader({ pageId, footer }: Props) {
     <>
       <div className={`w-work-header is-${work.status}`}>
         <div className="w-work-line">
-          <span className="w-work-universe">{t('works.universe')} · {universe.title}</span>
+          <a className="w-work-universe" href={`${universe.url}/`}>{t('works.universe')} · {universe.title}</a>
           <span className="w-work-chip">{t(`works.kind.${work.kind}`)}</span>
           {work.status !== 'published' && <span className="w-work-chip is-status">{t(`works.status.${work.status}`)}</span>}
           <span className="w-work-meta">{t('works.length', { words: work.words.toLocaleString(), minutes: Math.max(work.minutes, 1) })}</span>
@@ -169,7 +169,7 @@ function WorkEditor({ page, onDone }: { page: WorkPage; onDone: (changed: boolea
 
   useEffect(() => {
     if (!page.universe) return
-    getUniverse(page.universe.id).then(u => {
+    getUniverse().then(u => {
       setSerials(u.series.filter(s => s.canManage || s.id === current))
       setCanCreateSeries(u.canCreateSeries)
     }, () => {})
@@ -188,7 +188,7 @@ function WorkEditor({ page, onDone }: { page: WorkPage; onDone: (changed: boolea
         if (current) await moveOut(current)
         let target = seriesId
         if (target === NEW_SERIES) {
-          target = (await changeWorks({ action: 'createSeries', id: page.universe!.id, title: newTitle.trim() })).id
+          target = (await changeWorks({ action: 'createSeries', title: newTitle.trim() })).id
         }
         if (target > 0) {
           const s = await getSeries(target)
