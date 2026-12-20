@@ -21,7 +21,23 @@
   -webkit-text-size-adjust: 100%;
 }
 .mw-reader :where(a) { color: var(--mw-accent); text-decoration-thickness: 1px; text-underline-offset: .18em }
-.mw-reader a:hover { background: var(--mw-soft) }
+/* Text links glow at the letter edges instead of lighting a box behind them:
+   a short flicker on arrival, then a steady soft halo. */
+.mw-reader a:not(.btn):is(:hover,:focus-visible) {
+  text-shadow: 0 0 .35em color-mix(in srgb, var(--mw-accent) 70%, transparent), 0 0 .08em var(--mw-accent);
+  animation: mw-link-glow .9s ease-out both;
+}
+@keyframes mw-link-glow {
+  0%   { text-shadow: none }
+  12%  { text-shadow: 0 0 .5em var(--mw-accent), 0 0 .1em var(--mw-accent) }
+  22%  { text-shadow: 0 0 .1em color-mix(in srgb, var(--mw-accent) 30%, transparent) }
+  34%  { text-shadow: 0 0 .6em var(--mw-accent), 0 0 .12em var(--mw-accent) }
+  48%  { text-shadow: 0 0 .15em color-mix(in srgb, var(--mw-accent) 40%, transparent) }
+  100% { text-shadow: 0 0 .35em color-mix(in srgb, var(--mw-accent) 70%, transparent), 0 0 .08em var(--mw-accent) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mw-reader a:not(.btn):is(:hover,:focus-visible) { animation: none }
+}
 .mw-reader :focus-visible { outline: 3px solid var(--mw-accent); outline-offset: 3px }
 .mw-reader :where(h1,h2,h3,h4,h5,h6) { font-family: inherit; line-height: 1.35; color: inherit; font-weight: 650; scroll-margin-top: 1.5rem }
 .mw-reader :where(input,button,textarea,select) { font-family: inherit }
