@@ -124,9 +124,11 @@ const ConsoleThemeList: React.FC = () => {
       )}
 
       {user.admin && (
-        <Styled.Button as="a" href="/-/console/updates">
-          {t('console.nav.updates')}
-        </Styled.Button>
+        <div style={{ marginBlockStart: 'clamp(1rem, 2vw, 1.5rem)' }}>
+          <Styled.Button as="a" href="/-/console/updates">
+            {t('console.nav.updates')}
+          </Styled.Button>
+        </div>
       )}
     </div>
   )
