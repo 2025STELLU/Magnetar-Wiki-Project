@@ -34,6 +34,8 @@ func TestWorksAPI(t *testing.T) {
 		}
 		defer conn.Close(ctx)
 		for _, q := range []string{
+			"DELETE FROM web_usernotificationmapping WHERE recipient_id = ANY($2)",
+			"DELETE FROM web_usernotification WHERE site_id = $1",
 			"DELETE FROM magnetar_author_follow WHERE follower_id = ANY($2) OR author_id = ANY($2)",
 			"DELETE FROM magnetar_series_follow WHERE user_id = ANY($2)",
 			"DELETE FROM magnetar_series_entry WHERE series_id IN (SELECT s.id FROM magnetar_series s JOIN magnetar_universe u ON u.id = s.universe_id WHERE u.site_id = $1)",
@@ -152,5 +154,22 @@ func TestWorksAPI(t *testing.T) {
 	}
 	if got := call(asAdmin, author, 200); len(got["works"].([]any)) != 2 || got["self"] != true {
 		t.Fatalf("own author page = %v", got)
+	}
+
+	// Publishing tells the author's followers; filing a published work into
+	// a serial tells them again. Unpublished saves and the actor stay quiet.
+	three := page("verse", "three")
+	if _, _, err := d.SetArticleAuthors(asAdmin, three, []int64{admin.ID}, &admin.ID, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	call(asAdmin, fmt.Sprintf(`{"action":"saveWork","articleId":%d,"kind":"chapter","status":"draft"}`, three), 200)
+	call(asAdmin, fmt.Sprintf(`{"action":"saveWork","articleId":%d,"kind":"chapter","status":"published"}`, three), 200)
+	call(asAdmin, fmt.Sprintf(`{"action":"saveWork","articleId":%d,"kind":"chapter","status":"published","summary":"again"}`, three), 200)
+	call(asAdmin, fmt.Sprintf(`{"action":"setChapters","id":%d,"chapters":[%d,%d,%d]}`, sid, one, two, three), 200)
+	if n, err := d.UnreadNotifications(asReader, reader.ID); err != nil || n != 2 {
+		t.Fatalf("reader notifications = %d, %v; want 2", n, err)
+	}
+	if n, err := d.UnreadNotifications(asAdmin, admin.ID); err != nil || n != 0 {
+		t.Fatalf("actor notifications = %d, %v; want 0", n, err)
 	}
 }

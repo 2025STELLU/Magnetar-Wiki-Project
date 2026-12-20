@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -528,10 +529,25 @@ func (h *Works) change(r *http.Request, current *db.Site, user *db.User) (string
 		if err != nil && !errors.Is(err, db.ErrNotFound) {
 			return "", err
 		}
-		return okID(article.ID, d.SaveWork(ctx, db.Work{
+		before, err := d.WorkPlace(ctx, article.ID)
+		if err != nil && !errors.Is(err, db.ErrNotFound) {
+			return "", err
+		}
+		if err := d.SaveWork(ctx, db.Work{
 			ArticleID: article.ID, Kind: in.Kind, Status: in.Status, Summary: summary,
 			Warnings: warnings, WordCount: db.CountWords(source),
-		}))
+		}); err != nil {
+			return "", err
+		}
+		// Followers hear once, when a work is first published.
+		if in.Status == "published" && (before == nil || before.Work.PublishedAt == nil) {
+			var series *db.Series
+			if before != nil {
+				series = before.Series
+			}
+			h.announce(ctx, current, user, article, series)
+		}
+		return okID(article.ID)
 	case "createSeries":
 		universe, err := d.UniverseByID(ctx, current.ID, in.ID)
 		if err != nil {
@@ -573,6 +589,15 @@ func (h *Works) change(r *http.Request, current *db.Site, user *db.User) (string
 		if len(in.Chapters) > maxChapters {
 			return "", errBadWork
 		}
+		old, err := d.SeriesEntries(ctx, current.ID, s.ID)
+		if err != nil {
+			return "", err
+		}
+		had := map[int64]bool{}
+		for _, e := range old {
+			had[e.ArticleID] = true
+		}
+		var added []*db.Article
 		seen := map[int64]bool{}
 		for _, id := range in.Chapters {
 			if id <= 0 || seen[id] {
@@ -580,11 +605,24 @@ func (h *Works) change(r *http.Request, current *db.Site, user *db.User) (string
 			}
 			seen[id] = true
 			// A chapter joins a serial only by someone who may edit it.
-			if _, err := h.editable(a, current, id); err != nil {
+			article, err := h.editable(a, current, id)
+			if err != nil {
 				return "", err
 			}
+			if !had[id] {
+				added = append(added, article)
+			}
 		}
-		return okID(s.ID, d.SetSeriesEntries(ctx, s.ID, in.Chapters))
+		if err := d.SetSeriesEntries(ctx, s.ID, in.Chapters); err != nil {
+			return "", err
+		}
+		// A published work filed into a serial is news to the serial's readers.
+		for _, article := range added {
+			if place, err := d.WorkPlace(ctx, article.ID); err == nil && place.Work.Status == "published" {
+				h.announce(ctx, current, user, article, s)
+			}
+		}
+		return okID(s.ID)
 	case "followAuthor":
 		if in.ID <= 0 {
 			return "", errBadWork
@@ -648,4 +686,43 @@ func okID(id int64, errs ...error) (string, error) {
 		}
 	}
 	return wikijson.Marshal(wikijson.Object{{Key: "ok", Value: true}, {Key: "id", Value: id}})
+}
+
+// announce tells the work's followers, its serial's and its authors', about a
+// newly published work or chapter. The one who published it is left out. A
+// failure here is logged, never returned: the save itself went through.
+func (h *Works) announce(ctx context.Context, current *db.Site, actor *db.User, article *db.Article, series *db.Series) {
+	d := h.deps.DB
+	authors, err := d.ArticleAuthorIDs(ctx, article.ID)
+	if err != nil {
+		h.deps.log().Error("works announce authors", "err", err)
+		return
+	}
+	var seriesID int64
+	meta := wikijson.Object{
+		{Key: "pageId", Value: article.FullName()}, {Key: "title", Value: article.DisplayName()},
+		{Key: "actor_name", Value: actor.DisplayLabel()}, {Key: "actor_url", Value: "/-/users/" + url.PathEscape(actor.URLName())},
+	}
+	if series != nil {
+		seriesID = series.ID
+		meta = append(meta, wikijson.Field{Key: "series_title", Value: series.Title})
+	}
+	audience, err := d.UpdateAudience(ctx, seriesID, authors)
+	if err != nil {
+		h.deps.log().Error("works announce audience", "err", err)
+		return
+	}
+	out := audience[:0]
+	for _, id := range audience {
+		if id != actor.ID {
+			out = append(out, id)
+		}
+	}
+	encoded, err := wikijson.Marshal(meta)
+	if err == nil {
+		err = d.SendNotification(ctx, current.ID, db.NotifyWorkUpdate, encoded, out, time.Now())
+	}
+	if err != nil {
+		h.deps.log().Error("works announce", "err", err)
+	}
 }

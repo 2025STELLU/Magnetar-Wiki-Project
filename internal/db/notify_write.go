@@ -17,6 +17,7 @@ const (
 	NotifyPostLike           = "post_like"
 	NotifyReleaseAvailable   = "release_available"
 	NotifyNewTicket          = "new_ticket"
+	NotifyWorkUpdate         = "work_update"
 )
 
 var (

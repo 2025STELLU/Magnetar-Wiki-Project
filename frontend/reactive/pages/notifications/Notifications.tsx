@@ -10,7 +10,7 @@ import { Paths } from '~reactive/paths'
 import useConstCallback from '../../../util/const-callback'
 import * as Styled from './Notifications.styles'
 
-const KINDS: NotificationKind[] = ['all', 'direct_message', 'post_like', 'revision_thanks', 'replies', 'new_ticket']
+const KINDS: NotificationKind[] = ['all', 'work_update', 'direct_message', 'post_like', 'revision_thanks', 'replies', 'new_ticket']
 
 const Notifications: React.FC = () => {
   const [forceUpdate, setForceUpdate] = useState<boolean>(false)

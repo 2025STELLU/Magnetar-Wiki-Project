@@ -29,6 +29,15 @@ interface NotificationRevisionThanks extends BaseNotification {
   rev_number: number
 }
 
+interface NotificationWorkUpdate extends BaseNotification {
+  type: 'work_update'
+  pageId: string
+  title: string
+  actor_name: string
+  actor_url: string
+  series_title?: string
+}
+
 interface NotificationNewArticleRevision extends BaseNotification {
   type: 'new_article_revision'
   user: UserData
@@ -125,6 +134,7 @@ export type Notification =
   | NotificationReleaseAvailable
   | NotificationNewTicket
   | NotificationTicketResult
+  | NotificationWorkUpdate
 
 export interface NotificationsResponse {
   cursor: number
@@ -140,7 +150,7 @@ export interface NotificationSubscriptionResponse {
   status?: string
 }
 
-export type NotificationKind = 'all' | 'revision_thanks' | 'post_like' | 'replies' | 'direct_message' | 'new_ticket'
+export type NotificationKind = 'all' | 'work_update' | 'revision_thanks' | 'post_like' | 'replies' | 'direct_message' | 'new_ticket'
 
 // The reply tab covers both shapes a forum answer can arrive as, so one tab
 // does not leave half of them behind.
@@ -148,6 +158,7 @@ const KIND_QUERY: Record<NotificationKind, string> = {
   all: '',
   post_like: 'post_like',
   revision_thanks: 'revision_thanks',
+  work_update: 'work_update',
   replies: 'new_post_reply,new_thread_post',
   direct_message: 'direct_message',
   new_ticket: 'new_ticket,ticket_result',
