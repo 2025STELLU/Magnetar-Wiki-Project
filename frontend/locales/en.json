@@ -261,5 +261,11 @@
   "works.unfollow": "Following",
   "works.universe": "Universe",
   "works.warnings": "Content notes:",
-  "works.words": "{words} words"
+  "works.words": "{words} words",
+  "works.author-total": "{n} works · {words} words · {followers} followers",
+  "works.author-follow": "Follow author",
+  "works.author-following": "Following",
+  "works.all-universes": "All universes",
+  "works.author-none": "No works yet.",
+  "works.rating": "rating {n}"
 }

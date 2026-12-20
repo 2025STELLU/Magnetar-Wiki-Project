@@ -244,6 +244,10 @@ func (h *Handler) data(r *http.Request, loc *i18n.Localizer, current *db.Site,
 		data.Edits, err = h.edits(r, loc, current, profile, viewer)
 	case shell.ProfileTabPosts:
 		data.Posts, err = h.posts(r, loc, current, profile, viewer)
+	case shell.ProfileTabWorks:
+		data.WorksConfig, err = wikijson.Marshal(wikijson.Object{
+			{Key: "userId", Value: profile.ID}, {Key: "signedIn", Value: viewer != nil},
+		})
 	default:
 		data.Roles, err = h.roles(ctx, current, profile)
 		if err == nil && profile.Bio != "" {
@@ -266,7 +270,7 @@ const (
 
 func tabOf(r *http.Request) string {
 	switch tab := r.URL.Query().Get(tabParam); tab {
-	case shell.ProfileTabEdits, shell.ProfileTabPosts, shell.ProfileTabWall:
+	case shell.ProfileTabEdits, shell.ProfileTabPosts, shell.ProfileTabWall, shell.ProfileTabWorks:
 		return tab
 	}
 	return shell.ProfileTabAbout
@@ -275,6 +279,7 @@ func tabOf(r *http.Request) string {
 func tabs(r *http.Request, loc *i18n.Localizer, active string) []shell.ProfileTab {
 	all := []struct{ tab, label string }{
 		{shell.ProfileTabAbout, "profile.tab-about"},
+		{shell.ProfileTabWorks, "profile.tab-works"},
 		{shell.ProfileTabWall, "profile.tab-wall"},
 		{shell.ProfileTabEdits, "profile.tab-edits"},
 		{shell.ProfileTabPosts, "profile.tab-posts"},

@@ -45,6 +45,7 @@ setLanguage(document.documentElement.lang)
 const AdminSusUsers = lazy(() => import('./entrypoints/admin-sus-users'))
 // Only pages inside a universe draw anything, so the header loads on demand.
 const WorkHeader = lazy(() => import('./articles/work-header'))
+const AuthorWorks = lazy(() => import('./articles/author-works'))
 
 function mountWorkHeader(pageId: string) {
   const content = document.querySelector('#page-content')
@@ -141,6 +142,9 @@ window.addEventListener('DOMContentLoaded', () => {
             <AdminSusUsers />
           </Suspense>,
         )
+      } else if (node.classList.contains('w-author-works')) {
+        const config = JSON.parse(node.dataset.config!)
+        renderTo(node, <Suspense fallback={null}><AuthorWorks userId={config.userId} signedIn={config.signedIn === true} /></Suspense>)
       } else if (node.classList.contains('w-search-module')) {
         const config = JSON.parse(node.dataset.config!)
         // Extra modules on the same page still keep independent form state.

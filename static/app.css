@@ -676,3 +676,8 @@
 @media (max-width: 640px) {
   .w-work-editor, .w-work-nav { grid-template-columns: 1fr; }
 }
+.w-author-universes { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.w-author-universes .w-work-action { margin-inline-start: 0; }
+.w-author-work-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.w-author-work-list > li { padding: 10px 0; border-bottom: 1px solid var(--s-border); }
+.w-author-work-title { font-weight: 600; font-size: 1.05em; }

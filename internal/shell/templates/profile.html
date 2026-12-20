@@ -56,6 +56,8 @@
       {{template "profile_feed.html" (feed $ "" .Edits (.T "profile.no-edits"))}}
       {{else if eq .Tab "wall"}}
       {{template "profile_wall.html" .}}
+      {{else if eq .Tab "works"}}
+      <div class="w-author-works" data-config="{{esc .WorksConfig}}"><p class="stamp">{{.T "profile.loading"}}</p></div>
       {{else if eq .Tab "posts"}}
       {{template "profile_feed.html" (feed $ "" .Posts (.T "profile.no-posts"))}}
       {{else}}
