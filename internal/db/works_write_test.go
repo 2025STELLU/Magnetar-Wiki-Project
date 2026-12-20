@@ -42,38 +42,59 @@ VALUES ($1, $2, $3, $4, false, now(), now(), $5) RETURNING id`, siteID, category
 	return id
 }
 
+// universeSiteID is a subsite of the seed site; the dev database carries
+// atlas.localhost under localhost.
+func universeSiteID(t *testing.T, d *DB) int64 {
+	t.Helper()
+	found, err := d.SiteByHosts(context.Background(), []string{"atlas.localhost"})
+	if err != nil {
+		t.Skipf("no atlas.localhost subsite: %v", err)
+	}
+	return found.ID
+}
+
 func TestWorksLiveOnlyInUniverses(t *testing.T) {
 	d := writeTestDB(t)
 	ctx := context.Background()
-	site := seedSiteID(t, d)
-	cat := fmt.Sprintf("world-%d", time.Now().UnixNano()%1e9)
-	uid, err := d.CreateUniverse(ctx, site, cat, "测试世界", "简介", nil)
+	main := seedSiteID(t, d)
+	site := universeSiteID(t, d)
+
+	if _, err := d.UniverseOfSite(ctx, main); !errors.Is(err, ErrNotFound) {
+		t.Errorf("UniverseOfSite(main) err = %v, want ErrNotFound", err)
+	}
+	u, err := d.UniverseOfSite(ctx, site)
+	if err != nil || u.ID != site {
+		t.Fatalf("UniverseOfSite(subsite) = %+v, %v", u, err)
+	}
+	all, err := d.Universes(ctx)
 	if err != nil {
-		t.Fatalf("CreateUniverse() err = %v", err)
+		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		d.pool.Exec(context.Background(), `DELETE FROM magnetar_universe WHERE id = $1`, uid)
-		d.pool.Exec(context.Background(), `DELETE FROM web_category WHERE site_id = $1 AND name = $2`, site, cat)
-	})
-	if _, err := d.CreateUniverse(ctx, site, cat, "again", "", nil); !errors.Is(err, ErrUniverseTaken) {
-		t.Errorf("second CreateUniverse() err = %v, want ErrUniverseTaken", err)
+	for _, one := range all {
+		if one.ID == main {
+			t.Errorf("Universes() lists the main site")
+		}
 	}
 
-	outside := worksArticle(t, d, site, "_default")
+	outside := worksArticle(t, d, main, "_default")
 	if err := d.SaveWork(ctx, Work{ArticleID: outside, Kind: "story", Status: "published"}); !errors.Is(err, ErrNotInUniverse) {
-		t.Errorf("SaveWork(outside) err = %v, want ErrNotInUniverse", err)
+		t.Errorf("SaveWork(main site) err = %v, want ErrNotInUniverse", err)
+	}
+	if _, err := d.CreateSeries(ctx, main, nil, "x", "", "ongoing"); !errors.Is(err, ErrNotInUniverse) {
+		t.Errorf("CreateSeries(main site) err = %v, want ErrNotInUniverse", err)
 	}
 
-	one, two := worksArticle(t, d, site, cat), worksArticle(t, d, site, cat)
+	one, two := worksArticle(t, d, site, "_default"), worksArticle(t, d, site, "story")
 	for _, id := range []int64{one, two} {
 		if err := d.SaveWork(ctx, Work{ArticleID: id, Kind: "chapter", Status: "published", WordCount: 1200}); err != nil {
 			t.Fatalf("SaveWork() err = %v", err)
 		}
 	}
-	sid, err := d.CreateSeries(ctx, site, uid, nil, "连载", "", "ongoing")
+	sid, err := d.CreateSeries(ctx, site, nil, "连载", "", "ongoing")
 	if err != nil {
 		t.Fatalf("CreateSeries() err = %v", err)
 	}
+	t.Cleanup(func() { d.pool.Exec(context.Background(), `DELETE FROM magnetar_series WHERE id = $1`, sid) })
 	if err := d.SetSeriesEntries(ctx, sid, []int64{two, one}); err != nil {
 		t.Fatalf("SetSeriesEntries() err = %v", err)
 	}
@@ -84,20 +105,12 @@ func TestWorksLiveOnlyInUniverses(t *testing.T) {
 	if err != nil {
 		t.Fatalf("WorkPlace() err = %v", err)
 	}
-	if place.Universe.ID != uid || place.Series == nil || place.Series.ID != sid ||
+	if place.Universe.ID != site || place.Series == nil || place.Series.ID != sid ||
 		place.Chapters != 2 || place.Prev == nil || place.Prev.ArticleID != two || place.Next != nil {
 		t.Errorf("WorkPlace() = %+v, want chapter 2 of 2 after %d", place, two)
 	}
 	if place.Work.PublishedAt == nil || place.Work.WordCount != 1200 {
 		t.Errorf("work = %+v, want published with 1200 words", place.Work)
-	}
-
-	// Moving the page out of the universe stops it being a work.
-	if _, err := d.pool.Exec(ctx, `UPDATE web_article SET category = '_default' WHERE id = $1`, two); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := d.WorkPlace(ctx, two); !errors.Is(err, ErrNotFound) {
-		t.Errorf("WorkPlace(moved out) err = %v, want ErrNotFound", err)
 	}
 
 	a := scratchUser(t, d, fmt.Sprintf("wa%d", time.Now().UnixNano()%1e9))

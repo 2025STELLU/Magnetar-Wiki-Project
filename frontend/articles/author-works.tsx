@@ -7,15 +7,15 @@ import { AuthorPage, changeWorks, getAuthor } from '../api/works'
 export default function AuthorWorks({ userId, signedIn }: { userId: number; signedIn: boolean }) {
   const [data, setData] = useState<AuthorPage | null>(null)
   const [error, setError] = useState('')
-  const [universe, setUniverse] = useState('')
+  const [universe, setUniverse] = useState(0)
 
   useEffect(() => {
     getAuthor(userId).then(setData, () => setError(t('works.failed')))
   }, [userId])
 
   const universes = useMemo(() => {
-    const seen = new Map<string, number>()
-    data?.works.forEach(w => seen.set(w.universe, (seen.get(w.universe) ?? 0) + 1))
+    const seen = new Map<number, { name: string; n: number }>()
+    data?.works.forEach(w => seen.set(w.universeId, { name: w.universe, n: (seen.get(w.universeId)?.n ?? 0) + 1 }))
     return [...seen.entries()]
   }, [data])
 
@@ -30,7 +30,7 @@ export default function AuthorWorks({ userId, signedIn }: { userId: number; sign
       setError(t('works.failed'))
     }
   }
-  const shown = universe ? data.works.filter(w => w.universe === universe) : data.works
+  const shown = universe ? data.works.filter(w => w.universeId === universe) : data.works
 
   return (
     <div className="w-author-works-body">
@@ -44,9 +44,9 @@ export default function AuthorWorks({ userId, signedIn }: { userId: number; sign
       </div>
       {universes.length > 1 && (
         <div className="w-author-universes" role="group" aria-label={t('works.universe')}>
-          <button type="button" className="w-work-action" aria-pressed={universe === ''} onClick={() => setUniverse('')}>{t('works.all-universes')}</button>
-          {universes.map(([name, n]) => (
-            <button key={name} type="button" className="w-work-action" aria-pressed={universe === name} onClick={() => setUniverse(name)}>
+          <button type="button" className="w-work-action" aria-pressed={universe === 0} onClick={() => setUniverse(0)}>{t('works.all-universes')}</button>
+          {universes.map(([id, { name, n }]) => (
+            <button key={id} type="button" className="w-work-action" aria-pressed={universe === id} onClick={() => setUniverse(id)}>
               {name} · {n}
             </button>
           ))}

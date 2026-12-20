@@ -38,10 +38,9 @@ func TestWorksAPI(t *testing.T) {
 			"DELETE FROM web_usernotification WHERE site_id = $1",
 			"DELETE FROM magnetar_author_follow WHERE follower_id = ANY($2) OR author_id = ANY($2)",
 			"DELETE FROM magnetar_series_follow WHERE user_id = ANY($2)",
-			"DELETE FROM magnetar_series_entry WHERE series_id IN (SELECT s.id FROM magnetar_series s JOIN magnetar_universe u ON u.id = s.universe_id WHERE u.site_id = $1)",
-			"DELETE FROM magnetar_series WHERE universe_id IN (SELECT id FROM magnetar_universe WHERE site_id = $1)",
+			"DELETE FROM magnetar_series_entry WHERE series_id IN (SELECT id FROM magnetar_series WHERE site_id = $1)",
+			"DELETE FROM magnetar_series WHERE site_id = $1",
 			"DELETE FROM magnetar_work WHERE article_id IN (SELECT id FROM web_article WHERE site_id = $1)",
-			"DELETE FROM magnetar_universe WHERE site_id = $1",
 			"DELETE FROM web_category WHERE site_id = $1",
 		} {
 			args := []any{current.ID}
@@ -85,17 +84,35 @@ func TestWorksAPI(t *testing.T) {
 		return id
 	}
 
-	call(asReader, `{"action":"createUniverse","category":"verse","title":"星海"}`, 403)
-	uid := int64(call(asAdmin, `{"action":"createUniverse","category":"verse","title":"星海","summary":"太空歌剧"}`, 200)["id"].(float64))
-	call(asAdmin, `{"action":"createUniverse","category":"verse","title":"again"}`, 409)
-	if got := call(asReader, "?op=universes", 200)["universes"].([]any); len(got) != 1 {
-		t.Fatalf("universes = %v", got)
-	}
-
+	// The fixture site starts as a lone site, not a universe: works are refused.
 	loose := page(db.DefaultCategory, "loose")
+	call(asAdmin, fmt.Sprintf(`{"action":"saveWork","articleId":%d,"kind":"story","status":"published"}`, loose), 409)
+	call(asAdmin, `{"action":"createSeries","title":"x"}`, 409)
+	if got := call(asReader, "?op=work&page=loose", 200); got["work"] != nil || got["universe"] != nil {
+		t.Fatalf("page on a plain site = %v", got)
+	}
+	// Moving it under the seed site's domain makes it a subsite: a universe.
+	if conn, err := pgx.Connect(asAdmin, os.Getenv(db.EnvWriteDSN)); err != nil {
+		t.Fatal(err)
+	} else {
+		_, err = conn.Exec(asAdmin, "UPDATE web_site SET domain = slug || '.localhost' WHERE id = $1", current.ID)
+		conn.Close(asAdmin)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	listed := false
+	for _, u := range call(asReader, "?op=universes", 200)["universes"].([]any) {
+		listed = listed || u.(map[string]any)["id"].(float64) == float64(current.ID)
+	}
+	if !listed {
+		t.Fatalf("universes do not list the subsite")
+	}
+	if got := call(asReader, "?op=work&page=loose", 200); got["work"] != nil || got["universe"] == nil {
+		t.Fatalf("plain page on a universe = %v", got)
+	}
 	one := page("verse", "one")
 	two := page("verse", "two")
-	call(asAdmin, fmt.Sprintf(`{"action":"saveWork","articleId":%d,"kind":"story","status":"published"}`, loose), 409)
 	call(asAdmin, fmt.Sprintf(`{"action":"saveWork","articleId":%d,"kind":"nope","status":"published"}`, one), 400)
 	call(asReader, fmt.Sprintf(`{"action":"saveWork","articleId":%d,"kind":"story","status":"published"}`, one), 403)
 	call(asAdmin, fmt.Sprintf(`{"action":"saveWork","articleId":%d,"kind":"chapter","status":"published","warnings":["暴力","暴力"," "]}`, one), 200)
@@ -112,11 +129,8 @@ func TestWorksAPI(t *testing.T) {
 		t.Fatalf("reader work = %v", got)
 	}
 	call(asReader, "?op=work&page=verse:two", 404)
-	if got := call(asReader, "?op=work&page=loose", 200); got["work"] != nil || got["universe"] != nil {
-		t.Fatalf("loose page = %v", got)
-	}
-
-	sid := int64(call(asAdmin, fmt.Sprintf(`{"action":"createSeries","id":%d,"title":"第一部"}`, uid), 200)["id"].(float64))
+	sid := int64(call(asAdmin, `{"action":"createSeries","title":"第一部"}`, 200)["id"].(float64))
+	call(asReader, `{"action":"createSeries","title":"nope"}`, 403)
 	chapters := fmt.Sprintf(`{"action":"setChapters","id":%d,"chapters":[%d,%d]}`, sid, one, two)
 	call(asReader, chapters, 403)
 	call(asAdmin, chapters, 200)
@@ -134,7 +148,7 @@ func TestWorksAPI(t *testing.T) {
 		t.Fatalf("series place = %v", place)
 	}
 
-	if got := call(asReader, fmt.Sprintf("?op=universe&id=%d", uid), 200); len(got["series"].([]any)) != 1 || got["canCreateSeries"] != false {
+	if got := call(asReader, "?op=universe", 200); len(got["series"].([]any)) != 1 || got["canCreateSeries"] != false {
 		t.Fatalf("universe = %v", got)
 	}
 	call(asReader, fmt.Sprintf(`{"action":"followSeries","id":%d,"on":true}`, sid), 200)

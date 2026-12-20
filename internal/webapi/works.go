@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -20,8 +21,8 @@ import (
 	"github.com/2025STELLU/MagnetarWiki/internal/wikijson"
 )
 
-// WorksPath serves the literary layer: universes (one page category each),
-// works (pages inside a universe), serials and follows.
+// WorksPath serves the literary layer: universes (one subsite each), works
+// (pages on a universe site), serials and follows. The main site is the hub.
 const WorksPath = "/pw-api/works"
 
 type Works struct {
@@ -40,11 +41,11 @@ var (
 )
 
 const (
-	maxUniverseTitle = 80
-	maxSummary       = 2000
-	maxWarnings      = 12
-	maxWarning       = 24
-	maxChapters      = 2000
+	maxTitle    = 120
+	maxSummary  = 2000
+	maxWarnings = 12
+	maxWarning  = 24
+	maxChapters = 2000
 )
 
 func (h *Works) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -88,8 +89,6 @@ func (h *Works) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, field("error", loc.T("api-works-missing")))
 	case errors.Is(err, db.ErrNotInUniverse):
 		writeJSON(w, http.StatusConflict, field("error", loc.T("api-works-not-in-universe")))
-	case errors.Is(err, db.ErrUniverseTaken):
-		writeJSON(w, http.StatusConflict, field("error", loc.T("api-works-universe-taken")))
 	case errors.Is(err, db.ErrSeriesUniverse):
 		writeJSON(w, http.StatusConflict, field("error", loc.T("api-works-series-universe")))
 	case errors.Is(err, db.ErrWorkInSeries):
@@ -148,15 +147,11 @@ func (h *Works) read(r *http.Request, current *db.Site, user *db.User) (string, 
 	}
 	switch q.Get("op") {
 	case "universes":
-		return h.universes(a, current)
+		return h.universes(r.Context(), user)
 	case "work":
 		return h.work(a, current, strings.TrimSpace(q.Get("page")))
 	case "universe":
-		id, err := strconv.ParseInt(q.Get("id"), 10, 64)
-		if err != nil || id <= 0 {
-			return "", errBadWork
-		}
-		return h.universe(a, current, id)
+		return h.universe(a, current)
 	case "series":
 		id, err := strconv.ParseInt(q.Get("id"), 10, 64)
 		if err != nil || id <= 0 {
@@ -168,17 +163,24 @@ func (h *Works) read(r *http.Request, current *db.Site, user *db.User) (string, 
 		if err != nil || id <= 0 {
 			return "", errBadWork
 		}
-		return h.author(a, current, id)
+		return h.author(r.Context(), a, current, id)
 	}
 	return "", errBadWork
 }
 
-func universeJSON(u *db.Universe) wikijson.Object {
+func universeJSON(ctx context.Context, u *db.Universe) wikijson.Object {
 	return wikijson.Object{
-		{Key: "id", Value: u.ID}, {Key: "category", Value: u.Category},
+		{Key: "id", Value: u.ID}, {Key: "slug", Value: u.Slug},
+		{Key: "url", Value: siteOrigin(ctx, u.Domain)},
 		{Key: "title", Value: u.Title}, {Key: "summary", Value: u.Summary},
 		{Key: "works", Value: u.Works},
 	}
+}
+
+// siteOrigin is a scheme-relative origin, so a link to another universe
+// keeps the reader's scheme.
+func siteOrigin(ctx context.Context, domain string) string {
+	return "//" + site.LinkHost(ctx, domain)
 }
 
 func workJSON(w *db.Work) wikijson.Object {
@@ -204,7 +206,7 @@ func seriesJSON(s *db.Series) wikijson.Object {
 		owner = *s.OwnerID
 	}
 	return wikijson.Object{
-		{Key: "id", Value: s.ID}, {Key: "universeId", Value: s.UniverseID},
+		{Key: "id", Value: s.ID}, {Key: "universeId", Value: s.SiteID},
 		{Key: "title", Value: s.Title}, {Key: "summary", Value: s.Summary},
 		{Key: "status", Value: s.Status}, {Key: "ownerId", Value: owner},
 		{Key: "updatedAt", Value: isoTime(s.UpdatedAt)},
@@ -226,41 +228,41 @@ func entryJSON(e *db.SeriesEntry) any {
 	}
 }
 
-// Universes are listed when the reader may see their category at all.
-func (h *Works) universes(a *access, current *db.Site) (string, error) {
-	all, err := h.deps.DB.Universes(a.ctx, current.ID)
+// universes lists every universe the reader may read at all, judged by
+// their roles on each site, as a cross-site search is.
+func (h *Works) universes(ctx context.Context, user *db.User) (string, error) {
+	all, err := h.deps.DB.Universes(ctx)
 	if err != nil {
 		return "", err
+	}
+	current := site.FromContext(ctx)
+	readable, err := repo.SearchSites(ctx, h.deps.DB, current, user)
+	if err != nil {
+		return "", err
+	}
+	open := map[int64]bool{}
+	for _, one := range readable {
+		open[one.Scope.ID] = true
 	}
 	out := make(wikijson.Array, 0, len(all))
 	for i := range all {
-		ok, err := a.category(all[i].Category, perms.ViewArticles)
-		if err != nil {
-			return "", err
-		}
-		if ok {
-			out = append(out, universeJSON(&all[i]))
+		if open[all[i].ID] {
+			out = append(out, universeJSON(ctx, &all[i]))
 		}
 	}
-	return wikijson.Marshal(wikijson.Object{
-		{Key: "universes", Value: out},
-		{Key: "canManage", Value: a.site(perms.ManageCategories)},
-	})
+	return wikijson.Marshal(wikijson.Object{{Key: "universes", Value: out}})
 }
 
-// universe describes one universe with its serials.
-func (h *Works) universe(a *access, current *db.Site, id int64) (string, error) {
-	u, err := h.deps.DB.UniverseByID(a.ctx, current.ID, id)
+// universe describes the current site as a universe, with its serials.
+func (h *Works) universe(a *access, current *db.Site) (string, error) {
+	u, err := h.deps.DB.UniverseOfSite(a.ctx, current.ID)
 	if err != nil {
 		return "", err
 	}
-	if ok, err := a.category(u.Category, perms.ViewArticles); err != nil || !ok {
-		if err == nil {
-			err = errForbidden
-		}
-		return "", err
+	if !a.site(perms.ViewArticles) {
+		return "", errForbidden
 	}
-	all, err := h.deps.DB.SeriesInUniverse(a.ctx, current.ID, id)
+	all, err := h.deps.DB.SeriesOfSite(a.ctx, current.ID)
 	if err != nil {
 		return "", err
 	}
@@ -270,13 +272,9 @@ func (h *Works) universe(a *access, current *db.Site, id int64) (string, error) 
 		item = append(item, wikijson.Field{Key: "canManage", Value: h.mayManageSeries(a, &all[i])})
 		series = append(series, item)
 	}
-	canCreate, err := a.category(u.Category, perms.CreateArticles)
-	if err != nil {
-		return "", err
-	}
 	return wikijson.Marshal(wikijson.Object{
-		{Key: "universe", Value: universeJSON(u)}, {Key: "series", Value: series},
-		{Key: "canCreateSeries", Value: canCreate && a.user != nil},
+		{Key: "universe", Value: universeJSON(a.ctx, u)}, {Key: "series", Value: series},
+		{Key: "canCreateSeries", Value: a.user != nil && a.site(perms.CreateArticles)},
 	})
 }
 
@@ -304,7 +302,7 @@ func (h *Works) work(a *access, current *db.Site, ref string) (string, error) {
 	out := wikijson.Object{{Key: "articleId", Value: article.ID}, {Key: "canEdit", Value: canEdit}}
 	place, err := h.deps.DB.WorkPlace(a.ctx, article.ID)
 	if errors.Is(err, db.ErrNotFound) {
-		universe, err := h.deps.DB.UniverseByCategory(a.ctx, current.ID, article.Category)
+		universe, err := h.deps.DB.UniverseOfSite(a.ctx, current.ID)
 		if errors.Is(err, db.ErrNotFound) {
 			out = append(out, wikijson.Field{Key: "universe", Value: nil}, wikijson.Field{Key: "work", Value: nil})
 			return wikijson.Marshal(out)
@@ -312,7 +310,7 @@ func (h *Works) work(a *access, current *db.Site, ref string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		out = append(out, wikijson.Field{Key: "universe", Value: universeJSON(universe)}, wikijson.Field{Key: "work", Value: nil})
+		out = append(out, wikijson.Field{Key: "universe", Value: universeJSON(a.ctx, universe)}, wikijson.Field{Key: "work", Value: nil})
 		return wikijson.Marshal(out)
 	}
 	if err != nil {
@@ -323,7 +321,7 @@ func (h *Works) work(a *access, current *db.Site, ref string) (string, error) {
 		return "", errForbidden
 	}
 	out = append(out,
-		wikijson.Field{Key: "universe", Value: universeJSON(&place.Universe)},
+		wikijson.Field{Key: "universe", Value: universeJSON(a.ctx, &place.Universe)},
 		wikijson.Field{Key: "work", Value: workJSON(&place.Work)},
 	)
 	if place.Series != nil {
@@ -343,14 +341,8 @@ func (h *Works) series(a *access, current *db.Site, id int64) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	universe, err := h.deps.DB.UniverseByID(a.ctx, current.ID, s.UniverseID)
+	universe, err := h.deps.DB.UniverseOfSite(a.ctx, current.ID)
 	if err != nil {
-		return "", err
-	}
-	if ok, err := a.category(universe.Category, perms.ViewArticles); err != nil || !ok {
-		if err == nil {
-			err = errForbidden
-		}
 		return "", err
 	}
 	entries, err := h.deps.DB.SeriesEntries(a.ctx, current.ID, id)
@@ -360,8 +352,20 @@ func (h *Works) series(a *access, current *db.Site, id int64) (string, error) {
 	mayManage := h.mayManageSeries(a, s)
 	chapters := make(wikijson.Array, 0, len(entries))
 	words := 0
+	visible := map[string]bool{}
 	for i := range entries {
 		if entries[i].Status == "draft" && !mayManage {
+			continue
+		}
+		category := categoryOf(entries[i].FullName)
+		ok, seen := visible[category]
+		if !seen {
+			if ok, err = a.category(category, perms.ViewArticles); err != nil {
+				return "", err
+			}
+			visible[category] = ok
+		}
+		if !ok {
 			continue
 		}
 		words += entries[i].WordCount
@@ -376,7 +380,7 @@ func (h *Works) series(a *access, current *db.Site, id int64) (string, error) {
 		return "", err
 	}
 	return wikijson.Marshal(wikijson.Object{
-		{Key: "series", Value: seriesJSON(s)}, {Key: "universe", Value: universeJSON(universe)},
+		{Key: "series", Value: seriesJSON(s)}, {Key: "universe", Value: universeJSON(a.ctx, universe)},
 		{Key: "chapters", Value: chapters}, {Key: "words", Value: words},
 		{Key: "followers", Value: follow.Followers}, {Key: "following", Value: follow.Following},
 		{Key: "canManage", Value: mayManage},
@@ -393,27 +397,28 @@ func (h *Works) mayManageSeries(a *access, s *db.Series) bool {
 	return a.site(perms.ManageCategories)
 }
 
-// author lists works the reader may see; the author sees their drafts too.
-func (h *Works) author(a *access, current *db.Site, userID int64) (string, error) {
+// author lists an author's works across every universe, each site judged
+// by the reader's roles there; the author sees their drafts too.
+func (h *Works) author(ctx context.Context, a *access, current *db.Site, userID int64) (string, error) {
 	self := a.user != nil && a.user.ID == userID
-	works, err := h.deps.DB.WorksByAuthor(a.ctx, current.ID, userID, self)
+	works, err := h.deps.DB.WorksByAuthor(ctx, userID, self)
 	if err != nil {
 		return "", err
 	}
-	visible := map[string]bool{}
+	readable, err := repo.SearchSites(ctx, h.deps.DB, current, a.user)
+	if err != nil {
+		return "", err
+	}
+	scopes := map[int64]db.SiteScope{}
+	for _, one := range readable {
+		scopes[one.Scope.ID] = one.Scope
+	}
 	out := make(wikijson.Array, 0, len(works))
 	totalWords := 0
 	for i := range works {
 		w := &works[i]
-		category := categoryOf(w.FullName)
-		ok, seen := visible[category]
-		if !seen {
-			if ok, err = a.category(category, perms.ViewArticles); err != nil {
-				return "", err
-			}
-			visible[category] = ok
-		}
-		if !ok {
+		scope, ok := scopes[w.SiteID]
+		if !ok || !scopeReads(scope, w.Category) {
 			continue
 		}
 		title := w.Title
@@ -424,11 +429,16 @@ func (h *Works) author(a *access, current *db.Site, userID int64) (string, error
 		if w.SeriesID != nil {
 			series = *w.SeriesID
 		}
+		link := "/" + w.FullName
+		if w.SiteID != current.ID {
+			link = siteOrigin(ctx, w.Domain) + link
+		}
 		totalWords += w.WordCount
 		item := workJSON(&w.Work)
 		item = append(item,
-			wikijson.Field{Key: "pageId", Value: w.FullName}, wikijson.Field{Key: "url", Value: "/" + w.FullName},
+			wikijson.Field{Key: "pageId", Value: w.FullName}, wikijson.Field{Key: "url", Value: link},
 			wikijson.Field{Key: "title", Value: title}, wikijson.Field{Key: "universe", Value: w.Universe},
+			wikijson.Field{Key: "universeId", Value: w.SiteID},
 			wikijson.Field{Key: "seriesId", Value: series}, wikijson.Field{Key: "rating", Value: w.Rating},
 		)
 		out = append(out, item)
@@ -448,6 +458,14 @@ func (h *Works) author(a *access, current *db.Site, userID int64) (string, error
 	})
 }
 
+// scopeReads answers whether a site scope opens one category.
+func scopeReads(scope db.SiteScope, category string) bool {
+	if scope.Only != nil {
+		return slices.Contains(scope.Only, category)
+	}
+	return !slices.Contains(scope.Hidden, category)
+}
+
 func categoryOf(fullName string) string {
 	if i := strings.IndexByte(fullName, ':'); i > 0 {
 		return fullName[:i]
@@ -457,7 +475,6 @@ func categoryOf(fullName string) string {
 
 type workChange struct {
 	Action    string   `json:"action"`
-	Category  string   `json:"category"`
 	ID        int64    `json:"id"`
 	ArticleID int64    `json:"articleId"`
 	Title     string   `json:"title"`
@@ -488,34 +505,13 @@ func (h *Works) change(r *http.Request, current *db.Site, user *db.User) (string
 	if err != nil {
 		return "", err
 	}
-	title, okTitle := cleanText(in.Title, maxUniverseTitle)
+	title, okTitle := cleanText(in.Title, maxTitle)
 	summary, okSummary := cleanText(in.Summary, maxSummary)
 	if !okTitle || !okSummary {
 		return "", errBadWork
 	}
 	d := h.deps.DB
 	switch in.Action {
-	case "createUniverse":
-		if !a.site(perms.ManageCategories) {
-			return "", errWorkForbidden
-		}
-		category := strings.ToLower(strings.TrimSpace(in.Category))
-		if category == "" || title == "" {
-			return "", errBadWork
-		}
-		id, err := d.CreateUniverse(ctx, current.ID, category, title, summary, &user.ID)
-		if err != nil {
-			return "", err
-		}
-		return okID(id)
-	case "updateUniverse":
-		if !a.site(perms.ManageCategories) {
-			return "", errWorkForbidden
-		}
-		if in.ID <= 0 || title == "" {
-			return "", errBadWork
-		}
-		return okID(in.ID, d.UpdateUniverse(ctx, current.ID, in.ID, title, summary))
 	case "saveWork":
 		article, err := h.editable(a, current, in.ArticleID)
 		if err != nil {
@@ -549,15 +545,13 @@ func (h *Works) change(r *http.Request, current *db.Site, user *db.User) (string
 		}
 		return okID(article.ID)
 	case "createSeries":
-		universe, err := d.UniverseByID(ctx, current.ID, in.ID)
-		if err != nil {
+		if _, err := d.UniverseOfSite(ctx, current.ID); err != nil {
+			if errors.Is(err, db.ErrNotFound) {
+				err = db.ErrNotInUniverse
+			}
 			return "", err
 		}
-		ok, err := a.category(universe.Category, perms.CreateArticles)
-		if err != nil {
-			return "", err
-		}
-		if !ok {
+		if !a.site(perms.CreateArticles) {
 			return "", errWorkForbidden
 		}
 		status := in.Status
@@ -567,7 +561,7 @@ func (h *Works) change(r *http.Request, current *db.Site, user *db.User) (string
 		if title == "" {
 			return "", errBadWork
 		}
-		id, err := d.CreateSeries(ctx, current.ID, universe.ID, &user.ID, title, summary, status)
+		id, err := d.CreateSeries(ctx, current.ID, &user.ID, title, summary, status)
 		if err != nil {
 			return "", err
 		}

@@ -3,7 +3,6 @@ package db
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 	"unicode"
@@ -12,12 +11,11 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// A universe (world setting) is one page category of a site. Works and
-// serials live only inside a universe; see migration 0034.
+// A universe (world setting) is one subsite. The main site is the hub and
+// holds no works; see migration 0034.
 
 var (
-	ErrNotInUniverse   = errors.New("page is not in a universe category")
-	ErrUniverseTaken   = errors.New("category is already a universe")
+	ErrNotInUniverse   = errors.New("page is not on a universe site")
 	ErrSeriesUniverse  = errors.New("work is not in the serial's universe")
 	ErrWorkInSeries    = errors.New("work already belongs to another serial")
 	ErrFollowYourself  = errors.New("an account cannot follow itself")
@@ -28,16 +26,14 @@ var WorkKinds = []string{"story", "chapter", "poem", "essay", "lore", "other"}
 var WorkStatuses = []string{"draft", "feedback", "published"}
 var SeriesStatuses = []string{"ongoing", "complete", "hiatus"}
 
+// Universe is a subsite seen as a world setting. ID is the site's id.
 type Universe struct {
-	ID         int64
-	SiteID     int64
-	CategoryID int64
-	Category   string
-	Title      string
-	Summary    string
-	CreatedBy  *int64
-	CreatedAt  time.Time
-	Works      int
+	ID      int64
+	Slug    string
+	Domain  string
+	Title   string
+	Summary string
+	Works   int
 }
 
 type Work struct {
@@ -52,14 +48,14 @@ type Work struct {
 }
 
 type Series struct {
-	ID         int64
-	UniverseID int64
-	OwnerID    *int64
-	Title      string
-	Summary    string
-	Status     string
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	ID        int64
+	SiteID    int64
+	OwnerID   *int64
+	Title     string
+	Summary   string
+	Status    string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type SeriesEntry struct {
@@ -126,23 +122,23 @@ func ReadingMinutes(words int) int {
 	return (words + 299) / 300
 }
 
-const universeColumns = `u.id, u.site_id, u.category_id, c.name::text, u.title, u.summary, u.created_by, u.created_at`
+const universeColumns = `u.id, u.slug, u.domain, u.title, u.headline`
 
 func scanUniverse(row pgx.Row, u *Universe, extra ...any) error {
-	return row.Scan(append([]any{&u.ID, &u.SiteID, &u.CategoryID, &u.Category, &u.Title,
-		&u.Summary, &u.CreatedBy, &u.CreatedAt}, extra...)...)
+	return row.Scan(append([]any{&u.ID, &u.Slug, &u.Domain, &u.Title, &u.Summary}, extra...)...)
 }
 
 var qUniverses = register("Universes", `
 SELECT `+universeColumns+`, (
     SELECT count(*) FROM magnetar_work w JOIN web_article a ON a.id = w.article_id
-    WHERE a.site_id = u.site_id AND a.category = c.name AND w.status = 'published')
-FROM magnetar_universe u JOIN web_category c ON c.id = u.category_id
-WHERE u.site_id = $1
+    WHERE a.site_id = u.id AND w.status = 'published')
+FROM web_site u
+WHERE magnetar_is_universe(u.id)
 ORDER BY u.title, u.id`)
 
-func (d *DB) Universes(ctx context.Context, siteID int64) ([]Universe, error) {
-	rows, err := d.pool.Query(ctx, qUniverses, siteID)
+// Universes lists every universe of the instance with its published works.
+func (d *DB) Universes(ctx context.Context) ([]Universe, error) {
+	rows, err := d.pool.Query(ctx, qUniverses)
 	if err != nil {
 		return nil, err
 	}
@@ -158,85 +154,18 @@ func (d *DB) Universes(ctx context.Context, siteID int64) ([]Universe, error) {
 	return out, rows.Err()
 }
 
-var qUniverseByCategory = register("UniverseByCategory", `
-SELECT `+universeColumns+`
-FROM magnetar_universe u JOIN web_category c ON c.id = u.category_id
-WHERE u.site_id = $1 AND c.name = $2`)
+var qUniverseOfSite = register("UniverseOfSite", `
+SELECT `+universeColumns+` FROM web_site u WHERE u.id = $1 AND magnetar_is_universe(u.id)`)
 
-func (d *DB) UniverseByCategory(ctx context.Context, siteID int64, category string) (*Universe, error) {
+// UniverseOfSite answers ErrNotFound for the main site and any other site
+// that is not a subsite.
+func (d *DB) UniverseOfSite(ctx context.Context, siteID int64) (*Universe, error) {
 	var u Universe
-	err := scanUniverse(d.pool.QueryRow(ctx, qUniverseByCategory, siteID, category), &u)
+	err := scanUniverse(d.pool.QueryRow(ctx, qUniverseOfSite, siteID), &u)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	return &u, err
-}
-
-var qUniverseByID = register("UniverseByID", `
-SELECT `+universeColumns+`
-FROM magnetar_universe u JOIN web_category c ON c.id = u.category_id
-WHERE u.site_id = $1 AND u.id = $2`)
-
-func (d *DB) UniverseByID(ctx context.Context, siteID, id int64) (*Universe, error) {
-	var u Universe
-	err := scanUniverse(d.pool.QueryRow(ctx, qUniverseByID, siteID, id), &u)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrNotFound
-	}
-	return &u, err
-}
-
-var qEnsureCategory = register("EnsureCategory", `
-WITH found AS (SELECT id FROM web_category WHERE site_id = $1 AND name = $2),
-made AS (
-    INSERT INTO web_category (name, description, is_indexed, site_id)
-    SELECT $2, '', true, $1 WHERE NOT EXISTS (SELECT 1 FROM found)
-    RETURNING id)
-SELECT id FROM found UNION ALL SELECT id FROM made`)
-
-var qInsertUniverse = register("InsertUniverse", `
-INSERT INTO magnetar_universe (site_id, category_id, title, summary, created_by)
-VALUES ($1, $2, $3, $4, $5) RETURNING id`)
-
-// CreateUniverse turns a category into a universe, creating the category
-// when the site has no row for it yet.
-func (d *DB) CreateUniverse(ctx context.Context, siteID int64, category, title, summary string, by *int64) (int64, error) {
-	category = strings.ToLower(strings.TrimSpace(category))
-	title = strings.TrimSpace(title)
-	if category == "" || category == "_default" || title == "" {
-		return 0, ErrInvalidWorkData
-	}
-	tx, err := d.pool.Begin(ctx)
-	if err != nil {
-		return 0, err
-	}
-	defer tx.Rollback(context.WithoutCancel(ctx))
-	var categoryID, id int64
-	if err := tx.QueryRow(ctx, qEnsureCategory, siteID, category).Scan(&categoryID); err != nil {
-		return 0, fmt.Errorf("ensure category %q: %w", category, err)
-	}
-	err = tx.QueryRow(ctx, qInsertUniverse, siteID, categoryID, title, summary, by).Scan(&id)
-	if isUnique(err) {
-		return 0, ErrUniverseTaken
-	}
-	if err != nil {
-		return 0, err
-	}
-	return id, tx.Commit(ctx)
-}
-
-var qUpdateUniverse = register("UpdateUniverse", `
-UPDATE magnetar_universe SET title = $3, summary = $4 WHERE site_id = $1 AND id = $2`)
-
-func (d *DB) UpdateUniverse(ctx context.Context, siteID, id int64, title, summary string) error {
-	tag, err := d.pool.Exec(ctx, qUpdateUniverse, siteID, id, strings.TrimSpace(title), summary)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return nil
 }
 
 func isUnique(err error) bool {
@@ -260,8 +189,8 @@ ON CONFLICT (article_id) DO UPDATE SET
     published_at = COALESCE(magnetar_work.published_at, EXCLUDED.published_at),
     updated_at = now()`)
 
-// SaveWork records a page's work details. The page must sit in a universe
-// category; the first save as published stamps the publication time.
+// SaveWork records a page's work details. The page must sit on a universe
+// site; the first save as published stamps the publication time.
 func (d *DB) SaveWork(ctx context.Context, w Work) error {
 	if !oneOf(w.Kind, WorkKinds) || !oneOf(w.Status, WorkStatuses) {
 		return ErrInvalidWorkData
@@ -286,17 +215,14 @@ func (d *DB) SetWorkWordCount(ctx context.Context, articleID int64, words int) e
 	return err
 }
 
-// A work counts only while its page still sits in a universe category; a page
-// moved out keeps its row but stops being shown as a work.
 var qWorkPlace = register("WorkPlace", `
-SELECT `+workColumns+`, `+universeColumns+`, s.id, s.universe_id, s.owner_id, s.title, s.summary,
+SELECT `+workColumns+`, `+universeColumns+`, s.id, s.site_id, s.owner_id, s.title, s.summary,
        s.status, s.created_at, s.updated_at, coalesce(e.position, 0)
 FROM magnetar_work w
 JOIN web_article a ON a.id = w.article_id
-JOIN web_category c ON c.site_id = a.site_id AND c.name = a.category
-JOIN magnetar_universe u ON u.category_id = c.id
+JOIN web_site u ON u.id = a.site_id
 LEFT JOIN magnetar_series_entry e ON e.article_id = w.article_id
-LEFT JOIN magnetar_series s ON s.id = e.series_id AND s.universe_id = u.id
+LEFT JOIN magnetar_series s ON s.id = e.series_id
 WHERE w.article_id = $1`)
 
 var qSeriesNeighbours = register("SeriesNeighbours", `
@@ -312,8 +238,7 @@ func (d *DB) WorkPlace(ctx context.Context, articleID int64) (*WorkPlace, error)
 	var stitle, ssummary, sstatus *string
 	var screated, supdated *time.Time
 	err := scanWork(d.pool.QueryRow(ctx, qWorkPlace, articleID), &p.Work,
-		&p.Universe.ID, &p.Universe.SiteID, &p.Universe.CategoryID, &p.Universe.Category,
-		&p.Universe.Title, &p.Universe.Summary, &p.Universe.CreatedBy, &p.Universe.CreatedAt,
+		&p.Universe.ID, &p.Universe.Slug, &p.Universe.Domain, &p.Universe.Title, &p.Universe.Summary,
 		&sid, &suni, &sowner, &stitle, &ssummary, &sstatus, &screated, &supdated, &p.Position)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
@@ -324,14 +249,14 @@ func (d *DB) WorkPlace(ctx context.Context, articleID int64) (*WorkPlace, error)
 	if sid == nil {
 		return &p, nil
 	}
-	p.Series = &Series{ID: *sid, UniverseID: *suni, OwnerID: sowner, Title: *stitle,
+	p.Series = &Series{ID: *sid, SiteID: *suni, OwnerID: sowner, Title: *stitle,
 		Summary: *ssummary, Status: *sstatus, CreatedAt: *screated, UpdatedAt: *supdated}
 	var prev, next *int64
 	if err := d.pool.QueryRow(ctx, qSeriesNeighbours, *sid, p.Position).Scan(&p.Chapters, &prev, &next); err != nil {
 		return nil, err
 	}
 	if prev != nil || next != nil {
-		entries, err := d.SeriesEntries(ctx, p.Universe.SiteID, *sid)
+		entries, err := d.SeriesEntries(ctx, p.Universe.ID, *sid)
 		if err != nil {
 			return nil, err
 		}
@@ -347,33 +272,33 @@ func (d *DB) WorkPlace(ctx context.Context, articleID int64) (*WorkPlace, error)
 	return &p, nil
 }
 
-const seriesColumns = `s.id, s.universe_id, s.owner_id, s.title, s.summary, s.status, s.created_at, s.updated_at`
+const seriesColumns = `s.id, s.site_id, s.owner_id, s.title, s.summary, s.status, s.created_at, s.updated_at`
 
 func scanSeries(row pgx.Row, s *Series) error {
-	return row.Scan(&s.ID, &s.UniverseID, &s.OwnerID, &s.Title, &s.Summary, &s.Status, &s.CreatedAt, &s.UpdatedAt)
+	return row.Scan(&s.ID, &s.SiteID, &s.OwnerID, &s.Title, &s.Summary, &s.Status, &s.CreatedAt, &s.UpdatedAt)
 }
 
 var qInsertSeries = register("InsertSeries", `
-INSERT INTO magnetar_series (universe_id, owner_id, title, summary, status)
-SELECT u.id, $3, $4, $5, $6 FROM magnetar_universe u WHERE u.site_id = $1 AND u.id = $2
-RETURNING id`)
+INSERT INTO magnetar_series (site_id, owner_id, title, summary, status)
+VALUES ($1, $2, $3, $4, $5) RETURNING id`)
 
-func (d *DB) CreateSeries(ctx context.Context, siteID, universeID int64, owner *int64, title, summary, status string) (int64, error) {
+// CreateSeries starts a serial on a universe site.
+func (d *DB) CreateSeries(ctx context.Context, siteID int64, owner *int64, title, summary, status string) (int64, error) {
 	title = strings.TrimSpace(title)
 	if title == "" || !oneOf(status, SeriesStatuses) {
 		return 0, ErrInvalidWorkData
 	}
 	var id int64
-	err := d.pool.QueryRow(ctx, qInsertSeries, siteID, universeID, owner, title, summary, status).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, ErrNotFound
+	err := d.pool.QueryRow(ctx, qInsertSeries, siteID, owner, title, summary, status).Scan(&id)
+	if isCheck(err, "magnetar_series_universe") {
+		return 0, ErrNotInUniverse
 	}
 	return id, err
 }
 
 var qUpdateSeries = register("UpdateSeries", `
-UPDATE magnetar_series s SET title = $3, summary = $4, status = $5, updated_at = now()
-FROM magnetar_universe u WHERE u.id = s.universe_id AND u.site_id = $1 AND s.id = $2`)
+UPDATE magnetar_series SET title = $3, summary = $4, status = $5, updated_at = now()
+WHERE site_id = $1 AND id = $2`)
 
 func (d *DB) UpdateSeries(ctx context.Context, siteID, id int64, title, summary, status string) error {
 	title = strings.TrimSpace(title)
@@ -392,8 +317,7 @@ func (d *DB) UpdateSeries(ctx context.Context, siteID, id int64, title, summary,
 
 var qSeriesByID = register("SeriesByID", `
 SELECT `+seriesColumns+`
-FROM magnetar_series s JOIN magnetar_universe u ON u.id = s.universe_id
-WHERE u.site_id = $1 AND s.id = $2`)
+FROM magnetar_series s WHERE s.site_id = $1 AND s.id = $2`)
 
 func (d *DB) SeriesByID(ctx context.Context, siteID, id int64) (*Series, error) {
 	var s Series
@@ -425,7 +349,7 @@ var qInsertSeriesEntry = register("InsertSeriesEntry", `
 INSERT INTO magnetar_series_entry (series_id, article_id, position) VALUES ($1, $2, $3)`)
 
 // SetSeriesEntries replaces a serial's chapter list with articleIDs in order.
-// Every chapter must be a work in the serial's universe and in no other serial.
+// Every chapter must be a work on the serial's site and in no other serial.
 func (d *DB) SetSeriesEntries(ctx context.Context, seriesID int64, articleIDs []int64) error {
 	tx, err := d.pool.Begin(ctx)
 	if err != nil {
@@ -459,32 +383,36 @@ func isForeignKey(err error) bool {
 	return errors.As(err, &pg) && pg.Code == "23503"
 }
 
-// AuthorWork is one work on an author's page.
+// AuthorWork is one work on an author's page, from any universe.
 type AuthorWork struct {
 	Work
+	SiteID   int64
+	Category string
 	FullName string
 	Title    string
 	Universe string
+	Domain   string
 	SeriesID *int64
 	Rating   float64
 }
 
 var qWorksByAuthor = register("WorksByAuthor", `
-SELECT `+workColumns+`, a.complete_full_name::text, a.title, u.title, e.series_id,
-       coalesce((SELECT sum(v.rate) FROM web_vote v WHERE v.article_id = a.id), 0)::float8
+SELECT `+workColumns+`, a.site_id, a.category::text, a.complete_full_name::text, a.title, u.title, u.domain,
+       e.series_id, coalesce((SELECT sum(v.rate) FROM web_vote v WHERE v.article_id = a.id), 0)::float8
 FROM magnetar_work w
 JOIN web_article a ON a.id = w.article_id
-JOIN web_category c ON c.site_id = a.site_id AND c.name = a.category
-JOIN magnetar_universe u ON u.category_id = c.id
+JOIN web_site u ON u.id = a.site_id
 LEFT JOIN magnetar_series_entry e ON e.article_id = w.article_id
-WHERE a.site_id = $1 AND ($3 OR w.status <> 'draft') AND EXISTS (
-    SELECT 1 FROM web_article_authors aa WHERE aa.article_id = a.id AND aa.user_id = $2)
-ORDER BY coalesce(w.published_at, a.created_at) DESC, a.id DESC`)
+WHERE ($2 OR w.status <> 'draft') AND EXISTS (
+    SELECT 1 FROM web_article_authors aa WHERE aa.article_id = a.id AND aa.user_id = $1)
+ORDER BY coalesce(w.published_at, a.created_at) DESC, a.id DESC
+LIMIT 1000`)
 
-// WorksByAuthor lists an author's works on a site, newest first. Drafts show
-// only when withDrafts is set, as for the author themself.
-func (d *DB) WorksByAuthor(ctx context.Context, siteID, userID int64, withDrafts bool) ([]AuthorWork, error) {
-	rows, err := d.pool.Query(ctx, qWorksByAuthor, siteID, userID, withDrafts)
+// WorksByAuthor lists an author's works across every universe, newest first.
+// Drafts show only when withDrafts is set, as for the author themself. The
+// caller still drops what the reader may not see on each site.
+func (d *DB) WorksByAuthor(ctx context.Context, userID int64, withDrafts bool) ([]AuthorWork, error) {
+	rows, err := d.pool.Query(ctx, qWorksByAuthor, userID, withDrafts)
 	if err != nil {
 		return nil, err
 	}
@@ -492,7 +420,8 @@ func (d *DB) WorksByAuthor(ctx context.Context, siteID, userID int64, withDrafts
 	out := []AuthorWork{}
 	for rows.Next() {
 		var w AuthorWork
-		if err := scanWork(rows, &w.Work, &w.FullName, &w.Title, &w.Universe, &w.SeriesID, &w.Rating); err != nil {
+		if err := scanWork(rows, &w.Work, &w.SiteID, &w.Category, &w.FullName, &w.Title, &w.Universe,
+			&w.Domain, &w.SeriesID, &w.Rating); err != nil {
 			return nil, err
 		}
 		out = append(out, w)
@@ -573,15 +502,14 @@ func (d *DB) UpdateAudience(ctx context.Context, seriesID int64, authors []int64
 	return pgx.CollectRows(rows, pgx.RowTo[int64])
 }
 
-var qSeriesInUniverse = register("SeriesInUniverse", `
+var qSeriesOfSite = register("SeriesOfSite", `
 SELECT `+seriesColumns+`
-FROM magnetar_series s JOIN magnetar_universe u ON u.id = s.universe_id
-WHERE u.site_id = $1 AND s.universe_id = $2
+FROM magnetar_series s WHERE s.site_id = $1
 ORDER BY s.updated_at DESC, s.id DESC`)
 
-// SeriesInUniverse lists a universe's serials, most recently updated first.
-func (d *DB) SeriesInUniverse(ctx context.Context, siteID, universeID int64) ([]Series, error) {
-	rows, err := d.pool.Query(ctx, qSeriesInUniverse, siteID, universeID)
+// SeriesOfSite lists a universe's serials, most recently updated first.
+func (d *DB) SeriesOfSite(ctx context.Context, siteID int64) ([]Series, error) {
+	rows, err := d.pool.Query(ctx, qSeriesOfSite, siteID)
 	if err != nil {
 		return nil, err
 	}
