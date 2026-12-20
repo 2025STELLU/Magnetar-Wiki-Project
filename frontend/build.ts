@@ -83,8 +83,15 @@ async function build() {
   if (editorBytes > 5 * 1024 * 1024) throw new Error('Editor assets exceed the 5 MiB budget')
 
   const baseConfigJS = {
-    entryPoints: ['index.tsx'],
-    outfile: '../static/app.js',
+    entryPoints: { app: 'index.tsx' },
+    outdir: '../static',
+    // ES modules let rarely used screens (console, diff view, graph, code
+    // highlighting) load on demand as separate chunks instead of riding in the
+    // bundle every page downloads.
+    format: 'esm',
+    splitting: true,
+    chunkNames: 'chunks/[name]-[hash]',
+    target: ['es2020'],
     bundle: true,
     minify: true,
     sourcemap: true,
@@ -104,6 +111,7 @@ async function build() {
     esbuild.build(Object.assign(baseConfigJS, { watch: createWatchLogger('JS'), minify: false }))
   } else {
     console.log('Building JS...')
+    fs.rmSync('../static/chunks', { recursive: true, force: true })
     await esbuild.build(baseConfigJS)
     console.log('Building CSS...')
   }

@@ -1,21 +1,22 @@
-import { t } from '~util/i18n'
 import * as React from 'react'
-import Trans from '~util/trans'
 import { useEffect, useRef, useState } from 'react'
 import { sprintf } from 'sprintf-js'
 import styled from 'styled-components'
+import { attachAgoHovertip } from '~util/ago-hovertip'
+import { t } from '~util/i18n'
+import Trans from '~util/trans'
 import { ArticleLogEntry, fetchArticleLog, fetchArticleVersion } from '../api/articles'
 import useConstCallback from '../util/const-callback'
 import formatDate from '../util/date-format'
-import { attachAgoHovertip } from '~util/ago-hovertip'
 import Loader from '../util/loader'
 import Pagination from '../util/pagination'
 import UserView from '../util/user-view'
 import { showVersionMessage } from '../util/wikidot-message'
 import WikidotModal, { showRevertModal } from '../util/wikidot-modal'
-import ArticleDiffView from './article-diff'
 import ArticleSource from './article-source'
 import { RevisionThanks } from './revision-thanks'
+
+const ArticleDiffView = React.lazy(() => import('./article-diff'))
 
 interface Props {
   pageId: string
@@ -138,28 +139,16 @@ export function renderArticleHistoryComment(entry: ArticleLogEntry) {
       return t('articles.history.created')
 
     case 'title':
-      return (
-        <Trans
-          id="articles.history.title-changed"
-          children={{ from: <em>{entry.meta.prev_title}</em>, to: <em>{entry.meta.title}</em> }}
-        />
-      )
+      return <Trans id="articles.history.title-changed" children={{ from: <em>{entry.meta.prev_title}</em>, to: <em>{entry.meta.title}</em> }} />
 
     case 'name':
-      return (
-        <Trans
-          id="articles.history.name-changed"
-          children={{ from: <em>{entry.meta.prev_name}</em>, to: <em>{entry.meta.name}</em> }}
-        />
-      )
+      return <Trans id="articles.history.name-changed" children={{ from: <em>{entry.meta.prev_name}</em>, to: <em>{entry.meta.name}</em> }} />
 
     case 'tags':
       let added_tags = entry.meta.added_tags.map((tag: any) => tag['name'])
       let removed_tags = entry.meta.removed_tags.map((tag: any) => tag['name'])
       if (Array.isArray(added_tags) && added_tags.length && Array.isArray(removed_tags) && removed_tags.length) {
-        return (
-          <>{t('articles.history.tags-added-removed', { added: added_tags.join(', '), removed: removed_tags.join(', ') })}</>
-        )
+        return <>{t('articles.history.tags-added-removed', { added: added_tags.join(', '), removed: removed_tags.join(', ') })}</>
       } else if (Array.isArray(added_tags) && added_tags.length) {
         return <>{t('articles.history.tags-added', { added: added_tags.join(', ') })}</>
       } else if (Array.isArray(removed_tags) && removed_tags.length) {
@@ -169,40 +158,22 @@ export function renderArticleHistoryComment(entry: ArticleLogEntry) {
 
     case 'parent':
       if (entry.meta.prev_parent && entry.meta.parent) {
-        return (
-          <Trans
-            id="articles.history.parent-changed"
-            children={{ from: <em>{entry.meta.prev_parent}</em>, to: <em>{entry.meta.parent}</em> }}
-          />
-        )
+        return <Trans id="articles.history.parent-changed" children={{ from: <em>{entry.meta.prev_parent}</em>, to: <em>{entry.meta.parent}</em> }} />
       } else if (entry.meta.prev_parent) {
-        return (
-          <Trans id="articles.history.parent-removed" children={{ parent: <em>{entry.meta.prev_parent}</em> }} />
-        )
+        return <Trans id="articles.history.parent-removed" children={{ parent: <em>{entry.meta.prev_parent}</em> }} />
       } else if (entry.meta.parent) {
-        return (
-          <Trans id="articles.history.parent-set" children={{ parent: <em>{entry.meta.parent}</em> }} />
-        )
+        return <Trans id="articles.history.parent-set" children={{ parent: <em>{entry.meta.parent}</em> }} />
       }
       break
 
     case 'file_added':
-      return (
-        <Trans id="articles.history.file-added" children={{ name: <em>{entry.meta.name}</em> }} />
-      )
+      return <Trans id="articles.history.file-added" children={{ name: <em>{entry.meta.name}</em> }} />
 
     case 'file_deleted':
-      return (
-        <Trans id="articles.history.file-deleted" children={{ name: <em>{entry.meta.name}</em> }} />
-      )
+      return <Trans id="articles.history.file-deleted" children={{ name: <em>{entry.meta.name}</em> }} />
 
     case 'file_renamed':
-      return (
-        <Trans
-          id="articles.history.file-renamed"
-          children={{ from: <em>{entry.meta.prev_name}</em>, to: <em>{entry.meta.name}</em> }}
-        />
-      )
+      return <Trans id="articles.history.file-renamed" children={{ from: <em>{entry.meta.prev_name}</em>, to: <em>{entry.meta.name}</em> }} />
 
     case 'votes_deleted': {
       let ratingStr = 'n/a'
@@ -226,9 +197,7 @@ export function renderArticleHistoryComment(entry: ArticleLogEntry) {
       let added_authors = entry.meta.added_authors
       let removed_authors = entry.meta.removed_authors
       if (Array.isArray(added_authors) && added_authors.length && Array.isArray(removed_authors) && removed_authors.length) {
-        return (
-          <>{t('articles.history.authors-added-removed', { added: added_authors.join(', '), removed: removed_authors.join(', ') })}</>
-        )
+        return <>{t('articles.history.authors-added-removed', { added: added_authors.join(', '), removed: removed_authors.join(', ') })}</>
       } else if (Array.isArray(added_authors) && added_authors.length) {
         return <>{t('articles.history.authors-added', { added: added_authors.join(', ') })}</>
       } else if (Array.isArray(removed_authors) && removed_authors.length) {
@@ -250,11 +219,7 @@ const HistoryDate: React.FC<{ value: string }> = ({ value }) => {
     }
   }, [value])
 
-  return (
-    <span ref={ref}>
-      {formatDate(new Date(value))}
-    </span>
-  )
+  return <span ref={ref}>{formatDate(new Date(value))}</span>
 }
 
 const ArticleHistory: React.FC<Props> = ({ pageId, canRevert, pathParams, onClose: onCloseDelegate }) => {
@@ -378,13 +343,15 @@ const ArticleHistory: React.FC<Props> = ({ pageId, canRevert, pathParams, onClos
     if (firstCompareEntry && secondCompareEntry) {
       hideSubArea()
       showSubArea(
-        <ArticleDiffView
-          pageId={pageId}
-          onClose={hideSubArea}
-          firstEntry={firstCompareEntry}
-          secondEntry={secondCompareEntry}
-          pathParams={pathParams}
-        />,
+        <React.Suspense fallback={null}>
+          <ArticleDiffView
+            pageId={pageId}
+            onClose={hideSubArea}
+            firstEntry={firstCompareEntry}
+            secondEntry={secondCompareEntry}
+            pathParams={pathParams}
+          />
+        </React.Suspense>,
       )
     }
   })

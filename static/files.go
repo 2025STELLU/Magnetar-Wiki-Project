@@ -5,7 +5,7 @@ package static
 
 import "embed"
 
-//go:embed *.css *.js *.js.map fonts fontawesome images
+//go:embed *.css *.js *.js.map chunks fonts fontawesome images
 var Files embed.FS
 
 const Embedded = true
