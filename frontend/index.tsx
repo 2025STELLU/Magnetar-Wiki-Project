@@ -34,9 +34,6 @@ import { makeRecentPosts } from './forum/recent-posts-pagination'
 import { makeForumThread } from './forum/thread-pagination'
 import ReactivePage from './reactive/router'
 import { makePasswordToggle } from './util/password'
-import { makeTopBar } from './articles/top-bar'
-import { renderTo } from '~util/react-render-into'
-import { setLanguage } from '~util/i18n'
 import { isSiteSearchPath } from '~util/site-search'
 
 // The page already declares its language for the browser, so the bundle reads

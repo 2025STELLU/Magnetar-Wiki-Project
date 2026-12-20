@@ -35,7 +35,7 @@
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     
 
-    <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
+    <script src="/-/static/app.js?v=6cd23731" type="module"></script>
 
     
 
