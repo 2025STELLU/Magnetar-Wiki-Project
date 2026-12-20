@@ -199,3 +199,11 @@ func TestServesPrecompressed(t *testing.T) {
 		}
 	}
 }
+
+func TestHashedChunksAreImmutable(t *testing.T) {
+	fsys := fstest.MapFS{"chunks/console-QJANJ5W2.js": {Data: []byte("export{}")}}
+	resp := get(t, New(fsys, http.NotFoundHandler()), Prefix+"chunks/console-QJANJ5W2.js")
+	if got := resp.Header.Get("Cache-Control"); got != immutableCache {
+		t.Errorf("Cache-Control = %q, want %q", got, immutableCache)
+	}
+}

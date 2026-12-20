@@ -27,6 +27,8 @@ const (
 	// new build changes the digest and so the URL, so the browser never has to
 	// ask again.
 	immutableCache = "public, max-age=31536000, immutable"
+	// chunkDir holds the code-split pieces the bundler names by content hash.
+	chunkDir = "chunks/"
 	// Below this size compressing costs more than it saves.
 	minCompressSize = 1024
 )
@@ -76,7 +78,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	hdr := w.Header()
 	hdr.Set("Content-Type", f.ctype)
-	if v := r.URL.Query().Get("v"); v != "" && v == f.version {
+	// Chunks carry their content hash in the file name, so the name alone
+	// pins the bytes.
+	if v := r.URL.Query().Get("v"); (v != "" && v == f.version) || strings.HasPrefix(name, chunkDir) {
 		hdr.Set("Cache-Control", immutableCache)
 	} else {
 		hdr.Set("Cache-Control", cacheControl)

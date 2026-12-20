@@ -1,4 +1,6 @@
-import React from 'react'
+import React, { Suspense, lazy } from 'react'
+import { setLanguage } from '~util/i18n'
+import { renderTo } from '~util/react-render-into'
 import './articles/auto-resize-iframe'
 import { makeButtons } from './articles/buttons'
 import { makeCodeBlock } from './articles/codeblock'
@@ -8,17 +10,17 @@ import { makeFootnote } from './articles/footnote'
 import { makeInterwiki } from './articles/interwiki'
 import { makeLightbox } from './articles/lightbox'
 import { makeListPages } from './articles/list-pages'
+import { makeNewPageModule } from './articles/newpage'
 import { makeStarsRateModule } from './articles/rate-stars'
 import { makeUpDownRateModule } from './articles/rate-updown'
-import { makeNewPageModule } from './articles/newpage'
 import { makeRefForm } from './articles/ref-form'
 import { makeSiteChanges } from './articles/site-changes'
 import { makeTabView } from './articles/tabview'
 import { makeTOC } from './articles/toc'
+import { makeTopBar } from './articles/top-bar'
 import { makeWantedPages } from './articles/wanted-pages'
 import ForumNewPost from './entrypoints/forum-new-post'
 import ForumNewThread from './entrypoints/forum-new-thread'
-import PostLikes from './forum/post-likes'
 import ForumPostOptions from './entrypoints/forum-post-options'
 import ForumThreadOptions from './entrypoints/forum-thread-options'
 import { attachApiMessageListener } from './entrypoints/messages-api-interface'
@@ -27,12 +29,12 @@ import PageLoginStatus from './entrypoints/page-login-status'
 import PageOptions from './entrypoints/page-options'
 import SearchModule from './entrypoints/search'
 import { attachUserActions } from './entrypoints/user-actions'
+import PostLikes from './forum/post-likes'
 import { makeRecentPosts } from './forum/recent-posts-pagination'
 import { makeForumThread } from './forum/thread-pagination'
 import ReactivePage from './reactive/router'
 import { makePasswordToggle } from './util/password'
 import { makeTopBar } from './articles/top-bar'
-import AdminSusUsers from './entrypoints/admin-sus-users'
 import { renderTo } from '~util/react-render-into'
 import { setLanguage } from '~util/i18n'
 import { isSiteSearchPath } from '~util/site-search'
@@ -40,6 +42,10 @@ import { isSiteSearchPath } from '~util/site-search'
 // The page already declares its language for the browser, so the bundle reads
 // the same attribute instead of being told a second time.
 setLanguage(document.documentElement.lang)
+
+// Only the admin screen draws the graph, so sigma and graphology stay out of
+// the bundle every reader downloads.
+const AdminSusUsers = lazy(() => import('./entrypoints/admin-sus-users'))
 
 attachApiMessageListener()
 makeButtons()
@@ -66,7 +72,9 @@ window.addEventListener('DOMContentLoaded', () => {
   document
     .querySelectorAll('.w-forum-new-thread')
     .forEach((node: HTMLElement) => renderTo(node, <ForumNewThread {...JSON.parse(node.dataset.config!)} />))
-  document.querySelectorAll('.w-forum-new-post').forEach((node: HTMLElement) => renderTo(node, <ForumNewPost {...JSON.parse(node.dataset.config!)} />))
+  document
+    .querySelectorAll('.w-forum-new-post')
+    .forEach((node: HTMLElement) => renderTo(node, <ForumNewPost {...JSON.parse(node.dataset.config!)} />))
   document
     .querySelectorAll('.w-forum-thread-options')
     .forEach((node: HTMLElement) => renderTo(node, <ForumThreadOptions {...JSON.parse(node.dataset.config!)} />))
@@ -116,7 +124,12 @@ window.addEventListener('DOMContentLoaded', () => {
       } else if (node.classList.contains('w-interwiki')) {
         makeInterwiki(node)
       } else if (node.classList.contains('w-admin-sus-users')) {
-        renderTo(node, <AdminSusUsers />)
+        renderTo(
+          node,
+          <Suspense fallback={null}>
+            <AdminSusUsers />
+          </Suspense>,
+        )
       } else if (node.classList.contains('w-search-module')) {
         const config = JSON.parse(node.dataset.config!)
         // Extra modules on the same page still keep independent form state.

@@ -172,7 +172,7 @@
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
 
-    <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
+    <script src="/-/static/app.js?v=6cd23731" type="module"></script>
 
     
 
@@ -293,7 +293,7 @@
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
 
-    <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
+    <script src="/-/static/app.js?v=6cd23731" type="module"></script>
 
     
         <style class="computed-style">@import url(a.css);</style>
@@ -459,7 +459,7 @@
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/theme/dark.css?v=1&amp;x=2">
 
-    <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
+    <script src="/-/static/app.js?v=6cd23731" type="module"></script>
 
     
 
@@ -603,7 +603,7 @@
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
 
-    <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
+    <script src="/-/static/app.js?v=6cd23731" type="module"></script>
 
     
 
@@ -723,7 +723,7 @@
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
 
-    <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
+    <script src="/-/static/app.js?v=6cd23731" type="module"></script>
 
     
 
@@ -853,7 +853,7 @@
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
 
-    <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
+    <script src="/-/static/app.js?v=6cd23731" type="module"></script>
 
     
 
@@ -973,7 +973,7 @@
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
 
-    <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
+    <script src="/-/static/app.js?v=6cd23731" type="module"></script>
 
     
 
@@ -1106,7 +1106,7 @@
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
 
-    <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
+    <script src="/-/static/app.js?v=6cd23731" type="module"></script>
 
     
 
@@ -1233,7 +1233,7 @@
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
 
-    <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
+    <script src="/-/static/app.js?v=6cd23731" type="module"></script>
 
     
 
@@ -1353,7 +1353,7 @@
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
 
-    <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
+    <script src="/-/static/app.js?v=6cd23731" type="module"></script>
 
     
 
@@ -1473,7 +1473,7 @@
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
 
-    <script src="/-/static/app.js?v=6cd23731" type="text/javascript"></script>
+    <script src="/-/static/app.js?v=6cd23731" type="module"></script>
 
     
 
