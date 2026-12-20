@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Channel is the notification the 0031 migration's triggers send.
+// Channel is the notification the 0033 migration's triggers send.
 const Channel = "magnetar_render"
 
 // Listener is what Follow needs from the database.

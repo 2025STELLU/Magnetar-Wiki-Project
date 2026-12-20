@@ -13,7 +13,7 @@ import (
 )
 
 // A universe (world setting) is one page category of a site. Works and
-// serials live only inside a universe; see migration 0032.
+// serials live only inside a universe; see migration 0034.
 
 var (
 	ErrNotInUniverse   = errors.New("page is not in a universe category")
