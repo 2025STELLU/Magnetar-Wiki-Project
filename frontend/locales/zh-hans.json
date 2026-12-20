@@ -1568,5 +1568,9 @@
   "works.author-following": "已关注",
   "works.all-universes": "全部世界观",
   "works.author-none": "还没有作品。",
-  "works.rating": "评分 {n}"
+  "works.rating": "评分 {n}",
+  "notifications.kind-work_update": "作品更新",
+  "notifications.item.type-work-update": "作品更新",
+  "notifications.item.work-published": "{actor} 发布了新作品 {title}",
+  "notifications.item.work-chapter": "《{series}》更新：{actor} 发布了 {title}"
 }

@@ -47,6 +47,21 @@ const Notification: React.FC<Props> = ({ notification }) => {
           </Styled.PostContent>
         </>
       )
+    } else if (notification.type === 'work_update') {
+      const title = <a href={`${base}/${encodeURIComponent(notification.pageId)}`}>{notification.title}</a>
+      const actor = <a href={base + notification.actor_url}>{notification.actor_name}</a>
+      return (
+        <>
+          <Styled.TypeName>{t('notifications.item.type-work-update')}</Styled.TypeName>
+          <Styled.PostFrom>
+            {notification.series_title ? (
+              <Trans id="notifications.item.work-chapter" children={{ actor, title, series: notification.series_title }} />
+            ) : (
+              <Trans id="notifications.item.work-published" children={{ actor, title }} />
+            )}
+          </Styled.PostFrom>
+        </>
+      )
     } else if (notification.type === 'revision_thanks') {
       return (
         <>

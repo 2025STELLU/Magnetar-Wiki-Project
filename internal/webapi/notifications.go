@@ -33,6 +33,7 @@ var notificationKinds = []string{
 	db.NotifyReleaseAvailable,
 	db.NotifyNewTicket,
 	db.NotifyTicketResult,
+	db.NotifyWorkUpdate,
 }
 
 type Notifications struct {

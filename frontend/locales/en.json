@@ -267,5 +267,9 @@
   "works.author-following": "Following",
   "works.all-universes": "All universes",
   "works.author-none": "No works yet.",
-  "works.rating": "rating {n}"
+  "works.rating": "rating {n}",
+  "notifications.kind-work_update": "Work updates",
+  "notifications.item.type-work-update": "Work update",
+  "notifications.item.work-published": "{actor} published {title}",
+  "notifications.item.work-chapter": "{series}: {actor} published {title}"
 }
