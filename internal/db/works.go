@@ -572,3 +572,27 @@ func (d *DB) UpdateAudience(ctx context.Context, seriesID int64, authors []int64
 	}
 	return pgx.CollectRows(rows, pgx.RowTo[int64])
 }
+
+var qSeriesInUniverse = register("SeriesInUniverse", `
+SELECT `+seriesColumns+`
+FROM magnetar_series s JOIN magnetar_universe u ON u.id = s.universe_id
+WHERE u.site_id = $1 AND s.universe_id = $2
+ORDER BY s.updated_at DESC, s.id DESC`)
+
+// SeriesInUniverse lists a universe's serials, most recently updated first.
+func (d *DB) SeriesInUniverse(ctx context.Context, siteID, universeID int64) ([]Series, error) {
+	rows, err := d.pool.Query(ctx, qSeriesInUniverse, siteID, universeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Series{}
+	for rows.Next() {
+		var s Series
+		if err := scanSeries(rows, &s); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}

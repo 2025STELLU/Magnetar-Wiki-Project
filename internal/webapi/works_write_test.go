@@ -132,6 +132,9 @@ func TestWorksAPI(t *testing.T) {
 		t.Fatalf("series place = %v", place)
 	}
 
+	if got := call(asReader, fmt.Sprintf("?op=universe&id=%d", uid), 200); len(got["series"].([]any)) != 1 || got["canCreateSeries"] != false {
+		t.Fatalf("universe = %v", got)
+	}
 	call(asReader, fmt.Sprintf(`{"action":"followSeries","id":%d,"on":true}`, sid), 200)
 	if got := call(asReader, fmt.Sprintf("?op=series&id=%d", sid), 200); got["followers"].(float64) != 1 || got["following"] != true {
 		t.Fatalf("series follow = %v", got)

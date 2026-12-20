@@ -1,0 +1,97 @@
+import { wFetch } from '../util/fetch-util'
+
+export const WORK_KINDS = ['story', 'chapter', 'poem', 'essay', 'lore', 'other'] as const
+export const WORK_STATUSES = ['draft', 'feedback', 'published'] as const
+export const SERIES_STATUSES = ['ongoing', 'complete', 'hiatus'] as const
+
+export type WorkKind = (typeof WORK_KINDS)[number]
+export type WorkStatus = (typeof WORK_STATUSES)[number]
+export type SeriesStatus = (typeof SERIES_STATUSES)[number]
+
+export interface Universe {
+  id: number
+  category: string
+  title: string
+  summary: string
+  works: number
+}
+
+export interface Work {
+  kind: WorkKind
+  status: WorkStatus
+  summary: string
+  warnings: string[]
+  words: number
+  minutes: number
+  publishedAt: string | null
+  updatedAt: string
+}
+
+export interface SeriesInfo {
+  id: number
+  universeId: number
+  title: string
+  summary: string
+  status: SeriesStatus
+  ownerId: number | null
+  updatedAt: string
+  canManage?: boolean
+}
+
+export interface Chapter {
+  articleId: number
+  pageId: string
+  url: string
+  title: string
+  words: number
+  status: WorkStatus
+  position: number
+}
+
+export interface WorkPage {
+  articleId: number
+  canEdit: boolean
+  universe: Universe | null
+  work: Work | null
+  series: { info: SeriesInfo; position: number; chapters: number; prev: Chapter | null; next: Chapter | null } | null
+}
+
+export interface SeriesPage {
+  series: SeriesInfo
+  universe: Universe
+  chapters: Chapter[]
+  words: number
+  followers: number
+  following: boolean
+  canManage: boolean
+}
+
+export interface UniversePage {
+  universe: Universe
+  series: SeriesInfo[]
+  canCreateSeries: boolean
+}
+
+export function getWorkPage(pageId: string) {
+  return wFetch<WorkPage>(`/pw-api/works?op=work&page=${encodeURIComponent(pageId)}`, { cache: 'no-store' })
+}
+
+export function getSeries(id: number) {
+  return wFetch<SeriesPage>(`/pw-api/works?op=series&id=${id}`, { cache: 'no-store' })
+}
+
+export function getUniverse(id: number) {
+  return wFetch<UniversePage>(`/pw-api/works?op=universe&id=${id}`, { cache: 'no-store' })
+}
+
+export type WorksAction =
+  | { action: 'saveWork'; articleId: number; kind: WorkKind; status: WorkStatus; summary: string; warnings: string[] }
+  | { action: 'createSeries'; id: number; title: string; summary?: string; status?: SeriesStatus }
+  | { action: 'updateSeries'; id: number; title: string; summary: string; status: SeriesStatus }
+  | { action: 'setChapters'; id: number; chapters: number[] }
+  | { action: 'followSeries'; id: number; on: boolean }
+  | { action: 'followAuthor'; id: number; on: boolean }
+
+export function changeWorks(body: WorksAction) {
+  return wFetch<{ ok: boolean; id: number }>('/pw-api/works', { method: 'POST', sendJson: true, body })
+}
