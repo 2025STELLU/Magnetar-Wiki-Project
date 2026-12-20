@@ -1,0 +1,13 @@
+{{define "user_created.html"}}
+<div class="widget-box narrow">
+  <div class="widget-title"><i class="fas fa-user-check"></i><h5>{{t "admin.new-user"}}</h5></div>
+  <div class="widget-content">
+    <p>{{t "admin.generated-password" "name" .Name}}</p>
+    <p><code class="generated-password">{{esc .Password}}</code></p>
+    <div class="form-actions">
+      <a class="btn btn-primary" href="{{esc .Detail}}">{{t "admin.open-user"}}</a>
+      <a class="btn" href="{{esc .Back}}">{{t "admin.back-to-list"}}</a>
+    </div>
+  </div>
+</div>
+{{end}}

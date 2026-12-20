@@ -49,8 +49,37 @@ func (r *Resolver) Middleware(next http.Handler) http.Handler {
 			return
 		}
 		user := r.resolve(req)
+		if user != nil && user.MustChangePassword && !passwordChangeAllowed(req.URL.Path) {
+			holdForPasswordChange(w, req)
+			return
+		}
 		next.ServeHTTP(w, req.WithContext(NewContext(ctx, user)))
 	})
+}
+
+// An account that must pick a new password is sent to the settings page's
+// password tab, which posts to PasswordChangePath, until it has.
+const (
+	PasswordFormPath   = "/-/profile/edit"
+	PasswordChangePath = "/-/profile/password"
+)
+
+// While an account must change its password, it reaches only the password
+// form, signing out, and the files those pages load.
+func passwordChangeAllowed(path string) bool {
+	switch path {
+	case PasswordFormPath, PasswordChangePath, "/-/logout", "/favicon.ico":
+		return true
+	}
+	return strings.HasPrefix(path, "/-/static/")
+}
+
+func holdForPasswordChange(w http.ResponseWriter, req *http.Request) {
+	if req.Method == http.MethodGet || req.Method == http.MethodHead {
+		http.Redirect(w, req, PasswordFormPath+"?said=password-required", http.StatusSeeOther)
+		return
+	}
+	http.Error(w, "password change required", http.StatusForbidden)
 }
 
 const bearerPrefix = "Bearer "
