@@ -36,7 +36,7 @@ func New(next http.Handler) http.Handler {
 			w.Header()[name] = values
 		}
 
-		if len(body) < minSize || buf.header.Get("Content-Encoding") != "" {
+		if len(body) < minSize || buf.header.Get("Content-Encoding") != "" || precompressed(buf.header.Get("Content-Type")) {
 			write(w, buf.status, body)
 			return
 		}
@@ -56,6 +56,24 @@ func New(next http.Handler) http.Handler {
 		w.Header().Set("Content-Encoding", "gzip")
 		write(w, buf.status, packed)
 	})
+}
+
+// precompressed reports a body whose format is already compressed, where a
+// second pass only spends CPU to make it slightly larger.
+func precompressed(ctype string) bool {
+	base, _, _ := strings.Cut(ctype, ";")
+	base = strings.ToLower(strings.TrimSpace(base))
+	switch {
+	case base == "image/svg+xml":
+		return false
+	case strings.HasPrefix(base, "image/"), strings.HasPrefix(base, "video/"), strings.HasPrefix(base, "audio/"),
+		base == "font/woff", base == "font/woff2", base == "application/font-woff",
+		base == "application/zip", base == "application/gzip", base == "application/x-gzip",
+		base == "application/x-7z-compressed", base == "application/x-rar-compressed",
+		base == "application/x-xz", base == "application/zstd", base == "application/pdf":
+		return true
+	}
+	return false
 }
 
 func write(w http.ResponseWriter, status int, body []byte) {

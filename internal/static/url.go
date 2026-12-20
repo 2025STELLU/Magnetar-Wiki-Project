@@ -1,8 +1,6 @@
 package static
 
 import (
-	"crypto/md5"
-	"encoding/hex"
 	"io/fs"
 	"sync"
 )
@@ -29,8 +27,7 @@ func (a *Assets) URL(name string) string {
 	url := Prefix + name
 	if a.fsys != nil {
 		if data, err := fs.ReadFile(a.fsys, name); err == nil {
-			sum := md5.Sum(data)
-			url += "?v=" + hex.EncodeToString(sum[:])[:8]
+			url += "?v=" + digest(data)
 		}
 	}
 	a.cache[name] = url

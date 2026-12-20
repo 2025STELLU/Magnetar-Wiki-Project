@@ -1,9 +1,11 @@
 package static
 
 import (
+	"compress/gzip"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"testing/fstest"
 )
@@ -145,5 +147,55 @@ func TestServesRanges(t *testing.T) {
 	}
 	if got := rec.Body.String(); got != "body" {
 		t.Errorf("body = %q, want %q", got, "body")
+	}
+}
+
+func bigFS() fstest.MapFS {
+	return fstest.MapFS{"app.js": {Data: []byte(strings.Repeat("console.log('magnetar');\n", 400))}}
+}
+
+func TestVersionedURLIsImmutable(t *testing.T) {
+	fsys := bigFS()
+	url := NewAssets(fsys).URL("app.js")
+	resp := get(t, New(fsys, http.NotFoundHandler()), url)
+	if got := resp.Header.Get("Cache-Control"); got != immutableCache {
+		t.Errorf("Cache-Control = %q, want %q", got, immutableCache)
+	}
+	stale := get(t, New(fsys, http.NotFoundHandler()), Prefix+"app.js?v=deadbeef")
+	if got := stale.Header.Get("Cache-Control"); got != cacheControl {
+		t.Errorf("stale Cache-Control = %q, want %q", got, cacheControl)
+	}
+}
+
+func TestServesPrecompressed(t *testing.T) {
+	h := New(bigFS(), http.NotFoundHandler())
+	for _, tc := range []struct{ accept, want string }{
+		{"gzip, deflate, br", "br"},
+		{"gzip", "gzip"},
+		{"br;q=0, gzip", "gzip"},
+		{"", ""},
+	} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, Prefix+"app.js", nil)
+		if tc.accept != "" {
+			req.Header.Set("Accept-Encoding", tc.accept)
+		}
+		h.ServeHTTP(rec, req)
+		if got := rec.Header().Get("Content-Encoding"); got != tc.want {
+			t.Errorf("Accept-Encoding %q: Content-Encoding = %q, want %q", tc.accept, got, tc.want)
+		}
+		if tc.want != "" && rec.Body.Len() >= len(bigFS()["app.js"].Data) {
+			t.Errorf("Accept-Encoding %q: body %d bytes, not compressed", tc.accept, rec.Body.Len())
+		}
+		if tc.want == "gzip" {
+			zr, err := gzip.NewReader(rec.Body)
+			if err != nil {
+				t.Fatalf("gzip.NewReader err = %v", err)
+			}
+			plain, _ := io.ReadAll(zr)
+			if string(plain) != string(bigFS()["app.js"].Data) {
+				t.Error("gzip body does not round-trip")
+			}
+		}
 	}
 }
