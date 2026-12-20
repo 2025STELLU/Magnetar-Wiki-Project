@@ -17,6 +17,7 @@ var qPublishedWorkPage = register("PublishedWorkPage", `
 SELECT `+workColumns+`, a.site_id, a.category, a.name::text, a.title, a.locked
 FROM magnetar_work w
 JOIN web_article a ON a.id = w.article_id
+JOIN magnetar_work_candidates wc ON wc.article_id = w.article_id
 WHERE a.site_id = ANY($1::bigint[]) AND w.status = 'published'
   AND w.published_at IS NOT NULL
   AND ($2 = '' OR w.kind = $2)

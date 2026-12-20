@@ -59,6 +59,8 @@ export interface SandboxState {
 
 export interface WorkPage {
   articleId: number
+  // Page eligibility is independent of whether the viewer can edit it.
+  eligible: boolean
   canEdit: boolean
   sandbox?: SandboxState
   universe: Universe | null

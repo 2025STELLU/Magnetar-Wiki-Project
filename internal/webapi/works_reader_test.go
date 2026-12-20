@@ -86,6 +86,11 @@ func TestWorksReaderPublicCatalogue(t *testing.T) {
 	work(east, "east-feedback", "FEEDBACK-NOT-PUBLIC", "chapter", "feedback")
 	draft := work(east, "east-draft", "DRAFT-NOT-PUBLIC", "chapter", "draft")
 	work(west, "west-public", "WEST-ONLY-PUBLIC", "poem", "published")
+
+	// Published before their site gave them special responsibilities. Existing
+	// work metadata and series positions must survive, but not be exposed.
+	legacyHome := work(east, "old-front", "LEGACY-HOME-WORK", "story", "published")
+	legacyNav := work(east, "old-sidebar", "LEGACY-NAV-WORK", "story", "published")
 	serial, err := d.CreateSeries(ctx, east.ID, nil, "Serial <guide>", "Summary visible", "ongoing")
 	if err != nil {
 		t.Fatal(err)
@@ -105,7 +110,16 @@ func TestWorksReaderPublicCatalogue(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if err = d.SetSeriesEntries(ctx, serial, []int64{one, private, draft}); err != nil {
+	if err = d.SetSeriesEntries(ctx, serial, []int64{legacyHome, one, private, draft}); err != nil {
+		t.Fatal(err)
+	}
+	if err = d.SetSeriesEntries(ctx, hidden, []int64{legacyNav}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = conn.Exec(ctx, "UPDATE web_site SET home_page='old-front' WHERE id=$1", east.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = conn.Exec(ctx, "UPDATE web_category SET nav_side='old-sidebar' WHERE id=$1", cat); err != nil {
 		t.Fatal(err)
 	}
 	denyWest, err := d.RoleIDsBySlug(ctx, west.ID, []string{"everyone"})
@@ -153,7 +167,7 @@ func TestWorksReaderPublicCatalogue(t *testing.T) {
 		}
 		return w
 	}
-	absent := []string{"EAST-HIDDEN-ACL", "DRAFT-NOT-PUBLIC", "FEEDBACK-NOT-PUBLIC", "MAIN-NONWORK", "HIDDEN-EMPTY-SERIAL"}
+	absent := []string{"EAST-HIDDEN-ACL", "DRAFT-NOT-PUBLIC", "FEEDBACK-NOT-PUBLIC", "MAIN-NONWORK", "HIDDEN-EMPTY-SERIAL", "LEGACY-HOME-WORK", "LEGACY-NAV-WORK"}
 	w := dump("lobby", read(hub, WorksReaderPath, 200))
 	assert(w, []string{"EAST-ONLY-PUBLIC", "WEST-ONLY-PUBLIC", "//" + east.Domain + "/east-public", "//" + west.Domain + "/west-public"}, absent)
 	if w.Header().Get("Cache-Control") != "private, no-store" {
@@ -233,4 +247,16 @@ func TestWorksReaderPublicCatalogue(t *testing.T) {
 			t.Errorf("catalog duplicated or skipped %s", key)
 		}
 	}
+
+	// Removing the bindings restores historical entries and ordinary page
+	// access without re-publishing the works or rebuilding their series.
+	if _, err = conn.Exec(ctx, "UPDATE web_site SET home_page='main' WHERE id=$1", east.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = conn.Exec(ctx, "UPDATE web_category SET nav_side='' WHERE id=$1", cat); err != nil {
+		t.Fatal(err)
+	}
+	assert(read(east, WorksReaderPath+"/catalog?kind=story", 200), []string{"LEGACY-HOME-WORK", "LEGACY-NAV-WORK"}, nil)
+	assert(read(east, seriesPath(serial), 200), []string{"LEGACY-HOME-WORK", "EAST-ONLY-PUBLIC"}, nil)
+	assert(read(east, seriesPath(hidden), 200), []string{"HIDDEN-EMPTY-SERIAL", "LEGACY-NAV-WORK"}, nil)
 }

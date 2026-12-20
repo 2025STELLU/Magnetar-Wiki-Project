@@ -1,7 +1,7 @@
-<section class="mw-works">
+<section class="mw-works{{if not (or .Works .Series .Serials .Universes)}} is-empty{{end}}" aria-label="{{.T "reader.works-nav"}}">
   <nav class="mw-works-nav" aria-label="{{.T "reader.works-nav"}}">
     <a href="/">{{.T "reader.works-wiki"}}</a>
-    {{if or .Catalog .Series}}<a href="/-/works">{{.T "reader.works-world"}}</a>{{end}}
+    {{if or .Catalog .Series}}<a href="/-/works">{{.T "reader.works-directory-home"}}</a>{{end}}
     {{if and .Universe (not .Catalog)}}<a href="/-/works/catalog">{{.T "reader.works-catalog"}}</a>{{end}}
   </nav>
 
@@ -15,7 +15,7 @@
         <span>{{.T "reader.works-followers" "n" .Series.Followers}}</span>
       </div>
       <div class="mw-works-actions">
-        {{with index .Series.Chapters 0}}<a class="mw-works-button" href="{{.URL}}">{{$.T "reader.works-read-first"}}</a>{{end}}
+        {{if .Series.Chapters}}{{with index .Series.Chapters 0}}<a class="mw-works-button" href="{{.URL}}">{{$.T "reader.works-read-first"}}</a>{{end}}{{end}}
         {{if .Login}}<a href="{{.Login}}">{{.T "reader.works-login-follow"}}</a>
         {{else if .CSRF}}
         <form method="post" class="mw-works-inline">
@@ -42,19 +42,12 @@
       </select>
       <button type="submit">{{.T "reader.works-apply"}}</button>
     </form>
+    {{else if .Universe}}
+      {{with .Universe.Summary}}<p class="mw-works-intro">{{.}}</p>{{end}}
     {{else}}
-    <section class="mw-works-hero">
-      {{if .Universe}}
-        <div class="mw-works-kicker">{{.T "reader.works-world"}}</div>
-        {{with .Universe.Summary}}<p>{{.}}</p>{{end}}
-        <a class="mw-works-button" href="/-/works/catalog">{{.T "reader.works-catalog"}}</a>
-      {{else}}
-        <div class="mw-works-kicker">{{.T "reader.works-hub"}}</div>
-        <p>{{.T "reader.works-lobby-desc"}}</p>
-      {{end}}
-    </section>
+      <p class="mw-works-intro">{{.T "reader.works-lobby-desc"}}</p>
     {{end}}
-    {{if not .Catalog}}<h2>{{.T "reader.works-new"}}</h2>{{end}}
+    {{if and (not .Catalog) .Works}}<h2>{{.T "reader.works-new"}}</h2>{{end}}
     {{if .Works}}
     <ul class="mw-works-list">
       {{range .Works}}
@@ -70,7 +63,9 @@
       </li>
       {{end}}
     </ul>
-    {{else}}<p class="mw-works-empty">{{.T "reader.works-empty"}}</p>{{end}}
+    {{else}}
+      <p class="mw-works-empty">{{if .Filtered}}{{.T "reader.works-filter-empty"}} <a href="/-/works/catalog">{{.T "reader.works-reset"}}</a>{{else if .Universe}}{{.T "reader.works-world-empty"}}{{else}}{{.T "reader.works-empty"}}{{end}}</p>
+    {{end}}
     {{if .Next}}<a class="mw-works-button" rel="next" href="{{.Next}}">{{.T "reader.works-more"}}</a>{{end}}
 
     {{with .Serials}}

@@ -310,12 +310,22 @@ func missingName(fullName string) func(string) (string, bool) {
 // nav renders one of the two navigation pages. It gets its own callbacks and
 // its own PageInfo, since the page it decorates is a different row.
 func (h *Handler) nav(req *request, name string) (string, []string, error) {
+	return h.visibleNav(req, name, nil)
+}
+
+func (h *Handler) visibleNav(req *request, name string, visible func(*db.Article) (bool, error)) (string, []string, error) {
 	found, err := h.deps.DB.ArticleByName(req.ctx, req.site.ID, name)
 	if errors.Is(err, db.ErrNotFound) {
 		return "", nil, nil
 	}
 	if err != nil {
 		return "", nil, err
+	}
+	if visible != nil {
+		allow, err := visible(found)
+		if err != nil || !allow {
+			return "", nil, err
+		}
 	}
 	source, err := h.deps.DB.LatestSource(req.ctx, found.ID)
 	if errors.Is(err, db.ErrNotFound) {

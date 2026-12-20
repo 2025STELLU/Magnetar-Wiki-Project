@@ -86,7 +86,9 @@ func TestWorksAPI(t *testing.T) {
 
 	// The fixture site starts as a lone site, not a universe: works are refused.
 	loose := page(db.DefaultCategory, "loose")
-	call(asAdmin, fmt.Sprintf(`{"action":"saveWork","articleId":%d,"kind":"story","status":"published"}`, loose), 409)
+	if got := call(asAdmin, fmt.Sprintf(`{"action":"saveWork","articleId":%d,"kind":"story","status":"published"}`, loose), 409); got["error"] != h.deps.Bundle.For(asAdmin).T("api-works-not-in-universe") {
+		t.Fatalf("ordinary page outside a universe = %v", got)
+	}
 	call(asAdmin, `{"action":"createSeries","title":"x"}`, 409)
 	if got := call(asReader, "?op=work&page=loose", 200); got["work"] != nil || got["universe"] != nil {
 		t.Fatalf("page on a plain site = %v", got)
@@ -108,8 +110,26 @@ func TestWorksAPI(t *testing.T) {
 	if !listed {
 		t.Fatalf("universes do not list the subsite")
 	}
-	if got := call(asReader, "?op=work&page=loose", 200); got["work"] != nil || got["universe"] == nil {
+	if got := call(asReader, "?op=work&page=loose", 200); got["work"] != nil || got["universe"] == nil || got["eligible"] != true {
 		t.Fatalf("plain page on a universe = %v", got)
+	}
+	// Ordinary wiki edit permission is not a pass into the Works system. Both
+	// the new eligibility bit and the old null-universe fallback suppress the CTA.
+	special := page("nav", "top")
+	for _, ctx := range []context.Context{asReader, asAdmin} {
+		got := call(ctx, "?op=work&page=nav:top", 200)
+		if got["eligible"] != false || got["universe"] != nil || got["work"] != nil || got["series"] != nil {
+			t.Fatalf("special page entered literary UI = %v", got)
+		}
+	}
+	if got := call(asAdmin, "?op=work&page=nav:top", 200); got["canEdit"] != true {
+		t.Fatalf("literary exclusion wrongly changed wiki edit permission = %v", got)
+	}
+	for _, status := range []string{"draft", "feedback", "published"} {
+		got := call(asAdmin, fmt.Sprintf(`{"action":"saveWork","articleId":%d,"kind":"chapter","status":%q}`, special, status), 409)
+		if got["error"] != h.deps.Bundle.For(asAdmin).T("api-works-special-page") {
+			t.Fatalf("special page registration = %v", got)
+		}
 	}
 	one := page("verse", "one")
 	two := page("verse", "two")
@@ -134,6 +154,14 @@ func TestWorksAPI(t *testing.T) {
 	chapters := fmt.Sprintf(`{"action":"setChapters","id":%d,"chapters":[%d,%d]}`, sid, one, two)
 	call(asReader, chapters, 403)
 	call(asAdmin, chapters, 200)
+	// Reject the entire replacement, not just the special chapter in the middle.
+	if got := call(asAdmin, fmt.Sprintf(`{"action":"setChapters","id":%d,"chapters":[%d,%d,%d]}`, sid, two, special, one), 409); got["error"] != h.deps.Bundle.For(asAdmin).T("api-works-special-page") {
+		t.Fatalf("special chapter error = %v", got)
+	}
+	kept := call(asAdmin, fmt.Sprintf("?op=series&id=%d", sid), 200)["chapters"].([]any)
+	if len(kept) != 2 || kept[0].(map[string]any)["articleId"].(float64) != float64(one) || kept[1].(map[string]any)["articleId"].(float64) != float64(two) {
+		t.Fatalf("refused special chapter changed original order = %v", kept)
+	}
 	call(asAdmin, fmt.Sprintf(`{"action":"setChapters","id":%d,"chapters":[%d]}`, sid, loose), 409)
 	call(asAdmin, chapters, 200)
 

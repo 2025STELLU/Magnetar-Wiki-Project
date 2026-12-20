@@ -101,6 +101,10 @@ window.addEventListener('DOMContentLoaded', () => {
   if (getComputedStyle(document.documentElement).getPropertyValue('--mw-cosmos').trim() === '1') {
     import('./util/cosmos-sky').then(m => m.startCosmosSky())
   }
+  const nebulaHeader = document.getElementById('header')
+  if (nebulaHeader && getComputedStyle(nebulaHeader).getPropertyValue('--nebula-clock').trim() === '1') {
+    import('./util/nebula-daypart').then(m => m.startNebulaDaypart(nebulaHeader))
+  }
   attachUserActions()
   makeTopBar()
 

@@ -87,6 +87,8 @@ func (h *Works) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
 	case errors.Is(err, db.ErrNotFound), errors.Is(err, errForbidden):
 		writeJSON(w, http.StatusNotFound, field("error", loc.T("api-works-missing")))
+	case errors.Is(err, db.ErrWorkIneligible):
+		writeJSON(w, http.StatusConflict, field("error", loc.T("api-works-special-page")))
 	case errors.Is(err, db.ErrNotInUniverse):
 		writeJSON(w, http.StatusConflict, field("error", loc.T("api-works-not-in-universe")))
 	case errors.Is(err, db.ErrSeriesUniverse):
@@ -316,6 +318,17 @@ func (h *Works) work(a *access, current *db.Site, ref string) (string, error) {
 			return "", err
 		}
 		out = append(out, wikijson.Field{Key: "sandbox", Value: sb})
+	}
+	eligible, err := h.deps.DB.WorkEligible(a.ctx, article.ID)
+	if err != nil {
+		return "", err
+	}
+	out = append(out, wikijson.Field{Key: "eligible", Value: eligible})
+	if !eligible {
+		// A reader may still view or edit this wiki page. Null universe/work also
+		// suppress registration in cached clients that predate the eligibility flag.
+		out = append(out, wikijson.Field{Key: "universe", Value: nil}, wikijson.Field{Key: "work", Value: nil}, wikijson.Field{Key: "series", Value: nil})
+		return wikijson.Marshal(out)
 	}
 	place, err := h.deps.DB.WorkPlace(a.ctx, article.ID)
 	if errors.Is(err, db.ErrNotFound) {

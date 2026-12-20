@@ -73,6 +73,7 @@ type Data struct {
 	NavTop      string
 	NavSide     string
 	WorksReader bool
+	Directory   bool
 
 	Title         string
 	Content       string

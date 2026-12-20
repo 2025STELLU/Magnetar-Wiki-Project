@@ -131,6 +131,7 @@ func scanUniverse(row pgx.Row, u *Universe, extra ...any) error {
 var qUniverses = register("Universes", `
 SELECT `+universeColumns+`, (
     SELECT count(*) FROM magnetar_work w JOIN web_article a ON a.id = w.article_id
+    JOIN magnetar_work_candidates wc ON wc.article_id = a.id
     WHERE a.site_id = u.id AND w.status = 'published')
 FROM web_site u
 WHERE magnetar_is_universe(u.id)
@@ -181,13 +182,19 @@ func scanWork(row pgx.Row, w *Work, extra ...any) error {
 }
 
 var qSaveWork = register("SaveWork", `
-INSERT INTO magnetar_work (article_id, kind, status, summary, warnings, word_count, published_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $3 = 'published' THEN now() END, now())
-ON CONFLICT (article_id) DO UPDATE SET
-    kind = EXCLUDED.kind, status = EXCLUDED.status, summary = EXCLUDED.summary,
-    warnings = EXCLUDED.warnings, word_count = EXCLUDED.word_count,
-    published_at = COALESCE(magnetar_work.published_at, EXCLUDED.published_at),
-    updated_at = now()`)
+WITH saved AS (
+    INSERT INTO magnetar_work (article_id, kind, status, summary, warnings, word_count, published_at, updated_at)
+    SELECT $1, $2, $3, $4, $5, $6, CASE WHEN $3 = 'published' THEN now() END, now()
+    WHERE magnetar_work_eligible($1)
+    ON CONFLICT (article_id) DO UPDATE SET
+        kind = EXCLUDED.kind, status = EXCLUDED.status, summary = EXCLUDED.summary,
+        warnings = EXCLUDED.warnings, word_count = EXCLUDED.word_count,
+        published_at = COALESCE(magnetar_work.published_at, EXCLUDED.published_at),
+        updated_at = now()
+    RETURNING article_id
+)
+SELECT EXISTS (SELECT FROM saved),
+       magnetar_is_universe((SELECT site_id FROM web_article WHERE id = $1))`)
 
 // SaveWork records a page's work details. The page must sit on a universe
 // site; the first save as published stamps the publication time.
@@ -198,15 +205,25 @@ func (d *DB) SaveWork(ctx context.Context, w Work) error {
 	if w.Warnings == nil {
 		w.Warnings = []string{}
 	}
-	_, err := d.pool.Exec(ctx, qSaveWork, w.ArticleID, w.Kind, w.Status, w.Summary, w.Warnings, w.WordCount)
-	if isCheck(err, "magnetar_work_universe") {
+	var saved, universe bool
+	err := d.pool.QueryRow(ctx, qSaveWork, w.ArticleID, w.Kind, w.Status, w.Summary, w.Warnings, w.WordCount).
+		Scan(&saved, &universe)
+	switch {
+	case isCheck(err, "magnetar_work_universe"):
 		return ErrNotInUniverse
+	case err != nil:
+		return err
+	case saved:
+		return nil
+	case !universe:
+		return ErrNotInUniverse
+	default:
+		return ErrWorkIneligible
 	}
-	return err
 }
 
 var qSetWorkWordCount = register("SetWorkWordCount", `
-UPDATE magnetar_work SET word_count = $2 WHERE article_id = $1 AND word_count <> $2`)
+UPDATE magnetar_work SET word_count = $2 WHERE article_id = $1 AND word_count <> $2 AND magnetar_work_eligible(article_id)`)
 
 // SetWorkWordCount refreshes the count after a page edit; a page that is not
 // a work is left alone.
@@ -223,13 +240,19 @@ JOIN web_article a ON a.id = w.article_id
 JOIN web_site u ON u.id = a.site_id
 LEFT JOIN magnetar_series_entry e ON e.article_id = w.article_id
 LEFT JOIN magnetar_series s ON s.id = e.series_id
-WHERE w.article_id = $1`)
+WHERE w.article_id = $1 AND magnetar_work_eligible(w.article_id)`)
 
 var qSeriesNeighbours = register("SeriesNeighbours", `
-SELECT
-    (SELECT count(*) FROM magnetar_series_entry WHERE series_id = $1),
-    (SELECT article_id FROM magnetar_series_entry WHERE series_id = $1 AND position < $2 ORDER BY position DESC LIMIT 1),
-    (SELECT article_id FROM magnetar_series_entry WHERE series_id = $1 AND position > $2 ORDER BY position LIMIT 1)`)
+WITH eligible AS (
+    SELECT e.article_id, e.position
+    FROM magnetar_series_entry e
+    JOIN magnetar_work_candidates wc ON wc.article_id = e.article_id
+    WHERE e.series_id = $1
+)
+SELECT count(*), count(*) FILTER (WHERE position < $2),
+    (SELECT article_id FROM eligible WHERE position < $2 ORDER BY position DESC LIMIT 1),
+    (SELECT article_id FROM eligible WHERE position > $2 ORDER BY position LIMIT 1)
+FROM eligible`)
 
 func (d *DB) WorkPlace(ctx context.Context, articleID int64) (*WorkPlace, error) {
 	var p WorkPlace
@@ -252,7 +275,7 @@ func (d *DB) WorkPlace(ctx context.Context, articleID int64) (*WorkPlace, error)
 	p.Series = &Series{ID: *sid, SiteID: *suni, OwnerID: sowner, Title: *stitle,
 		Summary: *ssummary, Status: *sstatus, CreatedAt: *screated, UpdatedAt: *supdated}
 	var prev, next *int64
-	if err := d.pool.QueryRow(ctx, qSeriesNeighbours, *sid, p.Position).Scan(&p.Chapters, &prev, &next); err != nil {
+	if err := d.pool.QueryRow(ctx, qSeriesNeighbours, *sid, p.Position).Scan(&p.Chapters, &p.Position, &prev, &next); err != nil {
 		return nil, err
 	}
 	if prev != nil || next != nil {
@@ -329,10 +352,11 @@ func (d *DB) SeriesByID(ctx context.Context, siteID, id int64) (*Series, error) 
 }
 
 var qSeriesEntries = register("SeriesEntries", `
-SELECT e.article_id, e.position, a.complete_full_name::text, a.title, w.word_count, w.status
+SELECT e.article_id, (row_number() OVER (ORDER BY e.position) - 1)::int, a.complete_full_name::text, a.title, w.word_count, w.status
 FROM magnetar_series_entry e
 JOIN web_article a ON a.id = e.article_id
 JOIN magnetar_work w ON w.article_id = e.article_id
+JOIN magnetar_work_candidates wc ON wc.article_id = e.article_id
 WHERE e.series_id = $1 AND a.site_id = $2
 ORDER BY e.position`)
 
@@ -344,23 +368,56 @@ func (d *DB) SeriesEntries(ctx context.Context, siteID, seriesID int64) ([]Serie
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[SeriesEntry])
 }
 
-var qClearSeriesEntries = register("ClearSeriesEntries", `DELETE FROM magnetar_series_entry WHERE series_id = $1`)
+var qLockSeriesEntries = register("LockSeriesEntries", `SELECT id FROM magnetar_series WHERE id = $1 FOR UPDATE`)
+
+var qClearSeriesEntries = register("ClearSeriesEntries", `
+DELETE FROM magnetar_series_entry e USING magnetar_work_candidates wc
+WHERE e.series_id = $1 AND wc.article_id = e.article_id`)
+
+var qReservedSeriesPositions = register("ReservedSeriesPositions", `
+SELECT position FROM magnetar_series_entry WHERE series_id = $1`)
+
 var qInsertSeriesEntry = register("InsertSeriesEntry", `
-INSERT INTO magnetar_series_entry (series_id, article_id, position) VALUES ($1, $2, $3)`)
+INSERT INTO magnetar_series_entry (series_id, article_id, position)
+SELECT $1, $2, $3 WHERE magnetar_work_eligible($2)`)
 
 // SetSeriesEntries replaces a serial's chapter list with articleIDs in order.
-// Every chapter must be a work on the serial's site and in no other serial.
+// Every new chapter must be an eligible work on the serial's site and in no
+// other serial. Preserve old hidden rows so an edit does not erase history.
 func (d *DB) SetSeriesEntries(ctx context.Context, seriesID int64, articleIDs []int64) error {
 	tx, err := d.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(context.WithoutCancel(ctx))
+	var locked int64
+	if err := tx.QueryRow(ctx, qLockSeriesEntries, seriesID).Scan(&locked); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	}
 	if _, err := tx.Exec(ctx, qClearSeriesEntries, seriesID); err != nil {
 		return err
 	}
-	for i, id := range articleIDs {
-		_, err := tx.Exec(ctx, qInsertSeriesEntry, seriesID, id, i)
+	rows, err := tx.Query(ctx, qReservedSeriesPositions, seriesID)
+	if err != nil {
+		return err
+	}
+	occupied, err := pgx.CollectRows(rows, pgx.RowTo[int])
+	if err != nil {
+		return err
+	}
+	reserved := make(map[int]bool, len(occupied))
+	for _, position := range occupied {
+		reserved[position] = true
+	}
+	position := 0
+	for _, id := range articleIDs {
+		for reserved[position] {
+			position++
+		}
+		result, err := tx.Exec(ctx, qInsertSeriesEntry, seriesID, id, position)
 		switch {
 		case isCheck(err, "magnetar_series_entry_universe"):
 			return ErrSeriesUniverse
@@ -370,7 +427,10 @@ func (d *DB) SetSeriesEntries(ctx context.Context, seriesID int64, articleIDs []
 			return ErrNotInUniverse
 		case err != nil:
 			return err
+		case result.RowsAffected() == 0:
+			return ErrWorkIneligible
 		}
+		position++
 	}
 	if _, err := tx.Exec(ctx, `UPDATE magnetar_series SET updated_at = now() WHERE id = $1`, seriesID); err != nil {
 		return err
@@ -402,6 +462,7 @@ SELECT `+workColumns+`, a.site_id, a.category::text, a.complete_full_name::text,
 FROM magnetar_work w
 JOIN web_article a ON a.id = w.article_id
 JOIN web_site u ON u.id = a.site_id
+JOIN magnetar_work_candidates wc ON wc.article_id = w.article_id
 LEFT JOIN magnetar_series_entry e ON e.article_id = w.article_id
 WHERE ($2 OR w.status <> 'draft') AND EXISTS (
     SELECT 1 FROM web_article_authors aa WHERE aa.article_id = a.id AND aa.user_id = $1)

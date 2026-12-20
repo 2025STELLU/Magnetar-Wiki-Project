@@ -10,7 +10,7 @@
     <meta property="og:site_name" content="{{esc .SiteName}}">
     <meta property="og:title" content="{{esc .OGTitle}}">
     <meta property="og:description" content="{{esc .OGDescription}}">
-    <meta property="og:type" content="article">
+    <meta property="og:type" content="{{if .Directory}}website{{else}}article{{end}}">
     <meta property="og:url" content="{{esc .OGURL}}">
     <link rel="canonical" href="{{esc .OGURL}}">
     {{if .OGImage}}
@@ -37,7 +37,7 @@
     <link rel="stylesheet" href="{{esc (.Asset "magnetar-page-dock.css")}}">
     <link rel="stylesheet" href="{{esc (.Asset "magnetar-page-tools.css")}}">{{end}}
     <link rel="stylesheet" href="{{esc (.Asset "magnetar-forum.css")}}">
-    {{if .ThemeURL}}<link rel="stylesheet" type="text/css" href="{{esc .ThemeURL}}">{{end}}
+    {{if .Directory}}<link rel="stylesheet" href="{{esc (.Asset "works-reader.css")}}">{{end}}{{if .ThemeURL}}<link rel="stylesheet" type="text/css" href="{{esc .ThemeURL}}">{{end}}
 
     <script src="{{esc (.Asset "app.js")}}" type="module"></script>
 
@@ -69,7 +69,7 @@
                         <h1><a href="/">{{if .ModernReader}}<img class="mw-mark" width="40" height="40" src="{{esc (.Asset "images/magnetar-mark.svg")}}" alt="">{{end}}<span>{{esc .SiteName}}</span></a></h1>
                         <h2><span>{{esc .SiteHeadline}}</span></h2>
                         <div id="search-top-box" class="form-search">
-                            <form id="search-top-box-form" class="w-ref-form" role="search" data-target-page="search:site">
+                            <form id="search-top-box-form" class="w-ref-form" role="search" data-target-page="search:site"{{if .Directory}} action="/search:site" method="get"{{end}}>
                                 <input id="search-top-box-input" class="text search-query" type="text" name="q" aria-label="{{esc (.T "page.search-placeholder")}}" placeholder="{{esc (.T "page.search-placeholder")}}">
                                 <input class="button btn" type="submit" value="{{esc (.T "page.search-submit")}}">
                             </form>
@@ -107,7 +107,7 @@
                         </div>
                         <div id="main-content" role="main" tabindex="-1">
                             <div id="action-area-top"></div>
-                            <div id="page-title" style="{{if not .Title}}display: none{{end}}">
+                            <div id="page-title"{{if .Directory}} role="heading" aria-level="1"{{end}} style="{{if not .Title}}display: none{{end}}">
                                 {{esc .Title}}
                             </div>
                             {{if gt (len .Breadcrumbs) 1}}{{$last := sub (len .Breadcrumbs) 1}}
@@ -125,7 +125,7 @@
                             <div id="page-content">
                                 {{.Content}}
                             </div>
-                            <div class="page-tags">
+                            {{if not .Directory}}<div class="page-tags">
                                 <span>
                                 <div>
                                     {{range .TagCategories}}
@@ -143,7 +143,7 @@
                             </div>
                             <div id="page-info-break"></div>
                             <div id="page-options-container" data-config="{{esc .OptionsConfig}}">{{if not .UpdatedAt.IsZero}}<div id="page-info">{{.PageInfo}}</div>{{end}}</div>
-                            <div id="action-area"></div>
+                            <div id="action-area"></div>{{end}}
                         </div>
                     </div>
                     <div id="license-area" class="license-area">

@@ -41,7 +41,7 @@ export default function WorkHeader({ pageId, footer }: Props) {
   useEffect(load, [load])
 
   if (page?.sandbox) return <SandboxBar articleId={page.articleId} state={page.sandbox} reload={load} />
-  if (!page || !page.universe) return null
+  if (!page || page.eligible === false || !page.universe) return null
   const { universe, work, series } = page
 
   if (!work) {

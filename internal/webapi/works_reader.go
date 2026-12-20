@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/2025STELLU/MagnetarWiki/internal/articlepage"
 	"github.com/2025STELLU/MagnetarWiki/internal/auth"
 	"github.com/2025STELLU/MagnetarWiki/internal/csrf"
 	"github.com/2025STELLU/MagnetarWiki/internal/db"
@@ -76,6 +77,7 @@ func (h *Works) Reader(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	token, newToken := csrf.Token(r)
 	d := readerView{Loc: h.deps.Bundle.For(ctx), Universe: u}
 	switch {
 	case seriesID > 0:
@@ -96,7 +98,7 @@ func (h *Works) Reader(w http.ResponseWriter, r *http.Request) {
 		if user == nil {
 			d.Login = "/-/login?to=" + url.QueryEscape(p)
 		} else if r.Method == http.MethodGet {
-			d.CSRF = csrf.Issue(w, r)
+			d.CSRF = token
 		}
 	case u == nil:
 		if catalog || !a.site(perms.ViewArticles) {
@@ -111,6 +113,7 @@ func (h *Works) Reader(w http.ResponseWriter, r *http.Request) {
 	case catalog:
 		d.Title = d.T("reader.works-catalog")
 		d.Catalog = true
+		d.Filtered = r.URL.Query().Get("kind") != "" || r.URL.Query().Get("before") != ""
 		d.Works, d.Kinds, d.Next, err = h.readerCatalog(a, u, r.URL.Query())
 	default:
 		d.Title = u.Title
@@ -129,21 +132,17 @@ func (h *Works) Reader(w http.ResponseWriter, r *http.Request) {
 		h.readerErr(w, r, err)
 		return
 	}
-	theme, err := site.ThemeURLByID(ctx, h.deps.DB, current.SystemThemeID)
-	if err != nil {
-		h.readerErr(w, r, err)
-		return
-	}
-	err = shell.New(d.Loc, h.deps.ThemeAssets).SystemPage(&out, shell.System{
-		Title: d.Title, Heading: d.Title, SiteTitle: current.Title, ThemeURL: theme,
-		BodyClass: "mw-works-reader", Stylesheets: []string{"works-reader.css"}, Content: content.String(),
-	})
+	reader := articlepage.New(articlepage.Deps{DB: h.deps.DB, Engine: h.deps.Engine, Bundle: h.deps.Bundle, Icons: h.deps.Icons, Assets: h.deps.ThemeAssets, Log: h.deps.Log})
+	err = reader.Directory(&out, r, user, d.Title, content.String(), token, func(nav *db.Article) (bool, error) { return a.article(nav, perms.ViewArticles) })
 	if err != nil {
 		h.readerErr(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if r.Method == http.MethodGet {
+		if newToken && bytes.Contains(out.Bytes(), []byte(token)) {
+			csrf.SetCookie(w, r, token)
+		}
 		_, _ = w.Write(out.Bytes())
 	}
 }
@@ -195,7 +194,7 @@ type readerView struct {
 	Universes, Serials []readerWorld
 	Works              []readerWork
 	Series             *readerSeries
-	Catalog            bool
+	Catalog, Filtered  bool
 	Kinds              []readerKind
 	Next, Login, CSRF  string
 }
