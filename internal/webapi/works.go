@@ -1,0 +1,613 @@
+package webapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/2025STELLU/MagnetarWiki/internal/auth"
+	"github.com/2025STELLU/MagnetarWiki/internal/csrf"
+	"github.com/2025STELLU/MagnetarWiki/internal/db"
+	"github.com/2025STELLU/MagnetarWiki/internal/perms"
+	"github.com/2025STELLU/MagnetarWiki/internal/repo"
+	"github.com/2025STELLU/MagnetarWiki/internal/site"
+	"github.com/2025STELLU/MagnetarWiki/internal/wikijson"
+)
+
+// WorksPath serves the literary layer: universes (one page category each),
+// works (pages inside a universe), serials and follows.
+const WorksPath = "/pw-api/works"
+
+type Works struct {
+	deps Deps
+	next http.Handler
+}
+
+func NewWorks(d Deps, next http.Handler) *Works {
+	return &Works{deps: d, next: next}
+}
+
+var (
+	errBadWork       = errors.New("invalid works request")
+	errWorkSignIn    = errors.New("works: sign-in required")
+	errWorkForbidden = errors.New("works: not allowed")
+)
+
+const (
+	maxUniverseTitle = 80
+	maxSummary       = 2000
+	maxWarnings      = 12
+	maxWarning       = 24
+	maxChapters      = 2000
+)
+
+func (h *Works) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != WorksPath || (r.Method != http.MethodGet && r.Method != http.MethodPost) {
+		h.next.ServeHTTP(w, r)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	ctx := r.Context()
+	loc := h.deps.Bundle.For(ctx)
+	current := site.FromContext(ctx)
+	if current == nil {
+		writeJSON(w, http.StatusNotFound, field("error", loc.T("api-bad-request")))
+		return
+	}
+	user := auth.FromContext(ctx)
+	if user != nil && !user.ActiveAt(time.Now()) {
+		user = nil
+	}
+	var body string
+	var err error
+	if r.Method == http.MethodGet {
+		body, err = h.read(r, current, user)
+	} else {
+		if err := csrf.Verify(r, []string{current.Domain, current.MediaDomain}); err != nil {
+			refuseCSRF(w, r, loc)
+			return
+		}
+		body, err = h.change(r, current, user)
+	}
+	switch {
+	case err == nil:
+		writeJSON(w, http.StatusOK, body)
+	case errors.Is(err, errBadWork), errors.Is(err, db.ErrInvalidWorkData):
+		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
+	case errors.Is(err, errWorkSignIn):
+		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
+	case errors.Is(err, errWorkForbidden):
+		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
+	case errors.Is(err, db.ErrNotFound), errors.Is(err, errForbidden):
+		writeJSON(w, http.StatusNotFound, field("error", loc.T("api-works-missing")))
+	case errors.Is(err, db.ErrNotInUniverse):
+		writeJSON(w, http.StatusConflict, field("error", loc.T("api-works-not-in-universe")))
+	case errors.Is(err, db.ErrUniverseTaken):
+		writeJSON(w, http.StatusConflict, field("error", loc.T("api-works-universe-taken")))
+	case errors.Is(err, db.ErrSeriesUniverse):
+		writeJSON(w, http.StatusConflict, field("error", loc.T("api-works-series-universe")))
+	case errors.Is(err, db.ErrWorkInSeries):
+		writeJSON(w, http.StatusConflict, field("error", loc.T("api-works-in-series")))
+	case errors.Is(err, db.ErrFollowYourself):
+		writeJSON(w, http.StatusConflict, field("error", loc.T("api-works-follow-self")))
+	default:
+		h.deps.log().Error("works api", "err", err)
+		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
+	}
+}
+
+// access answers permission questions for one request.
+type access struct {
+	ctx     context.Context
+	perm    *repo.Perms
+	subject perms.Subject
+	user    *db.User
+}
+
+func (h *Works) access(ctx context.Context, user *db.User) (*access, error) {
+	p := repo.NewPerms(ctx, h.deps.DB)
+	subject, err := p.Subject(user, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	return &access{ctx: ctx, perm: p, subject: subject, user: user}, nil
+}
+
+func (a *access) site(need string) bool {
+	return perms.Resolve(a.subject, nil).Has(need)
+}
+
+func (a *access) category(name, need string) (bool, error) {
+	obj, err := a.perm.Category(name)
+	if err != nil {
+		return false, err
+	}
+	return perms.Resolve(a.subject, obj).Has(need), nil
+}
+
+func (a *access) article(article *db.Article, need string) (bool, error) {
+	obj, err := a.perm.Article(article, a.user)
+	if err != nil {
+		return false, err
+	}
+	return perms.Resolve(a.subject, obj).Has(need), nil
+}
+
+func (h *Works) read(r *http.Request, current *db.Site, user *db.User) (string, error) {
+	ctx := r.Context()
+	q := r.URL.Query()
+	a, err := h.access(ctx, user)
+	if err != nil {
+		return "", err
+	}
+	switch q.Get("op") {
+	case "universes":
+		return h.universes(a, current)
+	case "work":
+		return h.work(a, current, strings.TrimSpace(q.Get("page")))
+	case "series":
+		id, err := strconv.ParseInt(q.Get("id"), 10, 64)
+		if err != nil || id <= 0 {
+			return "", errBadWork
+		}
+		return h.series(a, current, id)
+	case "author":
+		id, err := strconv.ParseInt(q.Get("user"), 10, 64)
+		if err != nil || id <= 0 {
+			return "", errBadWork
+		}
+		return h.author(a, current, id)
+	}
+	return "", errBadWork
+}
+
+func universeJSON(u *db.Universe) wikijson.Object {
+	return wikijson.Object{
+		{Key: "id", Value: u.ID}, {Key: "category", Value: u.Category},
+		{Key: "title", Value: u.Title}, {Key: "summary", Value: u.Summary},
+		{Key: "works", Value: u.Works},
+	}
+}
+
+func workJSON(w *db.Work) wikijson.Object {
+	warnings := make(wikijson.Array, 0, len(w.Warnings))
+	for _, s := range w.Warnings {
+		warnings = append(warnings, s)
+	}
+	var published any
+	if w.PublishedAt != nil {
+		published = isoTime(*w.PublishedAt)
+	}
+	return wikijson.Object{
+		{Key: "kind", Value: w.Kind}, {Key: "status", Value: w.Status},
+		{Key: "summary", Value: w.Summary}, {Key: "warnings", Value: warnings},
+		{Key: "words", Value: w.WordCount}, {Key: "minutes", Value: db.ReadingMinutes(w.WordCount)},
+		{Key: "publishedAt", Value: published}, {Key: "updatedAt", Value: isoTime(w.UpdatedAt)},
+	}
+}
+
+func seriesJSON(s *db.Series) wikijson.Object {
+	var owner any
+	if s.OwnerID != nil {
+		owner = *s.OwnerID
+	}
+	return wikijson.Object{
+		{Key: "id", Value: s.ID}, {Key: "universeId", Value: s.UniverseID},
+		{Key: "title", Value: s.Title}, {Key: "summary", Value: s.Summary},
+		{Key: "status", Value: s.Status}, {Key: "ownerId", Value: owner},
+		{Key: "updatedAt", Value: isoTime(s.UpdatedAt)},
+	}
+}
+
+func entryJSON(e *db.SeriesEntry) any {
+	if e == nil {
+		return nil
+	}
+	title := e.Title
+	if strings.TrimSpace(title) == "" {
+		title = e.FullName
+	}
+	return wikijson.Object{
+		{Key: "pageId", Value: e.FullName}, {Key: "url", Value: "/" + e.FullName},
+		{Key: "title", Value: title}, {Key: "words", Value: e.WordCount},
+		{Key: "status", Value: e.Status}, {Key: "position", Value: e.Position},
+	}
+}
+
+// Universes are listed when the reader may see their category at all.
+func (h *Works) universes(a *access, current *db.Site) (string, error) {
+	all, err := h.deps.DB.Universes(a.ctx, current.ID)
+	if err != nil {
+		return "", err
+	}
+	out := make(wikijson.Array, 0, len(all))
+	for i := range all {
+		ok, err := a.category(all[i].Category, perms.ViewArticles)
+		if err != nil {
+			return "", err
+		}
+		if ok {
+			out = append(out, universeJSON(&all[i]))
+		}
+	}
+	return wikijson.Marshal(wikijson.Object{
+		{Key: "universes", Value: out},
+		{Key: "canManage", Value: a.site(perms.ManageCategories)},
+	})
+}
+
+// work describes one page for its header: its work details when it is one,
+// otherwise whether it could become one.
+func (h *Works) work(a *access, current *db.Site, ref string) (string, error) {
+	if ref == "" || len(ref) > 300 {
+		return "", errBadWork
+	}
+	article, err := h.deps.DB.ArticleByName(a.ctx, current.ID, ref)
+	if err != nil {
+		return "", err
+	}
+	if ok, err := a.article(article, perms.ViewArticles); err != nil || !ok {
+		if err == nil {
+			err = errForbidden
+		}
+		return "", err
+	}
+	canEdit, err := a.article(article, perms.EditArticles)
+	if err != nil {
+		return "", err
+	}
+	canEdit = canEdit && a.user != nil
+	out := wikijson.Object{{Key: "articleId", Value: article.ID}, {Key: "canEdit", Value: canEdit}}
+	place, err := h.deps.DB.WorkPlace(a.ctx, article.ID)
+	if errors.Is(err, db.ErrNotFound) {
+		universe, err := h.deps.DB.UniverseByCategory(a.ctx, current.ID, article.Category)
+		if errors.Is(err, db.ErrNotFound) {
+			out = append(out, wikijson.Field{Key: "universe", Value: nil}, wikijson.Field{Key: "work", Value: nil})
+			return wikijson.Marshal(out)
+		}
+		if err != nil {
+			return "", err
+		}
+		out = append(out, wikijson.Field{Key: "universe", Value: universeJSON(universe)}, wikijson.Field{Key: "work", Value: nil})
+		return wikijson.Marshal(out)
+	}
+	if err != nil {
+		return "", err
+	}
+	// Drafts stay with whoever may edit them.
+	if place.Work.Status == "draft" && !canEdit {
+		return "", errForbidden
+	}
+	out = append(out,
+		wikijson.Field{Key: "universe", Value: universeJSON(&place.Universe)},
+		wikijson.Field{Key: "work", Value: workJSON(&place.Work)},
+	)
+	if place.Series != nil {
+		out = append(out, wikijson.Field{Key: "series", Value: wikijson.Object{
+			{Key: "info", Value: seriesJSON(place.Series)},
+			{Key: "position", Value: place.Position + 1}, {Key: "chapters", Value: place.Chapters},
+			{Key: "prev", Value: entryJSON(place.Prev)}, {Key: "next", Value: entryJSON(place.Next)},
+		}})
+	} else {
+		out = append(out, wikijson.Field{Key: "series", Value: nil})
+	}
+	return wikijson.Marshal(out)
+}
+
+func (h *Works) series(a *access, current *db.Site, id int64) (string, error) {
+	s, err := h.deps.DB.SeriesByID(a.ctx, current.ID, id)
+	if err != nil {
+		return "", err
+	}
+	universe, err := h.deps.DB.UniverseByID(a.ctx, current.ID, s.UniverseID)
+	if err != nil {
+		return "", err
+	}
+	if ok, err := a.category(universe.Category, perms.ViewArticles); err != nil || !ok {
+		if err == nil {
+			err = errForbidden
+		}
+		return "", err
+	}
+	entries, err := h.deps.DB.SeriesEntries(a.ctx, current.ID, id)
+	if err != nil {
+		return "", err
+	}
+	mayManage := h.mayManageSeries(a, s)
+	chapters := make(wikijson.Array, 0, len(entries))
+	words := 0
+	for i := range entries {
+		if entries[i].Status == "draft" && !mayManage {
+			continue
+		}
+		words += entries[i].WordCount
+		chapters = append(chapters, entryJSON(&entries[i]))
+	}
+	var viewer int64
+	if a.user != nil {
+		viewer = a.user.ID
+	}
+	follow, err := h.deps.DB.SeriesFollowState(a.ctx, id, viewer)
+	if err != nil {
+		return "", err
+	}
+	return wikijson.Marshal(wikijson.Object{
+		{Key: "series", Value: seriesJSON(s)}, {Key: "universe", Value: universeJSON(universe)},
+		{Key: "chapters", Value: chapters}, {Key: "words", Value: words},
+		{Key: "followers", Value: follow.Followers}, {Key: "following", Value: follow.Following},
+		{Key: "canManage", Value: mayManage},
+	})
+}
+
+func (h *Works) mayManageSeries(a *access, s *db.Series) bool {
+	if a.user == nil {
+		return false
+	}
+	if s.OwnerID != nil && *s.OwnerID == a.user.ID {
+		return true
+	}
+	return a.site(perms.ManageCategories)
+}
+
+// author lists works the reader may see; the author sees their drafts too.
+func (h *Works) author(a *access, current *db.Site, userID int64) (string, error) {
+	self := a.user != nil && a.user.ID == userID
+	works, err := h.deps.DB.WorksByAuthor(a.ctx, current.ID, userID, self)
+	if err != nil {
+		return "", err
+	}
+	visible := map[string]bool{}
+	out := make(wikijson.Array, 0, len(works))
+	totalWords := 0
+	for i := range works {
+		w := &works[i]
+		category := categoryOf(w.FullName)
+		ok, seen := visible[category]
+		if !seen {
+			if ok, err = a.category(category, perms.ViewArticles); err != nil {
+				return "", err
+			}
+			visible[category] = ok
+		}
+		if !ok {
+			continue
+		}
+		title := w.Title
+		if strings.TrimSpace(title) == "" {
+			title = w.FullName
+		}
+		var series any
+		if w.SeriesID != nil {
+			series = *w.SeriesID
+		}
+		totalWords += w.WordCount
+		item := workJSON(&w.Work)
+		item = append(item,
+			wikijson.Field{Key: "pageId", Value: w.FullName}, wikijson.Field{Key: "url", Value: "/" + w.FullName},
+			wikijson.Field{Key: "title", Value: title}, wikijson.Field{Key: "universe", Value: w.Universe},
+			wikijson.Field{Key: "seriesId", Value: series}, wikijson.Field{Key: "rating", Value: w.Rating},
+		)
+		out = append(out, item)
+	}
+	var viewer int64
+	if a.user != nil {
+		viewer = a.user.ID
+	}
+	follow, err := h.deps.DB.AuthorFollowState(a.ctx, userID, viewer)
+	if err != nil {
+		return "", err
+	}
+	return wikijson.Marshal(wikijson.Object{
+		{Key: "works", Value: out}, {Key: "words", Value: totalWords},
+		{Key: "followers", Value: follow.Followers}, {Key: "following", Value: follow.Following},
+		{Key: "self", Value: self},
+	})
+}
+
+func categoryOf(fullName string) string {
+	if i := strings.IndexByte(fullName, ':'); i > 0 {
+		return fullName[:i]
+	}
+	return db.DefaultCategory
+}
+
+type workChange struct {
+	Action    string   `json:"action"`
+	Category  string   `json:"category"`
+	ID        int64    `json:"id"`
+	ArticleID int64    `json:"articleId"`
+	Title     string   `json:"title"`
+	Summary   string   `json:"summary"`
+	Kind      string   `json:"kind"`
+	Status    string   `json:"status"`
+	Warnings  []string `json:"warnings"`
+	Chapters  []int64  `json:"chapters"`
+	On        bool     `json:"on"`
+}
+
+func cleanText(value string, limit int) (string, bool) {
+	value = strings.TrimSpace(value)
+	return value, utf8.ValidString(value) && utf8.RuneCountInString(value) <= limit
+}
+
+func (h *Works) change(r *http.Request, current *db.Site, user *db.User) (string, error) {
+	if user == nil {
+		return "", errWorkSignIn
+	}
+	raw, err := readBody(r)
+	var in workChange
+	if err != nil || !utf8.Valid(raw) || json.Unmarshal(raw, &in) != nil {
+		return "", errBadWork
+	}
+	ctx := r.Context()
+	a, err := h.access(ctx, user)
+	if err != nil {
+		return "", err
+	}
+	title, okTitle := cleanText(in.Title, maxUniverseTitle)
+	summary, okSummary := cleanText(in.Summary, maxSummary)
+	if !okTitle || !okSummary {
+		return "", errBadWork
+	}
+	d := h.deps.DB
+	switch in.Action {
+	case "createUniverse":
+		if !a.site(perms.ManageCategories) {
+			return "", errWorkForbidden
+		}
+		category := strings.ToLower(strings.TrimSpace(in.Category))
+		if category == "" || title == "" {
+			return "", errBadWork
+		}
+		id, err := d.CreateUniverse(ctx, current.ID, category, title, summary, &user.ID)
+		if err != nil {
+			return "", err
+		}
+		return okID(id)
+	case "updateUniverse":
+		if !a.site(perms.ManageCategories) {
+			return "", errWorkForbidden
+		}
+		if in.ID <= 0 || title == "" {
+			return "", errBadWork
+		}
+		return okID(in.ID, d.UpdateUniverse(ctx, current.ID, in.ID, title, summary))
+	case "saveWork":
+		article, err := h.editable(a, current, in.ArticleID)
+		if err != nil {
+			return "", err
+		}
+		warnings, ok := cleanWarnings(in.Warnings)
+		if !ok {
+			return "", errBadWork
+		}
+		source, err := d.LatestSource(ctx, article.ID)
+		if err != nil && !errors.Is(err, db.ErrNotFound) {
+			return "", err
+		}
+		return okID(article.ID, d.SaveWork(ctx, db.Work{
+			ArticleID: article.ID, Kind: in.Kind, Status: in.Status, Summary: summary,
+			Warnings: warnings, WordCount: db.CountWords(source),
+		}))
+	case "createSeries":
+		universe, err := d.UniverseByID(ctx, current.ID, in.ID)
+		if err != nil {
+			return "", err
+		}
+		ok, err := a.category(universe.Category, perms.CreateArticles)
+		if err != nil {
+			return "", err
+		}
+		if !ok {
+			return "", errWorkForbidden
+		}
+		status := in.Status
+		if status == "" {
+			status = "ongoing"
+		}
+		if title == "" {
+			return "", errBadWork
+		}
+		id, err := d.CreateSeries(ctx, current.ID, universe.ID, &user.ID, title, summary, status)
+		if err != nil {
+			return "", err
+		}
+		return okID(id)
+	case "updateSeries", "setChapters":
+		s, err := d.SeriesByID(ctx, current.ID, in.ID)
+		if err != nil {
+			return "", err
+		}
+		if !h.mayManageSeries(a, s) {
+			return "", errWorkForbidden
+		}
+		if in.Action == "updateSeries" {
+			if title == "" {
+				return "", errBadWork
+			}
+			return okID(s.ID, d.UpdateSeries(ctx, current.ID, s.ID, title, summary, in.Status))
+		}
+		if len(in.Chapters) > maxChapters {
+			return "", errBadWork
+		}
+		seen := map[int64]bool{}
+		for _, id := range in.Chapters {
+			if id <= 0 || seen[id] {
+				return "", errBadWork
+			}
+			seen[id] = true
+			// A chapter joins a serial only by someone who may edit it.
+			if _, err := h.editable(a, current, id); err != nil {
+				return "", err
+			}
+		}
+		return okID(s.ID, d.SetSeriesEntries(ctx, s.ID, in.Chapters))
+	case "followAuthor":
+		if in.ID <= 0 {
+			return "", errBadWork
+		}
+		if _, err := d.UserByID(ctx, in.ID); err != nil {
+			return "", err
+		}
+		return okID(in.ID, d.SetAuthorFollow(ctx, user.ID, in.ID, in.On))
+	case "followSeries":
+		s, err := d.SeriesByID(ctx, current.ID, in.ID)
+		if err != nil {
+			return "", err
+		}
+		return okID(s.ID, d.SetSeriesFollow(ctx, user.ID, s.ID, in.On))
+	}
+	return "", errBadWork
+}
+
+func (h *Works) editable(a *access, current *db.Site, articleID int64) (*db.Article, error) {
+	if articleID <= 0 {
+		return nil, errBadWork
+	}
+	article, err := h.deps.DB.ArticleByID(a.ctx, current.ID, articleID)
+	if err != nil {
+		return nil, err
+	}
+	ok, err := a.article(article, perms.EditArticles)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, errWorkForbidden
+	}
+	return article, nil
+}
+
+func cleanWarnings(in []string) ([]string, bool) {
+	if len(in) > maxWarnings {
+		return nil, false
+	}
+	out := make([]string, 0, len(in))
+	seen := map[string]bool{}
+	for _, s := range in {
+		s, ok := cleanText(s, maxWarning)
+		if !ok {
+			return nil, false
+		}
+		if s == "" || seen[s] {
+			continue
+		}
+		seen[s] = true
+		out = append(out, s)
+	}
+	return out, true
+}
+
+func okID(id int64, errs ...error) (string, error) {
+	for _, err := range errs {
+		if err != nil {
+			return "", err
+		}
+	}
+	return wikijson.Marshal(wikijson.Object{{Key: "ok", Value: true}, {Key: "id", Value: id}})
+}

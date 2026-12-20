@@ -76,6 +76,7 @@ type pageStack struct {
 	adminPages           http.Handler
 	allArticles          http.Handler
 	favesAPI             http.Handler
+	worksAPI             http.Handler
 	ownRowsAPI           http.Handler
 	articleAPI           http.Handler
 	fileAPI              http.Handler
@@ -183,6 +184,7 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 		settings:             next,
 		adminPages:           next,
 		favesAPI:             webapi.NewFavourites(api, next),
+		worksAPI:             webapi.NewWorks(api, next),
 		ownRowsAPI:           webapi.NewOwnRows(api, next),
 		close:                closeEngine,
 		unresolved:           site.NewUnresolved(bundle, static.NewAssets(assets)),
@@ -262,6 +264,7 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	stack.consoleThemesAPI = resolved(stack.consoleThemesAPI)
 	stack.checkinAPI = resolved(stack.checkinAPI)
 	stack.favesAPI = resolved(stack.favesAPI)
+	stack.worksAPI = resolved(stack.worksAPI)
 	stack.ownRowsAPI = resolved(stack.ownRowsAPI)
 	stack.articles = resolved(stack.articles)
 	stack.systemMissing = resolved(shell.SystemNotFound(bundle, static.NewAssets(assets)))

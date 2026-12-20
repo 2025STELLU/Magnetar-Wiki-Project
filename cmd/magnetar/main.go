@@ -423,6 +423,7 @@ func serve(ctx context.Context, args []string) (err error) {
 	settings := served(stack.settings)
 	adminPages := served(stack.adminPages)
 	favesAPI := served(stack.favesAPI)
+	worksAPI := served(stack.worksAPI)
 	ownRowsAPI := served(stack.ownRowsAPI)
 	articleAPI := served(stack.articleAPI)
 	allArticles := served(stack.allArticles)
@@ -481,6 +482,7 @@ func serve(ctx context.Context, args []string) (err error) {
 		webapi.ConsoleThemesPrefix:      consoleThemesAPI,
 		webapi.CheckinPrefix:            checkinAPI,
 		webapi.FavouritesPath:           favesAPI,
+		webapi.WorksPath:                worksAPI,
 		webapi.RatingsPath:              ownRowsAPI,
 		webapi.LikedPostsPath:           ownRowsAPI,
 		webapi.MyTicketsPath:            ownRowsAPI,

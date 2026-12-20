@@ -92,6 +92,10 @@ func writeArticleVersion(ctx context.Context, tx pgx.Tx, w VersionWrite) (Revisi
 	if _, err := tx.Exec(ctx, qTouchArticle, w.ArticleID, w.At); err != nil {
 		return Revision{}, fmt.Errorf("touch article %d: %w", w.ArticleID, err)
 	}
+	// A work's length follows its newest text, reverts included.
+	if _, err := tx.Exec(ctx, qSetWorkWordCount, w.ArticleID, CountWords(w.Source)); err != nil {
+		return Revision{}, fmt.Errorf("count words of %d: %w", w.ArticleID, err)
+	}
 	return rev, nil
 }
 
