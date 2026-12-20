@@ -95,3 +95,24 @@ export type WorksAction =
 export function changeWorks(body: WorksAction) {
   return wFetch<{ ok: boolean; id: number }>('/pw-api/works', { method: 'POST', sendJson: true, body })
 }
+
+export interface AuthorWork extends Work {
+  pageId: string
+  url: string
+  title: string
+  universe: string
+  seriesId: number | null
+  rating: number
+}
+
+export interface AuthorPage {
+  works: AuthorWork[]
+  words: number
+  followers: number
+  following: boolean
+  self: boolean
+}
+
+export function getAuthor(userId: number) {
+  return wFetch<AuthorPage>(`/pw-api/works?op=author&user=${userId}`, { cache: 'no-store' })
+}

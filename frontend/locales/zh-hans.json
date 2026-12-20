@@ -1562,5 +1562,11 @@
   "works.unfollow": "已追更",
   "works.universe": "世界观",
   "works.warnings": "内容提示：",
-  "works.words": "{words} 字"
+  "works.words": "{words} 字",
+  "works.author-total": "{n} 篇作品 · {words} 字 · {followers} 人关注",
+  "works.author-follow": "关注作者",
+  "works.author-following": "已关注",
+  "works.all-universes": "全部世界观",
+  "works.author-none": "还没有作品。",
+  "works.rating": "评分 {n}"
 }

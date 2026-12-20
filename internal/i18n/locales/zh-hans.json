@@ -1097,5 +1097,7 @@
   "api-works-universe-taken": "这个分类已经是一个世界观了。",
   "api-works-series-universe": "连载的每一章都必须在同一个世界观里。",
   "api-works-in-series": "这篇作品已经在另一部连载里了。",
-  "api-works-follow-self": "不能关注自己。"
+  "api-works-follow-self": "不能关注自己。",
+  "profile.tab-works": "作品",
+  "profile.loading": "加载中…"
 }

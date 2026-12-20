@@ -246,6 +246,9 @@ type Profile struct {
 	Edits ProfileFeed
 	Posts ProfileFeed
 	Wall  ProfileWall
+
+	// WorksConfig feeds the works list the browser draws on the works tab.
+	WorksConfig string
 }
 
 const (
@@ -261,6 +264,7 @@ const (
 	ProfileTabEdits = "edits"
 	ProfileTabPosts = "posts"
 	ProfileTabWall  = "wall"
+	ProfileTabWorks = "works"
 )
 
 type ProfileTab struct {
