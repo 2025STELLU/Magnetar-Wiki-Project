@@ -312,6 +312,7 @@ func serve(ctx context.Context, args []string) (err error) {
 	if err != nil {
 		return err
 	}
+	startPprof(log)
 	log.Info("magnetar reached postgres", "version", backup.Describe(found))
 
 	if !*o.noMigrate {

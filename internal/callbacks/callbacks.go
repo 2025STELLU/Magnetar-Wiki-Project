@@ -46,7 +46,16 @@ type Callbacks struct {
 	pageCtx       *page.Context
 	level         int
 	includeErrors map[string]bool
+	// viewerDependent records that an answer turned on who is reading, so a
+	// render cache must not keep the result.
+	viewerDependent bool
 }
+
+// ViewerDependent reports whether any answer so far depended on the reader: an
+// include from another wiki, checked against the reader's roles there, or an
+// included page carrying %%this|...%% variables, some of which (whether the
+// reader voted) are the reader's own.
+func (c *Callbacks) ViewerDependent() bool { return c.viewerDependent }
 
 var _ renderer.Callbacks = (*Callbacks)(nil)
 
@@ -163,7 +172,10 @@ func (c *Callbacks) IncludePages(refs []renderer.IncludeRef) ([]renderer.Fetched
 	local := make([]renderer.IncludeRef, 0, len(refs))
 	asked := make([]string, 0, len(refs))
 	for _, ref := range refs {
-		name, _ := c.localName(ref.FullName)
+		name, onSite := c.localName(ref.FullName)
+		if !onSite {
+			c.viewerDependent = true
+		}
 		asked = append(asked, ref.FullName)
 		ref.FullName = name
 		local = append(local, ref)
@@ -184,6 +196,9 @@ func (c *Callbacks) IncludePages(refs []renderer.IncludeRef) ([]renderer.Fetched
 	for i := range fetched {
 		if fetched[i].Content == nil {
 			continue
+		}
+		if containsFold(*fetched[i].Content, "%%this") {
+			c.viewerDependent = true
 		}
 		substituted := page.PreRender(*fetched[i].Content, c.vars)
 		fetched[i].Content = &substituted
@@ -232,4 +247,8 @@ func (c *Callbacks) text(id string, args ...any) string {
 		return id
 	}
 	return c.loc.T(id, args...)
+}
+
+func containsFold(s, substr string) bool {
+	return strings.Contains(strings.ToLower(s), substr)
 }
