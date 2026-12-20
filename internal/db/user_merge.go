@@ -65,6 +65,11 @@ WHERE src.user_id = $1 AND dst.user_id = $2
   AND src.article_id = dst.article_id AND src.permission = dst.permission
   AND NOT src.allowed AND dst.allowed`)
 
+// One account cannot follow itself, so a follow between the two goes first.
+var qDropMutualFollows = register("DropMutualFollows", `
+DELETE FROM magnetar_author_follow
+WHERE (follower_id = $1 AND author_id = $2) OR (follower_id = $2 AND author_id = $1)`)
+
 var qDeleteMergedUser = register("DeleteMergedUser", `DELETE FROM web_user WHERE id = $1`)
 
 var qDropSelfBlocks = register("DropSelfBlocks", `
@@ -141,6 +146,9 @@ func (d *DB) MergeUsers(ctx context.Context, from, into int64) ([]MergeMove, err
 		return nil, fmt.Errorf("list references to accounts: %w", err)
 	}
 
+	if _, err := tx.Exec(ctx, qDropMutualFollows, from, into); err != nil {
+		return nil, fmt.Errorf("drop follows between merged accounts: %w", err)
+	}
 	if _, err := tx.Exec(ctx, qMergeACLDenials, from, into); err != nil {
 		return nil, fmt.Errorf("merge page permission denials: %w", err)
 	}
