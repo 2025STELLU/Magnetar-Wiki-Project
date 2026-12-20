@@ -94,10 +94,16 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	if err != nil {
 		return nil, err
 	}
-	engine, closeEngine, err := newRenderer(sidecar)
+	raw, closeRaw, err := newRenderer(sidecar)
 	if err != nil {
 		return nil, err
 	}
+	engine, closeEngine, err := withRenderCache(raw, conn, log)
+	if err != nil {
+		closeRaw()
+		return nil, err
+	}
+	closeEngine = chain(closeEngine, closeRaw)
 	bundle, err := i18n.Load(p.Locales())
 	if err != nil {
 		closeEngine()
