@@ -110,6 +110,12 @@ var swaps = map[string]map[string]string{
 	"magnetar_user_name_styles": {
 		"updated_by": `CASE WHEN t.updated_by IN (SELECT id FROM who) THEN t.updated_by END`,
 	},
+	"magnetar_universe": {
+		"created_by": `CASE WHEN t.created_by IN (SELECT id FROM who) THEN t.created_by END`,
+	},
+	"magnetar_series": {
+		"owner_id": `CASE WHEN t.owner_id IN (SELECT id FROM who) THEN t.owner_id END`,
+	},
 	"web_externallink": {
 		"to_site_id": `CASE WHEN t.to_site_id = (SELECT id FROM s) THEN t.to_site_id END`,
 	},
@@ -120,7 +126,14 @@ var rules = map[string]rule{
 	"magnetar_revision_thanks":  {left, "", "private thanks, like notifications, stay out of site exports"},
 	"magnetar_favourite_folder": {left, "", "private folder names and assignments belong only in a full backup"},
 	"web_site":                  {owned, `id = (SELECT id FROM s)`, ""},
-	"web_settings":              {owned, `site_id = (SELECT id FROM s)`, ""},
+
+	"magnetar_universe":      {owned, `site_id = (SELECT id FROM s)`, ""},
+	"magnetar_work":          {owned, `article_id IN (SELECT id FROM art)`, ""},
+	"magnetar_series":        {owned, `universe_id IN (SELECT id FROM magnetar_universe WHERE site_id = (SELECT id FROM s))`, ""},
+	"magnetar_series_entry":  {owned, `article_id IN (SELECT id FROM art)`, ""},
+	"magnetar_author_follow": {left, "", "follows are account-wide and private, like notifications"},
+	"magnetar_series_follow": {left, "", "follows are private, like notifications"},
+	"web_settings":           {owned, `site_id = (SELECT id FROM s)`, ""},
 
 	"magnetar_article_acl": {owned,
 		`article_id IN (SELECT id FROM art) AND (role_id IS NULL OR role_id IN (SELECT id FROM rol))`, ""},
