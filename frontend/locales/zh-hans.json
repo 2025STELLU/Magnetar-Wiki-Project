@@ -1,5 +1,6 @@
 {
   "console.roles.management_badge": "管理类",
+  "console.perm-create_chat_rooms": "创建聊天室",
   "console.tags.all_categories": "全部分类",
   "console.tags.filter_category": "按标签分类筛选",
   "console.tags.next": "下一页",

@@ -45,6 +45,7 @@ const (
 	ManageTags                   = "manage_tags"
 	ManageCategories             = "manage_categories"
 	ManageForum                  = "manage_forum"
+	CreateChatRooms              = "create_chat_rooms"
 	ManageUpdates                = "manage_updates"
 	ReviewMembershipApplications = "review_membership_applications"
 	ViewActionsLog               = "view_actions_log"
@@ -78,7 +79,7 @@ func ValidSanction(kind Sanction) bool {
 	return false
 }
 
-var muted = append([]string{CreateForumThreads}, silenced...)
+var muted = append([]string{CreateForumThreads, CreateChatRooms}, silenced...)
 
 var editRestricted = []string{
 	CreateArticles, EditArticles, TagArticles, MoveArticles, LockArticles,
@@ -115,7 +116,7 @@ var unverified = []string{
 	ManageArticleFiles, DeleteArticles, ResetArticleVotes, CommentArticles, ManageArticleAuthors,
 	CreateForumPosts, EditForumPosts, DeleteForumPosts,
 	CreateForumThreads, EditForumThreads, PinForumThreads, LockForumThreads, MoveForumThreads,
-	SendDirectMessage,
+	SendDirectMessage, CreateChatRooms,
 }
 
 // Set answers one question at a time. A superuser gets a set that says yes to
@@ -262,6 +263,9 @@ func Resolve(s Subject, o *Object) Set {
 			delete(granted, name)
 		}
 	}
+	if s.Anonymous {
+		delete(granted, CreateChatRooms)
+	}
 	for _, kind := range s.Sanctions {
 		for _, name := range sanctioned(kind) {
 			delete(granted, name)
@@ -276,10 +280,16 @@ func applyOverride(allow, deny map[string]bool, overrides []Override, roleID int
 			continue
 		}
 		for _, name := range override.Permissions {
+			if name == CreateChatRooms {
+				continue // Room creation is a site operation, not a category override.
+			}
 			allow[name] = true
 			delete(deny, name)
 		}
 		for _, name := range override.Restrictions {
+			if name == CreateChatRooms {
+				continue
+			}
 			delete(allow, name)
 			deny[name] = true
 		}

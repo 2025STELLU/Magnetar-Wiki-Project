@@ -465,6 +465,8 @@ const ConsoleRoles: React.FC = () => {
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px' }}>
                       {g.items.map(p => {
                         const st = denied.has(p.key) ? 'deny' : checked.has(p.key) ? 'allow' : 'unset'
+                        const labelKey = `console.perm-${p.key}`
+                        const label = t(labelKey)
                         return (
                           <label
                             key={p.key}
@@ -486,7 +488,7 @@ const ConsoleRoles: React.FC = () => {
                             >
                               {st === 'allow' ? '✓' : st === 'deny' ? '✕' : ''}
                             </button>
-                            {p.description}
+                            {label === labelKey ? p.description : label}
                           </label>
                         )
                       })}

@@ -1,5 +1,6 @@
 {
   "console.roles.management_badge": "Management",
+  "console.perm-create_chat_rooms": "Create chat rooms",
   "console.nav.site": "Site settings",
   "console.tags.all_categories": "All categories",
   "console.tags.filter_category": "Filter by tag category",

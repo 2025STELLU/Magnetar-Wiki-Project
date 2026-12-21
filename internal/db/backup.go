@@ -126,6 +126,11 @@ func SiteSlugExists(ctx context.Context, conn *pgx.Conn, slug string) (bool, err
 }
 
 func CopyOut(ctx context.Context, tx pgx.Tx, w io.Writer, table, query string) (int64, error) {
+	// Restoring an old snapshot must not unlock password-protected rooms.
+	// The empty table stays in the manifest so the schema restores normally.
+	if table == "magnetar_chat_grant" {
+		return 0, nil
+	}
 	source := `COPY ` + QuoteName(table) + ` TO STDOUT`
 	if query != "" {
 		source = `COPY (` + query + `) TO STDOUT`

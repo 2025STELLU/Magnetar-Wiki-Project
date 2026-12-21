@@ -50,6 +50,7 @@ type pageStack struct {
 	notifyAPI            http.Handler
 	subscribeAPI         http.Handler
 	messageAPI           http.Handler
+	chatAPI              http.Handler
 	userAPI              http.Handler
 	adminAPI             http.Handler
 	consoleAPI           http.Handler
@@ -240,6 +241,7 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	}
 
 	resolver := auth.NewResolver(store, conn, conn, log)
+	stack.chatAPI = webapi.NewChat(api, resolver.BrowserSessionUser, next)
 	negotiate := lang.Middleware(bundle)
 	resolved := func(h http.Handler) http.Handler { return resolver.Middleware(negotiate(h)) }
 	stack.login = resolved(stack.login)
@@ -266,6 +268,7 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	stack.notifyAPI = resolved(stack.notifyAPI)
 	stack.subscribeAPI = resolved(stack.subscribeAPI)
 	stack.messageAPI = resolved(stack.messageAPI)
+	stack.chatAPI = resolved(stack.chatAPI)
 	stack.userAPI = resolved(stack.userAPI)
 	stack.adminAPI = resolved(stack.adminAPI)
 	stack.consoleAPI = resolved(stack.consoleAPI)

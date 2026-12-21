@@ -123,6 +123,9 @@ var swaps = map[string]map[string]string{
 }
 
 var rules = map[string]rule{
+	"magnetar_chat_room":        {left, "", "chat rooms and their passwords do not travel with a single-site export"},
+	"magnetar_chat_message":     {left, "", "room conversations are not portable wiki content"},
+	"magnetar_chat_grant":       {left, "", "room unlocks belong to a login on the original instance"},
 	"magnetar_wall_message":     {owned, `site_id = (SELECT id FROM s) AND body IS NOT NULL`, ""},
 	"magnetar_revision_thanks":  {left, "", "private thanks, like notifications, stay out of site exports"},
 	"magnetar_favourite_folder": {left, "", "private folder names and assignments belong only in a full backup"},

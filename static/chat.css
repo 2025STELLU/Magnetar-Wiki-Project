@@ -1,0 +1,249 @@
+/* 磁星聊天室 */
+body.magnetar-chat-page {
+  --mc-canvas: var(--mw-bg, #eef2f0);
+  --mc-paper: var(--mw-surface, #fbfcf9);
+  --mc-ink: var(--mw-text, #182c30);
+  --mc-soft: var(--mw-soft, #edf3ef);
+  --mc-muted: var(--mw-muted, #506767);
+  --mc-line: var(--mw-border, #cbd7d1);
+  --mc-accent: var(--mw-accent, #155b52);
+  --mc-on-accent: var(--mw-accent-text, #fff);
+  --mc-rail: #142b30;
+  --mc-rail-text: #eaf5ef;
+  --mc-rail-muted: #a8c1b9;
+  --mc-mint: #a8e2c2;
+  --mc-amber: #88501e;
+  --mc-warn-bg: #fff4df;
+  --mc-font: var(--font-sans, system-ui, "Segoe UI", "Noto Sans SC", sans-serif);
+  --mc-mono: var(--font-mono, ui-monospace, monospace);
+  margin: 0; color: var(--mc-ink); background: var(--mc-canvas); font-family: var(--mc-font);
+}
+body.magnetar-chat-page .system-container {
+  display: block; background: var(--mc-canvas); min-height: 100vh; padding: 0;
+}
+body.magnetar-chat-page .system-content {
+  width: 100%; max-width: none; border: 0; box-shadow: none; background: transparent;
+}
+body.magnetar-chat-page .system-content > .heading,
+body.magnetar-chat-page .system-container > .back-link { display: none }
+body.magnetar-chat-page .system-content > .content { padding: 0 }
+#magnetar-chat { min-width: 0; font-family: var(--mc-font); color: var(--mc-ink) }
+#magnetar-chat *, #magnetar-chat *::before, #magnetar-chat *::after { box-sizing: border-box }
+#magnetar-chat :where(h1,h2,h3,p,form,header,aside,article,section,fieldset) { margin: 0; padding: 0 }
+#magnetar-chat button, #magnetar-chat input, #magnetar-chat textarea {
+  margin: 0; border-radius: 3px; font: inherit; letter-spacing: normal; box-shadow: none;
+}
+#magnetar-chat button { width: auto; background: none; border: none; padding: 0; color: inherit; cursor: pointer }
+#magnetar-chat button:disabled { cursor: not-allowed }
+#magnetar-chat a { text-decoration: none }
+#magnetar-chat :where(button,a,input,textarea,[tabindex]):focus-visible {
+  outline: 2px solid #3b9884; outline-offset: 3px;
+}
+#magnetar-chat .chat-shell {
+  width: min(100%, 1180px); margin: 0 auto; padding: clamp(20px, 4vh, 44px) clamp(16px, 4.4vw, 60px) 20px;
+}
+#magnetar-chat .chat-masthead, #magnetar-chat .chat-brand, #magnetar-chat .chat-home,
+#magnetar-chat .chat-room-head, #magnetar-chat .chat-directory-head,
+#magnetar-chat .chat-chip, #magnetar-chat .chat-dialog-head, #magnetar-chat .chat-btn,
+#magnetar-chat .chat-compose-foot, #magnetar-chat .chat-system-line { display: flex; align-items: center }
+#magnetar-chat .chat-masthead { justify-content: space-between; gap: 1rem; padding: 0 2px 19px }
+#magnetar-chat .chat-brand { gap: 13px; min-width: 0 }
+#magnetar-chat .chat-brandmark {
+  width: 49px; height: 49px; display: grid; place-items: center; background: #152b30; border-radius: 4px;
+}
+#magnetar-chat .chat-brandmark img { width: 38px; height: 38px; display: block }
+#magnetar-chat .chat-overline, #magnetar-chat .chat-system-line, #magnetar-chat .chat-counter,
+#magnetar-chat .chat-directory-head h2 > span, #magnetar-chat .chat-message time {
+  font-family: var(--mc-mono); font-variant-numeric: tabular-nums;
+}
+#magnetar-chat .chat-overline { display: block; font-size: 10px; line-height: 1.5; letter-spacing: .14em; font-weight: 600; color: var(--mc-muted) }
+#magnetar-chat .chat-overline b { font-weight: 400; color: #62867a; padding: 0 2px }
+#magnetar-chat .chat-brand h1 { font-size: clamp(23px,3.3vw,31px); font-weight: 650; line-height: 1.28; letter-spacing: -.045em; color: var(--mc-ink) }
+#magnetar-chat .chat-home {
+  color: var(--mc-ink); font-size: 13px; gap: 8px; padding: 6px 0 6px 9px; min-height: 40px;
+}
+#magnetar-chat .chat-home span { font-size: 19px; color: var(--mc-accent) }
+#magnetar-chat .chat-home:hover { text-decoration: underline; text-underline-offset: 4px }
+#magnetar-chat .chat-console {
+  display: grid; grid-template-columns: clamp(190px,23%,245px) minmax(0,1fr);
+  height: clamp(455px,calc(100vh - 155px),700px);
+  height: clamp(455px,calc(100dvh - 155px),700px);
+  border: 1px solid var(--mc-line); border-radius: 5px; overflow: hidden;
+  box-shadow: 0 6px 22px rgba(25,48,41,.075); background: var(--mc-paper);
+}
+#magnetar-chat .chat-directory {
+  min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--mc-rail);
+  color: var(--mc-rail-text); border-inline-end: 1px solid #213a3d;
+}
+#magnetar-chat .chat-directory-head { gap: 5px; min-height: 80px; padding: 15px 15px 15px 18px; border-block-end: 1px solid #31484a }
+#magnetar-chat .chat-directory-head > div:first-child { flex: 1; min-width: 0 }
+#magnetar-chat .chat-directory-head .chat-overline { color: var(--mc-rail-muted); font-size: 9px }
+#magnetar-chat .chat-directory-head h2 { font-size: 16px; font-weight: 620; letter-spacing: .01em; line-height: 1.55; color: var(--mc-rail-text) }
+#magnetar-chat .chat-directory-head h2 > span { font-size: 11px; color: var(--mc-mint); margin-inline-start: 4px }
+#magnetar-chat button.chat-icon-btn { flex: 0 0 auto; padding: 0; display: grid; place-items: center; width: 33px; height: 33px; color: inherit; border: 1px solid transparent }
+#magnetar-chat .chat-icon-btn:hover { background: rgba(119,160,144,.16); border-color: rgba(145,183,169,.25) }
+#magnetar-chat .chat-refresh { color: var(--mc-rail-muted) }
+#magnetar-chat .chat-refresh:disabled { opacity: .45 }
+#magnetar-chat .chat-mobile-toggle { display: none !important }
+#magnetar-chat .chat-dir-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #56756d transparent; scrollbar-width: thin }
+#magnetar-chat .chat-search { display: flex; align-items: center; gap: 7px; margin: 13px 12px 3px; border: 1px solid #3b5554; border-radius: 3px; color: var(--mc-rail-muted); padding: 0 8px }
+#magnetar-chat .chat-search svg { flex: none; width: 14px; height: 14px }
+#magnetar-chat .chat-search input {
+  width: 100%; border: 0; min-width: 0; padding: 7px 0; background: transparent; color: var(--mc-rail-text); font-size: 12px; line-height: 1.6; outline: none;
+}
+#magnetar-chat .chat-search input::placeholder { color: var(--mc-rail-muted); opacity: .9 }
+#magnetar-chat .chat-search:focus-within { outline: 2px solid var(--mc-mint); outline-offset: 1px }
+#magnetar-chat .chat-room-list { padding: 9px 8px }
+#magnetar-chat .chat-room-row { width: 100%; position: relative; display: flex; align-items: center; gap: 10px; text-align: start; padding: 11px 10px; min-width: 0; color: var(--mc-rail-text); border-radius: 3px; margin-block: 3px }
+#magnetar-chat .chat-room-row:hover { background: #1e373b }
+#magnetar-chat .chat-room-row[aria-current=true] { background: #294a48; box-shadow: inset 2px 0 var(--mc-mint) }
+#magnetar-chat .chat-room-row:focus-visible, #magnetar-chat .chat-directory button:focus-visible { outline-color: var(--mc-mint); outline-offset: 0 }
+#magnetar-chat .chat-row-symbol { display: grid; place-items: center; flex: 0 0 27px; width: 27px; height: 31px; color: #a9ccba }
+#magnetar-chat .chat-row-symbol svg { width: 17px; height: 17px }
+#magnetar-chat .chat-row-copy { display: grid; gap: 3px; min-width: 0; flex: 1 }
+#magnetar-chat .chat-row-copy b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 560; line-height: 1.4 }
+#magnetar-chat .chat-row-copy small, #magnetar-chat .chat-room-none { color: var(--mc-rail-muted); font-size: 11px }
+#magnetar-chat .chat-room-none { padding: 12px 11px }
+#magnetar-chat .chat-active-square { display: none; height: 5px; width: 5px; background: var(--mc-mint) }
+#magnetar-chat [aria-current=true] .chat-active-square { display: block }
+#magnetar-chat .chat-create-wrap { border-block-start: 1px solid #31484a; padding: 12px }
+#magnetar-chat .chat-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 7px 14px; min-height: 36px; font-size: 13px; font-weight: 600; line-height: 1.4; border: 1px solid transparent; border-radius: 3px; white-space: nowrap }
+#magnetar-chat .chat-btn svg { width: 16px; height: 16px; flex: none }
+#magnetar-chat .chat-create-btn { width: 100%; justify-content: flex-start; background: #213a3d; color: var(--mc-rail-text); border-color: #3c5855 }
+#magnetar-chat .chat-create-btn svg { color: var(--mc-mint) }
+#magnetar-chat .chat-create-btn:hover { background: #2c4949 }
+#magnetar-chat .chat-btn-primary { background: var(--mc-accent); color: var(--mc-on-accent); border-color: var(--mc-accent) }
+#magnetar-chat .chat-btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--mc-accent) 86%, var(--mc-ink)); border-color: var(--mc-accent) }
+#magnetar-chat .chat-btn-primary:disabled { background: var(--mc-soft); color: var(--mc-muted); border-color: var(--mc-line) }
+#magnetar-chat .chat-btn-subtle { color: var(--mc-ink); border-color: var(--mc-line); background: var(--mc-paper) }
+#magnetar-chat .chat-btn-subtle:hover { background: var(--mc-soft) }
+#magnetar-chat .chat-feed { min-width: 0; min-height: 0; display: flex; flex-direction: column; color: var(--mc-ink); background: var(--mc-paper) }
+#magnetar-chat .chat-room-head { flex: none; min-width: 0; gap: 12px; min-height: 80px; padding: 14px 22px; border-block-end: 1px solid var(--mc-line) }
+#magnetar-chat .chat-room-stamp, #magnetar-chat .chat-glyph-tile {
+  color: #276555; background: #e1eee4; border: 1px solid #c3d8cb; width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 3px;
+}
+#magnetar-chat .chat-room-stamp.is-protected { color: #795c2b; background: #f0ebd8; border-color: #ded4b7 }
+#magnetar-chat .chat-room-identity { flex: 1; min-width: 0 }
+#magnetar-chat .chat-room-identity .chat-overline { font-size: 9px; letter-spacing: .12em }
+#magnetar-chat .chat-room-head h2 { line-height: 1.5; margin: 0; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; color: var(--mc-ink); font-size: clamp(16px,2vw,20px); font-weight: 640 }
+#magnetar-chat .chat-chip { flex: none; gap: 6px; font-size: 11px; color: var(--mc-muted); border: 1px solid var(--mc-line); border-radius: 3px; padding: 4px 8px; white-space: nowrap; line-height: 1.3 }
+#magnetar-chat .chat-link i { display: block; width: 6px; height: 6px; border-radius: 50%; background: #7b8b86 }
+#magnetar-chat .chat-link[data-state=live] i { background: #268359 }
+#magnetar-chat .chat-link[data-state=reconnecting] i, #magnetar-chat .chat-link[data-state=offline] i { background: #c67a38 }
+#magnetar-chat .chat-chip-lock svg { width: 12px; height: 12px }
+#magnetar-chat .chat-center, #magnetar-chat .chat-timeline:has(> .chat-empty:only-child) { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; overflow-y: auto }
+#magnetar-chat .chat-empty, #magnetar-chat .chat-lock-box { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 7px; max-width: 350px; margin: auto; min-width: 0 }
+#magnetar-chat .chat-center > .chat-empty:not(:only-child) { margin: 0 }
+#magnetar-chat .chat-hero-symbol {
+  position: relative; width: 54px; height: 54px; flex-shrink: 0; margin: 0 0 4px; display: grid; place-items: center;
+  border: 1px solid var(--mc-line); border-radius: 4px; color: var(--mc-accent);
+  background: linear-gradient(145deg,var(--mc-soft),var(--mc-paper));
+}
+#magnetar-chat .chat-hero-symbol::after { content: ''; position: absolute; bottom: -1px; right: -1px; width: 13px; height: 3px; background: #649e89 }
+#magnetar-chat .chat-hero-symbol svg { width: 27px; height: 27px }
+#magnetar-chat .chat-empty h3, #magnetar-chat .chat-lock-box h3, #magnetar-chat .chat-dialog h2 { margin: 0; color: var(--mc-ink); font-size: 18px; font-weight: 600; line-height: 1.5 }
+#magnetar-chat .chat-empty p, #magnetar-chat .chat-lock-box>p, #magnetar-chat .chat-hint { color: var(--mc-muted); font-size: 13px; line-height: 1.65; margin: 0; overflow-wrap: anywhere }
+#magnetar-chat .chat-lock { min-height: 0; background-image: radial-gradient(rgba(78,122,99,.12) .7px, transparent .8px); background-size: 13px 13px }
+#magnetar-chat .chat-lock-box { display: flex; align-items: flex-start; gap: 6px; width: min(100%,350px); padding: 23px; border: 1px solid var(--mc-line); border-radius: 4px; background: var(--mc-paper); text-align: start; box-shadow: 2px 3px 0 var(--mc-soft) }
+#magnetar-chat .chat-lock-box .chat-hero-symbol { width: 39px; height: 39px; margin: 0 0 4px }
+#magnetar-chat .chat-lock-box .chat-hero-symbol svg { width: 20px; height: 20px }
+#magnetar-chat .chat-lock-box .chat-overline { font-size: 9px }
+#magnetar-chat .chat-form { display: flex; flex-direction: column; width: 100%; gap: 8px; min-width: 0 }
+#magnetar-chat .chat-form label { display: block; margin: 10px 0 -2px; font-size: 13px; font-weight: 620; color: var(--mc-ink) }
+#magnetar-chat .chat-form input, #magnetar-chat .chat-compose textarea { width: 100%; min-width: 0; border: 1px solid var(--mc-line); background: var(--mc-paper); color: var(--mc-ink); font-size: 14px; line-height: 1.5; padding: 8px 10px }
+#magnetar-chat .chat-form .chat-btn-primary { margin-block-start: 5px }
+#magnetar-chat .chat-form input::placeholder,#magnetar-chat .chat-compose textarea::placeholder { color: var(--mc-muted); opacity: .9 }
+#magnetar-chat .chat-notice, #magnetar-chat .chat-readonly { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-inline-start: 2px solid #b6773d; background: var(--mc-warn-bg); color: var(--mc-amber); font-size: 12px; line-height: 1.6 }
+#magnetar-chat .chat-notice svg, #magnetar-chat .chat-readonly svg { width: 15px; height: 15px; flex: none }
+#magnetar-chat .chat-global-notice { margin-block-start: 8px }
+#magnetar-chat .chat-readonly { background: var(--mc-soft); color: var(--mc-muted); border-inline-start: 0; border-block-start: 1px solid var(--mc-line); padding: 14px 20px }
+#magnetar-chat .chat-timeline-wrap { position: relative; min-height: 0; flex: 1; display: flex }
+#magnetar-chat .chat-timeline { width: 100%; min-height: 0; overflow-y: auto; padding: 7px 22px 13px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #99aaa2 transparent }
+#magnetar-chat .chat-date { position: relative; display: flex; align-items: center; gap: 9px; margin: 12px 0 6px; color: var(--mc-muted); font-size: 10px; line-height: 1.5; text-align: center }
+#magnetar-chat .chat-date::before, #magnetar-chat .chat-date::after { content: ''; flex: 1; height: 1px; background: var(--mc-line); opacity: .75 }
+#magnetar-chat .chat-history-bound { text-align: center; margin: 4px 0; font-size: 11px; color: var(--mc-muted) }
+#magnetar-chat .chat-message { display: flex; gap: 10px; padding: 7px 0; min-width: 0 }
+#magnetar-chat .chat-avatar { display: grid; place-items: center; width: 31px; height: 31px; flex: none; border-radius: 3px; font: 600 13px var(--mc-mono); background: #e3ebe4; color: #315b4e }
+#magnetar-chat .chat-color-1 { background: #dce7ed; color: #315368 }
+#magnetar-chat .chat-color-2 { background: #e8e0e9; color: #654666 }
+#magnetar-chat .chat-color-3 { background: #e9e2d2; color: #725b33 }
+#magnetar-chat .chat-color-4 { background: #dce6e6; color: #355e61 }
+#magnetar-chat .chat-message-main { min-width: 0; flex: 1 }
+#magnetar-chat .chat-message-main header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 7px; line-height: 1.5 }
+#magnetar-chat .chat-message-main b { font-size: 13px; font-weight: 650; color: var(--mc-ink); overflow-wrap: anywhere }
+#magnetar-chat .chat-message-main small { font-size: 10px; font-weight: 520; color: var(--mc-accent); border: 1px solid var(--mc-line); padding: 0 4px; line-height: 1.35; border-radius: 2px }
+#magnetar-chat .chat-message time { color: var(--mc-muted); font-size: 10px; line-height: 1.4 }
+#magnetar-chat .chat-message p { margin: 2px 0 0; font-size: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--mc-ink); unicode-bidi: plaintext }
+#magnetar-chat .chat-jump { position: absolute; bottom: 8px; inset-inline-end: 15px; min-height: 30px; padding: 4px 10px; font-size: 11px; box-shadow: 0 1px 4px #10252230; color: var(--mc-accent); background: var(--mc-paper); border-color: var(--mc-line) }
+#magnetar-chat .chat-compose { display: flex; flex-direction: column; gap: 7px; flex: none; border-block-start: 1px solid var(--mc-line); padding: 12px 20px 13px }
+#magnetar-chat .chat-compose textarea { display: block; resize: vertical; min-height: 46px; height: 53px; max-height: max(70px,13vh); padding: 7px 9px; font: 14px/1.4 var(--mc-font) }
+#magnetar-chat .chat-compose-foot { gap: 10px; min-width: 0 }
+#magnetar-chat .chat-key-hint, #magnetar-chat .chat-counter { color: var(--mc-muted); font-size: 11px; line-height: 1.45 }
+#magnetar-chat .chat-counter { margin-inline-start: auto; white-space: nowrap; font-size: 10px }
+#magnetar-chat .chat-counter-over { color: #a43e2c }
+#magnetar-chat .chat-system-line { display: flex; gap: 10px; margin-block-start: 11px; font-size: 9px; line-height: 1.5; letter-spacing: .12em; color: var(--mc-muted) }
+#magnetar-chat .chat-system-line i { flex: 1; height: 1px; background: var(--mc-line) }
+#magnetar-chat .chat-dialog { margin: auto; padding: 20px 22px; width: min(400px, calc(100vw - 28px)); max-height: 90vh; max-height: 90dvh; overflow-y: auto; border: 1px solid var(--mc-line); border-block-start: 3px solid #57927d; border-radius: 4px; background: var(--mc-paper); color: var(--mc-ink); box-shadow: 0 15px 50px #0d242d44 }
+#magnetar-chat .chat-dialog::backdrop { background: rgba(11,32,37,.48) }
+#magnetar-chat .chat-dialog-head { gap: 10px; padding-block-end: 12px; margin-block-end: 6px; border-block-end: 1px solid var(--mc-line) }
+#magnetar-chat .chat-dialog-head .chat-icon-btn { margin-inline-start: auto }
+#magnetar-chat .chat-dialog-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-block-start: 10px }
+#magnetar-chat .chat-dialog-actions .chat-btn-primary { margin: 0 }
+#magnetar-chat .chat-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+@media (max-width: 680px) {
+  #magnetar-chat .chat-shell { padding: 12px 8px 10px }
+  #magnetar-chat .chat-masthead { padding: 0 4px 10px }
+  #magnetar-chat .chat-brand { gap: 9px }
+  #magnetar-chat .chat-brandmark { width: 39px; height: 39px }
+  #magnetar-chat .chat-brandmark img { width: 31px; height: 31px }
+  #magnetar-chat .chat-brand h1 { font-size: 21px }
+  #magnetar-chat .chat-brand .chat-overline { font-size: 8px }
+  #magnetar-chat .chat-home { font-size: 12px }
+  #magnetar-chat .chat-console { display: flex; flex-direction: column; height: max(420px,calc(100vh - 88px)); height: max(260px,calc(var(--mc-visible-height,100dvh) - 88px)); border-radius: 3px }
+  #magnetar-chat .chat-directory { display: grid; grid-template-columns: minmax(0,1fr) auto; flex: none; border-inline: 0; border-block-end: 1px solid #31484a }
+  #magnetar-chat .chat-directory-head { border: 0; min-height: 45px; padding: 0 5px 0 10px; gap: 1px }
+  #magnetar-chat .chat-directory-head .chat-overline { display: none }
+  #magnetar-chat .chat-directory-head h2 {font-size: 14px }
+  #magnetar-chat .chat-mobile-toggle { display: grid !important }
+  #magnetar-chat .chat-directory[data-expanded=yes] .chat-mobile-toggle svg { transform: rotate(180deg) }
+  #magnetar-chat .chat-directory .chat-icon-btn { width: 42px; height: 44px }
+  #magnetar-chat .chat-dir-body { display: none; grid-column: 1/-1; grid-row: 2; max-height: min(32vh,210px); border-block-start: 1px solid #31484a }
+  #magnetar-chat .chat-directory[data-expanded=yes] .chat-dir-body { display: block }
+  #magnetar-chat .chat-room-list { padding: 4px 7px }
+  #magnetar-chat .chat-room-row { min-height: 44px; padding: 5px 8px }
+  #magnetar-chat .chat-row-copy { display: flex; flex-wrap: nowrap; align-items: baseline; gap: 10px }
+  #magnetar-chat .chat-row-copy small { white-space: nowrap }
+  #magnetar-chat .chat-create-wrap { grid-column: 2; grid-row: 1; padding: 3px 7px 3px 3px; display: grid; align-items: center; border: 0 }
+  #magnetar-chat .chat-create-btn { min-height: 39px; padding: 6px 10px; font-size: 12px }
+  #magnetar-chat .chat-feed { flex: 1 }
+  #magnetar-chat .chat-room-head { min-height: 57px; padding: 8px 12px; gap: 8px }
+  #magnetar-chat .chat-room-stamp { width: 31px; height: 31px }
+  #magnetar-chat .chat-room-head h2 { font-size: 16px }
+  #magnetar-chat .chat-chip { font-size: 10px; gap: 5px; padding: 4px 6px }
+  #magnetar-chat .chat-timeline { padding-inline: 11px }
+  #magnetar-chat .chat-message { gap: 8px }
+  #magnetar-chat .chat-center { padding: 12px }
+  #magnetar-chat .chat-lock-box { padding: 16px }
+  #magnetar-chat .chat-compose { padding: 8px 10px 9px }
+  #magnetar-chat .chat-compose textarea { font-size: 16px; height: 50px }
+  #magnetar-chat .chat-key-hint { display: none }
+  #magnetar-chat .chat-compose .chat-counter { margin-inline-start: 0; margin-inline-end: auto }
+  #magnetar-chat .chat-compose .chat-btn, #magnetar-chat .chat-form .chat-btn { min-height: 42px }
+  #magnetar-chat .chat-form input, #magnetar-chat .chat-search input { font-size: 16px }
+  #magnetar-chat .chat-system-line { display: none }
+}
+@media (prefers-color-scheme: dark) {
+  body.magnetar-chat-page {
+    --mc-canvas: var(--mw-bg, #102125); --mc-paper: var(--mw-surface, #182d30);
+    --mc-ink: var(--mw-text, #e6efe8); --mc-soft: var(--mw-soft, #233d3d);
+    --mc-muted: var(--mw-muted, #a4bab1); --mc-line: var(--mw-border, #36504b);
+    --mc-accent: var(--mw-accent, #9fdac2); --mc-on-accent: var(--mw-accent-text, #132c25); --mc-amber: #f0c38a; --mc-warn-bg: #412f23;
+  }
+  #magnetar-chat .chat-room-stamp,#magnetar-chat .chat-glyph-tile { color: #b0dfbd; background: #2a463b; border-color: #405b4c }
+  #magnetar-chat .chat-room-stamp.is-protected { color: #e9d4a5; background: #443e31; border-color: #635a46 }
+}
+@media (forced-colors:active) {
+  #magnetar-chat .chat-room-row[aria-current=true] { outline: 1px solid Highlight }
+  #magnetar-chat .chat-chip i, #magnetar-chat .chat-active-square { background: Highlight }
+  #magnetar-chat .chat-btn, #magnetar-chat .chat-icon-btn { border: 1px solid ButtonText }
+}

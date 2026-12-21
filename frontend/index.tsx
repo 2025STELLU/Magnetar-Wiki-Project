@@ -46,6 +46,7 @@ const AdminSusUsers = lazy(() => import('./entrypoints/admin-sus-users'))
 // Only pages inside a universe draw anything, so the header loads on demand.
 const WorkHeader = lazy(() => import('./articles/work-header'))
 const AuthorWorks = lazy(() => import('./articles/author-works'))
+const Chat = lazy(() => import('./chat/room-page'))
 
 function mountWorkHeader(pageId: string) {
   const content = document.querySelector('#page-content')
@@ -74,6 +75,8 @@ function makePostLikes(node: HTMLElement) {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
+  const chat = document.getElementById('magnetar-chat')
+  if (chat) renderTo(chat, <Suspense fallback={null}><Chat /></Suspense>)
   document.querySelectorAll('#create-new-page').forEach((node: HTMLElement) => renderTo(node, <Page404 {...JSON.parse(node.dataset.config!)} />))
   document.querySelectorAll('#page-options-container').forEach((node: HTMLElement) => {
     const config = JSON.parse(node.dataset.config!)

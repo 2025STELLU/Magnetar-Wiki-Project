@@ -61,6 +61,7 @@ var Catalog = []Group{
 		"manage_categories",
 		"manage_tags",
 		"manage_forum",
+		CreateChatRooms,
 		"view_sensitive_info",
 		"view_votes_timestamp",
 		"manage_updates",

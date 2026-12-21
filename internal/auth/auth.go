@@ -112,6 +112,10 @@ func FromContext(ctx context.Context) *db.User {
 	return user
 }
 
+// BrowserSessionUser rechecks the live cookie, account and password binding.
+// Long-held requests use it instead of trusting a possibly stale context.
+func (r *Resolver) BrowserSessionUser(req *http.Request) *db.User { return r.resolve(req) }
+
 func (r *Resolver) resolve(req *http.Request) *db.User {
 	cookie, err := req.Cookie(session.CookieName)
 	if err != nil || cookie.Value == "" {

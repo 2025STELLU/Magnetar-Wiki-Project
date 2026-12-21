@@ -511,6 +511,16 @@ func serve(ctx context.Context, args []string) (err error) {
 		"/":                             userpage.RedirectLegacyUser(articles),
 	}
 
+	// Development mode only accepts loopback listeners; a production serve
+	// must not publish the prototype even if it inherits the preview variable.
+	if *o.dev && os.Getenv("MAGNETAR_CHAT_PREVIEW") == "1" {
+		defer webapi.StartChatFeed(ctx, conn, log)()
+		chat := served(stack.chatAPI)
+		goHandlers[webapi.ChatPagePath] = chat
+		goHandlers[webapi.ChatRoomsPath] = chat
+		goHandlers[webapi.ChatRoomsPath+"/"] = chat
+	}
+
 	mux, err := routing.New(goHandlers)
 	if err != nil {
 		return err
