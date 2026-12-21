@@ -43,14 +43,18 @@ func (h *LoginHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
+	target := destination(r)
 	if auth.FromContext(ctx) != nil {
-		redirect(w, destination(r), http.StatusFound)
+		redirect(w, target, http.StatusFound)
 		return
 	}
 	loc := h.deps.Bundle.For(ctx)
 	token := csrf.Issue(w, r)
 
 	form := shell.Login{AuthIcon: authIcon(current), SiteTitle: current.Title, CSRF: token}
+	if target != homePath {
+		form.ReturnTo = target
+	}
 	if r.Method == http.MethodPost {
 		if err := csrf.Verify(r, []string{current.Domain, current.MediaDomain}); err != nil {
 			http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
@@ -76,7 +80,7 @@ func (h *LoginHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 				return
 			}
-			redirect(w, destination(r), http.StatusFound)
+			redirect(w, target, http.StatusFound)
 			return
 		}
 	}

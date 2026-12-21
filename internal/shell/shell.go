@@ -54,6 +54,7 @@ type TagCategory struct {
 type Data struct {
 	SiteName     string
 	SiteHeadline string
+	Subsite      bool
 	SiteTitle    string
 	SiteIcon     string
 
@@ -161,6 +162,10 @@ func orUTC(zone *time.Location) *time.Location {
 type view struct {
 	Data
 	r *Renderer
+}
+
+func (v view) SubsiteHeader() bool {
+	return v.Subsite && (v.ThemeURL == "" || strings.HasPrefix(v.ThemeURL, "/-/static/mw-preset-"))
 }
 
 // ModernReader leaves the legacy layout to sites with their own theme.
@@ -322,6 +327,7 @@ type Login struct {
 	AuthIcon  string
 	SiteTitle string
 
+	ReturnTo string
 	Username string
 	CSRF     string
 	Error    string

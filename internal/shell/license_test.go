@@ -56,3 +56,34 @@ func TestFooterContentLicenses(t *testing.T) {
 		}
 	}
 }
+
+func TestCompactFooterOrder(t *testing.T) {
+	r := testRenderer(t)
+	for _, tc := range []struct {
+		theme string
+		works bool
+		want  bool
+	}{
+		{"", true, true}, {"", false, false},
+		{"/-/theme/classic.css", true, false},
+	} {
+		var b strings.Builder
+		if err := r.Page(&b, Data{ThemeURL: tc.theme, WorksReader: tc.works}); err != nil {
+			t.Fatal(err)
+		}
+		page := b.String()
+		_, footer, ok := strings.Cut(page, `id="footer" class="mw-footer"`)
+		if !ok || strings.Contains(footer, "mw-engine-credit") {
+			t.Fatal("footer missing or old software credit restored")
+		}
+		top := strings.Index(footer, `id="mw-top" href="#page-top"`)
+		notes := strings.Index(footer, `class="mw-footer-notes"`)
+		works := strings.Index(footer, `href="/-/works"`)
+		if top < 0 || notes < top || (works >= 0) != tc.want || works > notes {
+			t.Errorf("unexpected footer controls: theme %q, works %v", tc.theme, tc.works)
+		}
+		if !strings.Contains(footer, "/blob/main/NOTICE") || !strings.Contains(page, `id="page-top"`) {
+			t.Fatal("missing back-to-top target or software notices")
+		}
+	}
+}

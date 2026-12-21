@@ -175,6 +175,12 @@ func (h *Handler) source(req *request) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if req.sandboxRead != nil {
+		allow, err := req.sandboxRead(found)
+		if err != nil || !allow {
+			return "%%content%%", err
+		}
+	}
 	source, err := h.deps.DB.LatestSource(req.ctx, found.ID)
 	if errors.Is(err, db.ErrNotFound) {
 		return "%%content%%", nil
@@ -310,7 +316,7 @@ func missingName(fullName string) func(string) (string, bool) {
 // nav renders one of the two navigation pages. It gets its own callbacks and
 // its own PageInfo, since the page it decorates is a different row.
 func (h *Handler) nav(req *request, name string) (string, []string, error) {
-	return h.visibleNav(req, name, nil)
+	return h.visibleNav(req, name, req.sandboxRead)
 }
 
 func (h *Handler) visibleNav(req *request, name string, visible func(*db.Article) (bool, error)) (string, []string, error) {
@@ -357,13 +363,13 @@ func (h *Handler) callbacks(req *request, vars *page.Vars, pc *page.Context) *ca
 	return h.env(req).Callbacks(vars, pc)
 }
 
-func (h *Handler) license(req *request) (string, error) {
+func (h *Handler) license(req *request) (string, []string, error) {
 	source := strings.TrimSpace(req.site.FooterLicense)
 	if source == contentlicense.DefaultURL {
-		return shell.DefaultContentLicense(req.loc), nil
+		return shell.DefaultContentLicense(req.loc), nil, nil
 	}
 	if source == "" {
-		return "", nil
+		return "", nil, nil
 	}
 	pc := page.NewContext(nil, nil, nil, req.user)
 	// This text is site configuration rather than an article, so it does not get
@@ -371,14 +377,14 @@ func (h *Handler) license(req *request) (string, error) {
 	pc.OnlyModules = []string{"time"}
 	info, err := h.pageInfo(req, nil)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	html, err := h.env(req).HTML(source, info, h.callbacks(req, nil, pc), renderer.ModeSystemWithModules)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	// The licence area holds a single line, so the paragraphs come back off.
-	return unwrapParagraphs(html.Body), nil
+	return unwrapParagraphs(html.Body), html.IncludedPages, nil
 }
 
 func unwrapParagraphs(html string) string {
@@ -463,7 +469,7 @@ func (h *Handler) shellData(req *request, out body, canonical, navTop, navSide s
 		return shell.Data{}, err
 	}
 
-	license, err := h.license(req)
+	license, footerIncludes, err := h.license(req)
 	if err != nil {
 		return shell.Data{}, err
 	}
@@ -476,6 +482,7 @@ func (h *Handler) shellData(req *request, out body, canonical, navTop, navSide s
 	}
 	return shell.Data{
 		SiteName:          req.site.Title,
+		Subsite:           site.HasSubsiteLayout(req.site),
 		SiteHeadline:      req.site.Headline,
 		SiteTitle:         document,
 		SiteIcon:          req.site.Icon,
@@ -490,7 +497,7 @@ func (h *Handler) shellData(req *request, out body, canonical, navTop, navSide s
 		ComputedStyles:    out.styles,
 		NavTop:            navTop,
 		NavSide:           navSide,
-		WorksReader:       !site.IsSandbox(req.site),
+		WorksReader:       worksReaderLink(req, footerIncludes),
 		Title:             out.title,
 		Content:           out.html,
 		Breadcrumbs:       crumbs,
@@ -501,6 +508,19 @@ func (h *Handler) shellData(req *request, out body, canonical, navTop, navSide s
 		LoginStatusConfig: login,
 		OptionsConfig:     options,
 	}, nil
+}
+
+func worksReaderLink(req *request, footerIncludes []string) bool {
+	if req.article == nil || !req.regularArticle || site.IsSandbox(req.site) {
+		return false
+	}
+	for _, ref := range footerIncludes {
+		slug, name := wikidot.SplitSiteRef(ref)
+		if (slug == "" || strings.EqualFold(slug, req.site.Slug)) && strings.EqualFold(name, req.article.FullName()) {
+			return false
+		}
+	}
+	return true
 }
 
 func (h *Handler) themeURL(req *request) (string, error) {

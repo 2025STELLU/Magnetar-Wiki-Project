@@ -12,6 +12,7 @@ import (
 	"github.com/2025STELLU/MagnetarWiki/internal/module"
 	"github.com/2025STELLU/MagnetarWiki/internal/page"
 	"github.com/2025STELLU/MagnetarWiki/internal/renderer"
+	"github.com/2025STELLU/MagnetarWiki/internal/site"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikidot"
 )
 
@@ -51,10 +52,8 @@ type Callbacks struct {
 	viewerDependent bool
 }
 
-// ViewerDependent reports whether any answer so far depended on the reader: an
-// include from another wiki, checked against the reader's roles there, or an
-// included page carrying %%this|...%% variables, some of which (whether the
-// reader voted) are the reader's own.
+// ViewerDependent is true after an access-checked include or a viewer-specific
+// variable, so the shared render cache cannot reuse the result.
 func (c *Callbacks) ViewerDependent() bool { return c.viewerDependent }
 
 var _ renderer.Callbacks = (*Callbacks)(nil)
@@ -173,7 +172,8 @@ func (c *Callbacks) IncludePages(refs []renderer.IncludeRef) ([]renderer.Fetched
 	asked := make([]string, 0, len(refs))
 	for _, ref := range refs {
 		name, onSite := c.localName(ref.FullName)
-		if !onSite {
+		if !onSite || c.site == site.SandboxSlug {
+			// Local sandbox includes also depend on the reader's draft access.
 			c.viewerDependent = true
 		}
 		asked = append(asked, ref.FullName)

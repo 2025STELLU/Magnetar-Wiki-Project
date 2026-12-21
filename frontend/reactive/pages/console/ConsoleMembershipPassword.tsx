@@ -3,6 +3,7 @@ import { MembershipPasswordStatus, changeMembershipPassword, getMembershipPasswo
 import { APIError } from '~util/fetch-util'
 import { t } from '~util/i18n'
 import * as Styled from './Console.styles'
+import * as Form from './ConsoleSiteControls.styles'
 
 export default function ConsoleMembershipPassword() {
   const [current, setCurrent] = React.useState<MembershipPasswordStatus>()
@@ -53,50 +54,54 @@ export default function ConsoleMembershipPassword() {
       </Styled.Notice>
     ) : null
   return (
-    <Styled.SettingsSection id="membership-password" disabled={busy}>
+    <Form.Section id="membership-password" disabled={busy}>
       <legend>{t(prefix + 'title')}</legend>
       <Styled.Desc>{t(prefix + (current.enabled ? 'active_hint' : 'inactive_hint'))}</Styled.Desc>
       {current.legacy && <Styled.Desc>{t(prefix + 'legacy_hint')}</Styled.Desc>}
-      <Styled.Field>
-        <Styled.Label htmlFor="membership-password-role">{t(prefix + 'role')}</Styled.Label>
-        <Styled.Input
-          as="select"
-          id="membership-password-role"
-          value={role ?? ''}
-          onChange={e => setRole(e.target.value ? Number(e.target.value) : undefined)}
-        >
-          <option value="">{t(prefix + 'pick_role')}</option>
-          {current.choices.map(r => (
-            <option value={r.id} key={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </Styled.Input>
-      </Styled.Field>
-      <Styled.Field>
-        <Styled.Label htmlFor="membership-password-secret">{t(prefix + 'secret')}</Styled.Label>
-        <Styled.Input
-          id="membership-password-secret"
-          type="password"
-          value={secret}
-          maxLength={512}
-          autoComplete="new-password"
-          onChange={e => setSecret(e.target.value)}
-        />
-      </Styled.Field>
-      <Styled.Button type="button" disabled={role === undefined || [...secret].length < 12} onClick={() => void change(false)}>
-        {t(prefix + (current.enabled ? 'rotate' : 'enable'))}
-      </Styled.Button>{' '}
-      {current.enabled && (
-        <Styled.Button
-          type="button"
-          onClick={() => {
-            if (window.confirm(t(prefix + 'confirm_disable'))) void change(true)
-          }}
-        >
-          {t(prefix + 'disable')}
+      <Form.Pair>
+        <Styled.Field>
+          <Styled.Label htmlFor="membership-password-role">{t(prefix + 'role')}</Styled.Label>
+          <Styled.Input
+            as="select"
+            id="membership-password-role"
+            value={role ?? ''}
+            onChange={e => setRole(e.target.value ? Number(e.target.value) : undefined)}
+          >
+            <option value="">{t(prefix + 'pick_role')}</option>
+            {current.choices.map(r => (
+              <option value={r.id} key={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </Styled.Input>
+        </Styled.Field>
+        <Styled.Field>
+          <Styled.Label htmlFor="membership-password-secret">{t(prefix + 'secret')}</Styled.Label>
+          <Styled.Input
+            id="membership-password-secret"
+            type="password"
+            value={secret}
+            maxLength={512}
+            autoComplete="new-password"
+            onChange={e => setSecret(e.target.value)}
+          />
+        </Styled.Field>
+      </Form.Pair>
+      <Form.Controls>
+        <Styled.Button type="button" disabled={role === undefined || [...secret].length < 12} onClick={() => void change(false)}>
+          {t(prefix + (current.enabled ? 'rotate' : 'enable'))}
         </Styled.Button>
-      )}
+        {current.enabled && (
+          <Styled.Button
+            type="button"
+            onClick={() => {
+              if (window.confirm(t(prefix + 'confirm_disable'))) void change(true)
+            }}
+          >
+            {t(prefix + 'disable')}
+          </Styled.Button>
+        )}
+      </Form.Controls>
       {error && (
         <Styled.Notice role="alert" $kind="error">
           {error}
@@ -107,6 +112,6 @@ export default function ConsoleMembershipPassword() {
           {notice}
         </Styled.Notice>
       )}
-    </Styled.SettingsSection>
+    </Form.Section>
   )
 }

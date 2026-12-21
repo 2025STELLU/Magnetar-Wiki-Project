@@ -100,8 +100,7 @@
   margin-block-start: var(--mw-dock-row-gap);
 }
 .mw-reader #page-options-container > :is(.page-watch-options,.page-options-bottom) > a,
-.mw-reader #page-options-container #page-options-bottom-2 > a,
-.mw-reader #footer > #mw-top {
+.mw-reader #page-options-container #page-options-bottom-2 > a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -121,14 +120,12 @@
   color: var(--mw-text);
   cursor: pointer;
 }
-.mw-reader #page-options-container > .page-watch-options > a,
-.mw-reader #footer > #mw-top {
+.mw-reader #page-options-container > .page-watch-options > a {
   background: var(--mw-surface);
   border-color: var(--mw-border);
   color: var(--mw-accent);
 }
-.mw-reader #page-options-container :is(.page-options-bottom,.page-watch-options) > a:is(:hover,:focus-visible,[aria-expanded=true],[data-watching=true]),
-.mw-reader #footer > #mw-top:is(:hover,:focus-visible) {
+.mw-reader #page-options-container :is(.page-options-bottom,.page-watch-options) > a:is(:hover,:focus-visible,[aria-expanded=true],[data-watching=true]) {
   color: var(--mw-accent);
   background: var(--mw-soft);
   border-color: color-mix(in srgb, var(--mw-accent) 36%, transparent);
@@ -145,8 +142,7 @@
   flex: 1 0 auto;
   font-size: .84rem;
 }
-.mw-reader #page-options-container :is(.page-options-bottom, .page-watch-options) > a:focus-visible,
-.mw-reader #footer > #mw-top:focus-visible {
+.mw-reader #page-options-container :is(.page-options-bottom, .page-watch-options) > a:focus-visible {
   outline: 2px solid var(--mw-muted);
   outline-offset: 1px;
 }
@@ -237,23 +233,6 @@
   opacity: 0;
 }
 
-.mw-reader #footer {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .6rem .9rem;
-  align-items: center;
-  overflow: visible;
-  margin-top: 1.15rem;
-  padding: .85rem 0 .5rem;
-}
-.mw-reader #footer > .mw-engine-credit {
-  flex: 1 1 22rem;
-  overflow-wrap: anywhere;
-}
-.mw-reader #footer > .mw-engine-credit a:first-child { font-weight: 700 }
-.mw-reader #footer > #mw-top { order: 1; margin: 0 }
-.mw-reader #license-area { padding-top: 0; line-height: 1.65; overflow-wrap: anywhere }
-
 @supports (container-type: inline-size) {
   .mw-reader #page-options-container:has(> #page-options-bottom) { container-type: inline-size }
   @container (max-width: 57rem) {
@@ -281,8 +260,7 @@
     margin-inline-start: 0;
   }
   .mw-reader #page-options-container #page-options-bottom-2 > a,
-  .mw-reader #page-options-container > :is(.page-watch-options,.page-options-bottom) > a,
-  .mw-reader #footer > #mw-top {
+  .mw-reader #page-options-container > :is(.page-watch-options,.page-options-bottom) > a {
     min-height: 44px;
     padding-inline: .42rem;
     text-align: center;
@@ -333,19 +311,14 @@
   .mw-reader #page-options-container > .page-options-bottom > a:is(:hover,:focus-visible)::before {
     transform: translateY(-1px);
   }
-  .mw-reader #page-options-container > .page-watch-options > a,
-  .mw-reader #footer > #mw-top { transition: background-color .16s, border-color .16s }
-  .mw-reader #footer > #mw-top i { transition: transform .18s ease-out }
-  .mw-reader #footer > #mw-top:hover i { transform: translateY(-2px) }
+  .mw-reader #page-options-container > .page-watch-options > a { transition: background-color .16s, border-color .16s }
 }
 @media (prefers-reduced-motion: reduce) {
   /* Specify the property as well as duration so a live preference change
      cancels transitions that were already started by the dock. */
   .mw-reader #page-options-container :is(.btn, .mw-dock-chevron, .mw-more-disclosure, .mw-more-clip, .mw-watch-bell, .mw-watch-check),
   .mw-reader #page-options-container > .page-watch-options > a,
-  .mw-reader #odialog-hovertips > #mw-dock-hint,
-  .mw-reader #footer > #mw-top,
-  .mw-reader #footer > #mw-top i {
+  .mw-reader #odialog-hovertips > #mw-dock-hint {
     transition: none;
   }
   .mw-reader .page-watch-options .mw-watch-bell { animation: none }

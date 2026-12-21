@@ -1,4 +1,5 @@
 {
+  "page-login-status.more": "更多",
   "console.roles.management_badge": "管理类",
   "console.tags.all_categories": "全部分类",
   "console.tags.filter_category": "按标签分类筛选",
@@ -56,7 +57,7 @@
   "console.invites.used_filter": "已使用",
   "console.icons.auth_icon": "登录页图标",
   "console.icons.clear": "清除图标",
-  "console.icons.formats": "支持 PNG、JPG、GIF、WebP 和 ICO，每张不超过 2 MiB。",
+  "console.icons.formats": "支持 PNG、JPG、GIF、WebP、ICO 和静态 SVG。每张最多 2 MiB。",
   "console.icons.icon": "主站图标",
   "console.icons.saved": "图标已保存。",
   "console.icons.title": "站点图标",

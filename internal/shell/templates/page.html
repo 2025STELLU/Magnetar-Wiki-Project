@@ -32,6 +32,7 @@
 
     <link rel="stylesheet" type="text/css" href="{{esc (.Asset "wikidot-base.css")}}">
     <link rel="stylesheet" type="text/css" href="{{esc (.Asset "app.css")}}">
+    <link rel="stylesheet" href="{{esc (.Asset "magnetar-footer.css")}}">
     {{if .ModernReader}}<link rel="stylesheet" href="{{esc (.Asset "reader.css")}}">
     <link rel="stylesheet" href="{{esc (.Asset "magnetar-start.css")}}">
     <link rel="stylesheet" href="{{esc (.Asset "magnetar-page-dock.css")}}">
@@ -57,11 +58,11 @@
         </script>
     {{end}}
 </head>
-<body id="html-body"{{if .ModernReader}} class="mw-reader"{{end}}>
+<body id="html-body"{{if .ModernReader}} class="mw-reader"{{if .SubsiteHeader}} data-mw-subsite{{end}}{{end}}>
     {{if .ModernReader}}<a id="mw-skip" href="#main-content">{{esc (.T "reader.skip")}}</a>
     <div id="mw-progress" aria-hidden="true"></div>{{end}}
     <div id="skrollr-body">
-        <a name="page-top"></a>
+        <a id="page-top" name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
@@ -146,10 +147,18 @@
                             <div id="action-area"></div>{{end}}
                         </div>
                     </div>
-                    <div id="license-area" class="license-area">
-                        {{.LicenseHTML}}
+                    <div id="footer" class="mw-footer" role="contentinfo">
+                        <div class="mw-footer-actions">{{if and .ModernReader .WorksReader}}
+                            <a class="mw-works-entry" href="/-/works">{{esc (.T "reader.works-link")}}</a>{{end}}
+                            <a id="mw-top" href="#page-top"><i class="fas fa-arrow-up" aria-hidden="true"></i> {{esc (.T "reader.top")}}</a>
+                        </div>
+                        <div class="mw-footer-notes">
+                            <div id="license-area" class="license-area">
+                                {{.LicenseHTML}}
+                            </div>
+                            <a class="mw-software-license" href="https://github.com/2025STELLU/Magnetar-Wiki-Project/blob/main/NOTICE" aria-label="{{esc (.T "page.software-license")}} (AGPL-3.0-or-later)">{{esc (.T "page.software-license")}}</a>
+                        </div>
                     </div>
-                    <div id="footer" role="contentinfo">{{if .ModernReader}}<a id="mw-top" href="#page-top"><i class="fas fa-arrow-up" aria-hidden="true"></i> {{esc (.T "reader.top")}}</a>{{if .WorksReader}} <a class="mw-works-entry" href="/-/works">{{esc (.T "reader.works-link")}}</a> {{end}}<span class="mw-engine-credit">{{end}}{{.T "page.engine-credit" "project" `<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a>` "upstream" `<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>`}}<br>{{.T "page.engine-license" "license" `<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>`}}{{if .ModernReader}}</span>{{end}}</div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
                     <div id="extrac-div-3"><span></span></div>

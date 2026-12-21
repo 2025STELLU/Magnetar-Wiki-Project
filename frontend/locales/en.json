@@ -1,4 +1,5 @@
 {
+  "page-login-status.more": "More",
   "console.roles.management_badge": "Management",
   "console.nav.site": "Site settings",
   "console.tags.all_categories": "All categories",
@@ -57,7 +58,7 @@
   "console.invites.used_filter": "Used",
   "console.icons.auth_icon": "Sign-in icon",
   "console.icons.clear": "Clear icon",
-  "console.icons.formats": "PNG, JPG, GIF, WebP or ICO, at most 2 MiB per image.",
+  "console.icons.formats": "PNG, JPG, GIF, WebP, ICO or static SVG. Up to 2 MiB per icon.",
   "console.icons.icon": "Site icon",
   "console.icons.saved": "Icons saved.",
   "console.icons.title": "Site icons",

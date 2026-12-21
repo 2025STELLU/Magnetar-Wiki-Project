@@ -3,9 +3,14 @@ import { t } from './i18n'
 // Only enhance trusted account controls, never fields in article content.
 export function makePasswordToggle() {
   document.querySelectorAll<HTMLInputElement>('body.wikit-page .mw-account .form-row input[type="password"]').forEach(input => {
-    if (input.closest('.mw-secret')) return
-    const wrap = document.createElement('div')
-    wrap.className = 'mw-secret'
+    let wrap = input.closest('.mw-secret')
+    if (wrap?.querySelector('.mw-reveal')) return
+    if (!wrap) {
+      wrap = document.createElement('div')
+      wrap.className = 'mw-secret'
+      input.before(wrap)
+      wrap.append(input)
+    }
     const toggle = document.createElement('button')
     toggle.className = 'mw-reveal'
     toggle.type = 'button'
@@ -28,7 +33,6 @@ export function makePasswordToggle() {
     window.addEventListener('pagehide', () => mask(false))
     input.spellcheck = false
     input.autocapitalize = 'none'
-    input.before(wrap)
-    wrap.append(input, toggle)
+    wrap.append(toggle)
   })
 }

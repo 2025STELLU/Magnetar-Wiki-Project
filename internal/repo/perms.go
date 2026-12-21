@@ -179,8 +179,8 @@ func (p *Perms) pageRules(category, ref string) (*perms.Object, error) {
 	return &perms.Object{Overrides: rules, Protected: fixed || navigation, Sandbox: p.sandbox(category)}, nil
 }
 
-// Categories that are the site's own, never a member's namespace. They stay
-// readable to all and writable by site managers only.
+// These categories belong to the site. Their normal read ACL applies; they
+// are never personal drafts, even when an old draft visibility row exists.
 var sandboxReserved = map[string]bool{
 	wikidot.DefaultCategory: true, "nav": true, "system": true, "search": true, "admin": true,
 	"forum": true, "component": true, "theme": true, "fragment": true, "template": true,
@@ -191,11 +191,18 @@ func (p *Perms) sandbox(category string) *perms.Sandbox {
 	if !site.IsSandbox(p.site) {
 		return nil
 	}
+	owner := SandboxDraftOwner(category)
+	return &perms.Sandbox{Owner: owner, Public: owner == ""}
+}
+
+// SandboxDraftOwner returns an empty namespace for site-owned pages. Binding
+// a personal page as home or navigation never publishes the underlying draft.
+func SandboxDraftOwner(category string) string {
 	category = strings.ToLower(category)
-	if category == "" || sandboxReserved[category] {
-		return &perms.Sandbox{Public: true}
+	if sandboxReserved[category] {
+		return ""
 	}
-	return &perms.Sandbox{Owner: category}
+	return category
 }
 
 // SandboxName is the category a member writes under on the sandbox site.
@@ -204,10 +211,10 @@ func SandboxName(u *db.User) string {
 		return ""
 	}
 	name := wikidot.Normalize(u.Username)
-	if sandboxReserved[name] || strings.Contains(name, ":") {
+	if strings.Contains(name, ":") {
 		return ""
 	}
-	return name
+	return SandboxDraftOwner(name)
 }
 
 func protectedPage(current *db.Site, ref string) bool {
@@ -246,6 +253,17 @@ func (p *Perms) Article(a *db.Article, u *db.User) (*perms.Object, error) {
 		return nil, err
 	}
 	return object, nil
+}
+
+// ArticleReader checks embedded pages against the same roles as direct reads.
+func (p *Perms) ArticleReader(s perms.Subject, u *db.User) func(*db.Article) (bool, error) {
+	return func(a *db.Article) (bool, error) {
+		o, err := p.Article(a, u)
+		if err != nil {
+			return false, err
+		}
+		return perms.Resolve(s, o).Has(perms.ViewArticles), nil
+	}
 }
 
 // Category answers a category-wide question. Use Page for a named destination.

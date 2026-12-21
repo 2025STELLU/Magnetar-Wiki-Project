@@ -36,10 +36,12 @@ type request struct {
 	params  article.Params
 	encoded string
 
-	article   *db.Article
-	forbidden bool
-	perms     perms.Set
-	look      db.CategoryLook
+	article        *db.Article
+	regularArticle bool
+	sandboxRead    func(*db.Article) (bool, error)
+	forbidden      bool
+	perms          perms.Set
+	look           db.CategoryLook
 
 	csrf    string
 	csrfNew bool
@@ -86,11 +88,12 @@ func (h *Handler) build(r *http.Request) (*result, error) {
 // A page the visitor may not see is dropped here, which is what leaves every
 // layer below working on nothing at all.
 func (h *Handler) load(req *request) error {
-	found, err := h.deps.DB.ArticleByName(req.ctx, req.site.ID, req.name)
+	found, regular, err := h.deps.DB.ReaderArticleByName(req.ctx, req.site.ID, req.name)
 	if err != nil && !errors.Is(err, db.ErrNotFound) {
 		return err
 	}
 	req.article = found
+	req.regularArticle = regular
 
 	perm := repo.NewPerms(req.ctx, h.deps.DB)
 	subject, err := perm.Subject(req.user, h.now())
@@ -98,6 +101,9 @@ func (h *Handler) load(req *request) error {
 		return err
 	}
 
+	if site.IsSandbox(req.site) {
+		req.sandboxRead = perm.ArticleReader(subject, req.user)
+	}
 	object, checked, err := h.permsObject(req, perm)
 	if err != nil {
 		return err

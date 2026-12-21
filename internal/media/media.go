@@ -87,6 +87,14 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if mimeType == "image/svg+xml" {
+		dir := filepath.Dir(full)
+		if dir == filepath.Join(h.root, "-", "sites") || dir == filepath.Join(h.root, "-", "roles") {
+			w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+		}
+	}
+
 	chunk := chunkSizeFor(mimeType)
 	if chunk == 0 {
 		w.Header().Set("Content-Type", mimeType)

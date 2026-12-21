@@ -21,6 +21,7 @@ import (
 	"github.com/2025STELLU/MagnetarWiki/internal/perms"
 	"github.com/2025STELLU/MagnetarWiki/internal/printuser"
 	"github.com/2025STELLU/MagnetarWiki/internal/renderer"
+	"github.com/2025STELLU/MagnetarWiki/internal/site"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikidot"
 	"github.com/2025STELLU/MagnetarWiki/internal/wikijson"
 )
@@ -86,6 +87,37 @@ func (r *Repository) IncludeSources(refs []renderer.IncludeRef) ([]renderer.Fetc
 		if slug, _ := wikidot.SplitSiteRef(ref.FullName); slug == "" {
 			names = append(names, ref.FullName)
 		}
+	}
+	if len(names) != 0 && site.IsSandbox(r.opts.Site) {
+		perm := NewPermsOn(r.ctx, r.db, r.opts.Site)
+		subject, err := perm.Subject(r.opts.User, time.Now())
+		if err != nil {
+			return nil, err
+		}
+		read := perm.ArticleReader(subject, r.opts.User)
+		allowed := names[:0]
+		seen := make(map[string]bool, len(names))
+		for _, name := range names {
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
+			a, err := r.db.ArticleByName(r.ctx, r.siteID(), name)
+			if errors.Is(err, db.ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			ok, err := read(a)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				allowed = append(allowed, name)
+			}
+		}
+		names = allowed
 	}
 	sources, err := r.db.ArticleSources(r.ctx, r.siteID(), names)
 	if err != nil {

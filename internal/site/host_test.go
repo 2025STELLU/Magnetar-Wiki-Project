@@ -130,3 +130,17 @@ func TestHostRulesPassesBothHostCandidates(t *testing.T) {
 		}
 	}
 }
+
+func TestSharedLocalMediaRedirectKeepsPortAndSitePrefix(t *testing.T) {
+	const path = "/local--files/-/users/1.png"
+	for _, tc := range []struct{ page, media, want string }{
+		{"sandbox.localhost", "files.localhost/sandbox", "//files.localhost:8080/sandbox"},
+		{"sandbox.example.org", "files.example.org/sandbox", "//files.example.org/sandbox"},
+	} {
+		lookup := &fakeLookup{site: &db.Site{Domain: tc.page, MediaDomain: tc.media}}
+		w := serve(newRules(t, lookup), tc.page+":8080", path)
+		if w.Code != http.StatusFound || w.Header().Get("Location") != tc.want+path {
+			t.Fatalf("status %d, Location %q", w.Code, w.Header().Get("Location"))
+		}
+	}
+}

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react'
 import CheckinButton from '~reactive/components/CheckinButton'
 import { Paths } from '~reactive/paths'
 import { UserData } from '../api/user'
-import useConstCallback from '../util/const-callback'
 import { DEFAULT_AVATAR, nameStyleProps } from '../util/user-view'
 
 interface Props {
@@ -16,7 +15,9 @@ const PageLoginStatus: React.FC<Props> = ({ user, notificationCount }: Props) =>
   const [isOpen, setIsOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement | null>(null)
 
-  const triggerRef = useRef<HTMLAnchorElement | null>(null)
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const [failedAvatar, setFailedAvatar] = useState('')
+  const avatar = user.avatar && user.avatar !== failedAvatar ? user.avatar : DEFAULT_AVATAR
 
   useEffect(() => {
     if (!isOpen) return
@@ -39,13 +40,6 @@ const PageLoginStatus: React.FC<Props> = ({ user, notificationCount }: Props) =>
     }
   }, [isOpen])
 
-  const toggleMenu = useConstCallback(e => {
-    e.preventDefault()
-    e.stopPropagation()
-
-    setIsOpen(!isOpen)
-  })
-
   if (user.type === 'anonymous') {
     return (
       <>
@@ -62,8 +56,9 @@ const PageLoginStatus: React.FC<Props> = ({ user, notificationCount }: Props) =>
     return (
       <>
         <span className="printuser w-user">
-          <a className="w-user-link" href={`/-/users/${user.urlName || user.username}`}>
-            <img className="small" src={user.avatar || DEFAULT_AVATAR} alt="" />
+          <a className="w-user-link" aria-label={user.name || user.username} href={`/-/users/${user.urlName || user.username}`}>
+            <img className="small" src={avatar} alt="" width={28} height={28}
+              onError={() => { if (user.avatar && avatar !== DEFAULT_AVATAR) setFailedAvatar(user.avatar) }} />
             <span className="w-user-name" style={nameStyleProps(user.name_style)}>
               {user.name || user.username}
             </span>
@@ -78,10 +73,6 @@ const PageLoginStatus: React.FC<Props> = ({ user, notificationCount }: Props) =>
             </a>
           </>
         )}
-        {' | '}
-        <a id="my-account" href={`/-/users/${user.urlName || user.username}`}>
-          {t('page-login-status.profile')}
-        </a>
         {notificationCount > 0 && (
           <>
             {' '}
@@ -90,12 +81,13 @@ const PageLoginStatus: React.FC<Props> = ({ user, notificationCount }: Props) =>
             </a>
           </>
         )}
-        <a id="account-topbutton" href="#" role="button" ref={triggerRef} onClick={toggleMenu}
-          aria-label={t('page-login-status.menu')} aria-expanded={isOpen}
-          aria-controls={isOpen ? 'account-options' : undefined}
-          onKeyDown={e => { if (e.key === ' ') toggleMenu(e) }}>
-          ▼
-        </a>
+        <span className="mw-account-actions">
+          <a id="my-account" href={`/-/users/${user.urlName || user.username}`}>{t('page-login-status.profile')}</a>
+          <button id="account-topbutton" type="button" ref={triggerRef} onClick={() => setIsOpen(open => !open)}
+            aria-expanded={isOpen} aria-controls={isOpen ? 'account-options' : undefined}>
+            {t('page-login-status.more')}
+          </button>
+        </span>
         {isOpen && (
           <div id="account-options" ref={menuRef} style={{ display: 'block' }}>
             <ul>

@@ -134,3 +134,22 @@ func TestProfileEmailChallengeOnlyForEmailAndPermittedPurpose(t *testing.T) {
 		})
 	}
 }
+
+func TestLoginPasswordManagerForm(t *testing.T) {
+	html, err := profileTestRenderer(t).Login(Login{ReturnTo: "/-/works?tag=a&sort=b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`id="login-form" method="post" action="/-/login?to=%2F-%2Fworks%3Ftag%3Da%26sort%3Db"`,
+		`type="text" name="username" id="id_username" value="" autocomplete="username"`,
+		`type="password" name="password" id="id_password" autocomplete="current-password"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if strings.Count(html, `name="password"`) != 1 || strings.Contains(html, `autocomplete="off"`) {
+		t.Fatal("login must offer one password input with autofill enabled")
+	}
+}

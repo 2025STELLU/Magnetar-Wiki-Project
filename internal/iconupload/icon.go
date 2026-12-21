@@ -63,10 +63,12 @@ func Store(root string, hdr *multipart.FileHeader, kind Kind) (string, error) {
 	dir := "sites"
 	if kind == Role {
 		dir = "roles"
-		if ext != ".svg" || !safeSVG(body) {
+	}
+	if ext == ".svg" {
+		if !safeSVG(body) {
 			return "", ErrType
 		}
-	} else if mt := imageTypes[ext]; mt == "" || http.DetectContentType(body) != mt {
+	} else if mt := imageTypes[ext]; kind == Role || mt == "" || http.DetectContentType(body) != mt {
 		return "", ErrType
 	}
 
@@ -117,7 +119,7 @@ func words(list string) map[string]bool {
 	return out
 }
 
-// Role icons may be reused through a data URI and served as files. Only
+// Icons may be embedded as images or opened directly. Only
 // static SVG drawing elements and local paint references are accepted.
 func safeSVG(raw []byte) bool {
 	const ns = "http://www.w3.org/2000/svg"
@@ -146,6 +148,9 @@ func safeSVG(raw []byte) bool {
 			depth++
 			for _, attr := range node.Attr {
 				name, v := attr.Name.Local, strings.TrimSpace(attr.Value)
+				if attr.Name.Space == "" && name == "role" && depth == 1 && v == "img" {
+					continue
+				}
 				if attr.Name.Space != "" || !svgAttributes[name] {
 					return false
 				}

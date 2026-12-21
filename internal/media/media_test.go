@@ -356,3 +356,22 @@ func TestServeHTTPHeadSendsNoBody(t *testing.T) {
 		t.Errorf("body length = %d, want 0", got)
 	}
 }
+
+func TestSVGIconsUseDocumentSandbox(t *testing.T) {
+	h, root := newTestHandler(t, nil)
+	for _, dir := range []string{"-/sites", "-/roles"} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0755); err != nil {
+			t.Fatal(err)
+		}
+		name := dir + "/icon-test.svg"
+		if err := os.WriteFile(filepath.Join(root, name), []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`), 0644); err != nil {
+			t.Fatal(err)
+		}
+		w := get(t, h, Prefix+name, nil)
+		if w.Code != 200 || w.Header().Get("Content-Type") != "image/svg+xml" ||
+			w.Header().Get("Content-Security-Policy") != "sandbox; default-src 'none'" ||
+			w.Header().Get("X-Content-Type-Options") != "nosniff" {
+			t.Errorf("SVG icon %s: %d %v", name, w.Code, w.Header())
+		}
+	}
+}

@@ -300,24 +300,22 @@ func (h *Works) work(a *access, current *db.Site, ref string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if ok, err := a.article(article, perms.ViewArticles); err != nil || !ok {
-		if err == nil {
-			err = errForbidden
-		}
-		return "", err
-	}
-	canEdit, err := a.article(article, perms.EditArticles)
+	obj, err := a.perm.Article(article, a.user)
 	if err != nil {
 		return "", err
 	}
-	canEdit = canEdit && a.user != nil
+	granted := perms.Resolve(a.subject, obj)
+	if !granted.Has(perms.ViewArticles) {
+		return "", errForbidden
+	}
+	canEdit := a.user != nil && granted.Has(perms.EditArticles)
 	out := wikijson.Object{{Key: "articleId", Value: article.ID}, {Key: "canEdit", Value: canEdit}}
-	if site.IsSandbox(current) {
-		sb, err := h.sandboxInfo(a, current, article, canEdit)
+	if sb := obj.Sandbox; sb != nil && sb.Owner != "" {
+		info, err := h.sandboxInfo(a, current, sb, canEdit)
 		if err != nil {
 			return "", err
 		}
-		out = append(out, wikijson.Field{Key: "sandbox", Value: sb})
+		out = append(out, wikijson.Field{Key: "sandbox", Value: info})
 	}
 	eligible, err := h.deps.DB.WorkEligible(a.ctx, article.ID)
 	if err != nil {
@@ -387,18 +385,14 @@ func (h *Works) work(a *access, current *db.Site, ref string) (string, error) {
 
 // sandboxInfo tells the page owner how visible the page is and how many of
 // their pages they have used. Site-owned categories have no owner and no switch.
-func (h *Works) sandboxInfo(a *access, current *db.Site, article *db.Article, canEdit bool) (wikijson.Object, error) {
-	public, err := h.deps.DB.SandboxPublic(a.ctx, article.ID)
-	if err != nil {
-		return nil, err
-	}
-	owned := article.Category != "" && article.Category == repo.SandboxName(a.user)
+func (h *Works) sandboxInfo(a *access, current *db.Site, sb *perms.Sandbox, canEdit bool) (wikijson.Object, error) {
+	owned := a.user != nil && sb.Owner == a.subject.SandboxName
 	out := wikijson.Object{
-		{Key: "public", Value: public},
+		{Key: "public", Value: sb.Public},
 		{Key: "canToggle", Value: canEdit && (owned || a.site(perms.ManageSite))},
 	}
 	if owned {
-		used, err := h.deps.DB.CategoryArticleCount(a.ctx, current.ID, article.Category)
+		used, err := h.deps.DB.CategoryArticleCount(a.ctx, current.ID, sb.Owner)
 		if err != nil {
 			return nil, err
 		}
@@ -697,7 +691,8 @@ func (h *Works) change(r *http.Request, current *db.Site, user *db.User) (string
 		if err != nil {
 			return "", err
 		}
-		if article.Category == "" || (article.Category != repo.SandboxName(user) && !a.site(perms.ManageSite)) {
+		owner := repo.SandboxDraftOwner(article.Category)
+		if owner == "" || (owner != a.subject.SandboxName && !a.site(perms.ManageSite)) {
 			return "", errWorkForbidden
 		}
 		return okID(article.ID, d.SetSandboxPublic(ctx, article.ID, in.On))

@@ -124,6 +124,31 @@ func TestConsoleSiteIcons(t *testing.T) {
 	}
 }
 
+func TestStaticSiteSVGIcons(t *testing.T) {
+	d, current, user := consoleWriteFixture(t)
+	deps := consoleTestDeps(t, d)
+	deps.Files = t.TempDir()
+	h := NewConsoleSite(deps, http.NotFoundHandler())
+	ctx := auth.NewContext(site.WithSite(t.Context(), current), user)
+	grantConsoleAdmin(t, d, current.ID, user.ID)
+	const endpoint = ConsoleSitePrefix + "icons"
+	body := []byte(`<svg xmlns="http://www.w3.org/2000/svg" role="img" viewBox="0 0 16 16"><path d="M1 1L8 8Z"/></svg>`)
+	files := []uploadFixture{{"icon", "mark.SVG", body}, {"auth_icon", "mark.svg", body}}
+	iconPost(t, ctx, h, endpoint, nil, files, true, 200)
+	row, err := d.SiteBySlug(ctx, current.Slug)
+	if err != nil || !strings.HasSuffix(row.Icon, ".svg") || !strings.HasSuffix(row.AuthIcon, ".svg") {
+		t.Fatalf("static site and login icons were not saved: %v", err)
+	}
+	mustIconFile(t, deps.Files, row.Icon, body)
+	mustIconFile(t, deps.Files, row.AuthIcon, body)
+	files[1].body = []byte("not an image")
+	iconPost(t, ctx, h, endpoint, nil, files, true, 400)
+	reloaded, err := d.SiteBySlug(ctx, current.Slug)
+	if err != nil || reloaded.Icon != row.Icon || reloaded.AuthIcon != row.AuthIcon {
+		t.Fatalf("invalid upload changed stored icons: %v", err)
+	}
+}
+
 func TestConsoleRoleAppearance(t *testing.T) {
 	d, current, user := consoleWriteFixture(t)
 	_, other, _ := consoleWriteFixture(t)

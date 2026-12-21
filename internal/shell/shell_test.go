@@ -77,7 +77,8 @@ type corpusFile struct {
 }
 
 var bundle = fstest.MapFS{
-	"magnetar-page-dock.css":  {Data: []byte(".mw-engine-credit{}")},
+	"magnetar-footer.css":     {Data: []byte(".mw-footer{}")},
+	"magnetar-page-dock.css":  {Data: []byte(".mw-page-dock{}")},
 	"magnetar-page-tools.css": {Data: []byte(".mw-page-tools{}")},
 	"magnetar-start.css":      {Data: []byte(".mw-start{}")},
 	"reader.css":              {Data: []byte(".mw-reader{}")},
@@ -123,7 +124,7 @@ func withPage(name string, edit func(p *pageSpec)) caseSpec {
 
 func corpus() corpusFile {
 	assets := static.NewAssets(bundle)
-	names := []string{"app.js", "app.css", "reader.css", "magnetar-start.css", "magnetar-page-dock.css", "magnetar-page-tools.css", "magnetar-forum.css", "wikidot-base.css", "fontawesome/css/all.css"}
+	names := []string{"app.js", "app.css", "magnetar-footer.css", "reader.css", "magnetar-start.css", "magnetar-page-dock.css", "magnetar-page-tools.css", "magnetar-forum.css", "wikidot-base.css", "fontawesome/css/all.css"}
 	urls := make(map[string]string, len(names))
 	for _, name := range names {
 		urls[name] = assets.URL(name)
@@ -531,13 +532,34 @@ func TestReaderIsScopedToBuiltInsOrExplicitSiteThemes(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := b.String()
-		for _, fragment := range []string{"reader.css?v=", "magnetar-page-dock.css?v=", "magnetar-page-tools.css?v=", `class="mw-engine-credit"`, `class="mw-reader"`, `id="mw-reader-tools"`, `aria-controls="side-bar"`, `id="mw-skip"`} {
+		for _, fragment := range []string{"reader.css?v=", "magnetar-page-dock.css?v=", "magnetar-page-tools.css?v=", `class="mw-reader"`, `id="mw-reader-tools"`, `aria-controls="side-bar"`, `id="mw-skip"`} {
 			if strings.Contains(got, fragment) != tc.modern {
 				t.Errorf("theme %q: %q presence, want %v", tc.url, fragment, tc.modern)
 			}
 		}
 		if tc.modern && tc.url != "" && strings.Index(got, "reader.css") > strings.Index(got, strings.Split(tc.url, "?")[0]) {
 			t.Errorf("theme %q should load after the reader layout", tc.url)
+		}
+	}
+}
+
+func TestSubsiteHeaderPreservesMainAndCustomGeometry(t *testing.T) {
+	r := testRenderer(t)
+	for _, tc := range []struct {
+		sub   bool
+		theme string
+		want  bool
+	}{
+		{true, "", true}, {true, "/-/static/mw-preset-folio.css", true},
+		{false, "", false}, {false, "/-/static/mw-preset-cosmos.css", false},
+		{true, "/-/theme/0943.css?v=1&shell=mw", false}, {true, "https://example.org/theme.css", false},
+	} {
+		var out strings.Builder
+		if err := r.Page(&out, Data{Subsite: tc.sub, ThemeURL: tc.theme}); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(out.String(), " data-mw-subsite"); got != tc.want {
+			t.Errorf("subsite=%v theme=%q marker=%v want %v", tc.sub, tc.theme, got, tc.want)
 		}
 	}
 }

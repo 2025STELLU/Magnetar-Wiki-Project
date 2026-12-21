@@ -54,10 +54,27 @@ WHERE site_id = $1 AND complete_full_name = $2`)
 // ArticleByName takes a page reference the way a URL spells it; dumbName puts
 // the implicit category back so the generated column can match.
 func (d *DB) ArticleByName(ctx context.Context, siteID int64, ref string) (*Article, error) {
+	return scanNamedArticle(ref, d.pool.QueryRow(ctx, qArticleByName, siteID, dumbName(ref)))
+}
+
+var qReaderArticleByName = register("ReaderArticleByName", `
+SELECT `+articleColumns+`, regular
+FROM magnetar_reader_articles
+WHERE site_id = $1 AND complete_full_name = $2`)
+
+// ReaderArticleByName includes the structural classification in the article
+// lookup. The main site can link to the catalogue without hosting works.
+func (d *DB) ReaderArticleByName(ctx context.Context, siteID int64, ref string) (*Article, bool, error) {
+	var regular bool
+	a, err := scanNamedArticle(ref, d.pool.QueryRow(ctx, qReaderArticleByName, siteID, dumbName(ref)), &regular)
+	return a, regular, err
+}
+
+func scanNamedArticle(ref string, row pgx.Row, extra ...any) (*Article, error) {
 	var a Article
-	err := d.pool.QueryRow(ctx, qArticleByName, siteID, dumbName(ref)).Scan(
-		&a.ID, &a.Category, &a.Name, &a.Title, &a.ParentID, &a.Locked,
-		&a.CreatedAt, &a.UpdatedAt, &a.MediaName)
+	fields := []any{&a.ID, &a.Category, &a.Name, &a.Title, &a.ParentID, &a.Locked,
+		&a.CreatedAt, &a.UpdatedAt, &a.MediaName}
+	err := row.Scan(append(fields, extra...)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}

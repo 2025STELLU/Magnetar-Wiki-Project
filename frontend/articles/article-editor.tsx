@@ -384,11 +384,15 @@ const Styles = styled.section`
   .editor-recovery-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
   .editor-recovery button { min-block-size: 44px; }
   .editor-recovery button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .advanced-editor {
+    border-inline: 1px solid var(--line);
+    background: var(--paper);
+  }
   .advanced-editor.fullscreen {
+    border: 0;
     position: fixed;
     inset: 0;
     z-index: 5000;
-    background: var(--paper);
   }
   @media (prefers-reduced-motion: no-preference) {
     @keyframes editor-enter {

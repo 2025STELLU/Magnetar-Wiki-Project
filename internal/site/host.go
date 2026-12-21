@@ -47,7 +47,7 @@ func (h *HostRules) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ctx := h.linkContext(r)
 	decision := Decide(Site{
 		Domain:      LinkHost(ctx, found.Domain),
-		MediaDomain: LinkHost(ctx, found.MediaDomain),
+		MediaDomain: mediaLinkHost(ctx, found.MediaDomain),
 	}, r.Host, r.URL)
 	if decision.Action == Redirect {
 		// Not http.Redirect, which writes an HTML body for GET where this
@@ -103,6 +103,15 @@ func LinkHost(ctx context.Context, domain string) string {
 		}
 	}
 	return domain
+}
+
+// A shared media address is host/slug; only the host takes the listener port.
+func mediaLinkHost(ctx context.Context, domain string) string {
+	host, suffix, shared := strings.Cut(domain, "/")
+	if shared {
+		return LinkHost(ctx, host) + "/" + suffix
+	}
+	return LinkHost(ctx, host)
 }
 
 // CanonicalOrigin keeps public canonical links on HTTPS. A directly accessed

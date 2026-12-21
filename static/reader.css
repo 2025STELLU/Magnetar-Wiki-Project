@@ -80,7 +80,7 @@
 #search-top-box-form .button:hover { background: var(--mw-accent); color: var(--mw-accent-text) }
 #login-status { grid-area: account; justify-self: end; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .4rem; font-size: .85rem; color: var(--mw-muted) }
 #login-status .printuser { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .35rem; min-width: 0; max-width: 100%; white-space: normal }
-#login-status .printuser img.small { display: block; width: 28px; height: 28px; border-radius: 50%; object-fit: cover }
+#login-status .printuser img.small { display: block; width: 28px; height: 28px; flex: none; border-radius: 50%; object-fit: cover }
 #login-status > a { display: inline-flex; align-items: center; min-height: 34px; text-decoration: none; border-radius: 7px }
 #login-status > a > strong { animation: none; text-decoration: none }
 #login-status .btn { padding: 2px 12px; font-weight: 600 }
@@ -91,7 +91,16 @@
 }
 #login-status .checkin-widget .btn:hover { border-color: var(--mw-accent) }
 #login-status .checkin-widget .btn:disabled { cursor: default; background: var(--mw-bg); color: var(--mw-muted) }
-#account-topbutton { border: 1px solid var(--mw-border); background: var(--mw-surface); color: var(--mw-text); padding-inline: 10px; margin-left: 0 }
+#login-status .checkin-widget { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .3rem; font: inherit }
+#login-status .mw-checkin-streak { font: inherit; white-space: nowrap }
+#login-status .mw-checkin-hint { font-size: .82rem }
+#login-status .mw-account-actions { display: inline-flex; flex: none; gap: .45rem; align-items: center; white-space: nowrap }
+#my-account, #account-topbutton { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-block-size: 32px }
+#account-topbutton { font: inherit; font-weight: 600; cursor: pointer; border: 1px solid var(--mw-border); border-radius: .4rem; background: var(--mw-surface); color: var(--mw-text); padding: 0 .5rem; margin: 0 }
+#account-topbutton:is(:hover,[aria-expanded=true]) { background: var(--mw-soft); color: var(--mw-accent) }
+@media (max-width: 800px), (pointer: coarse) {
+  #my-account, #account-topbutton { min-block-size: 44px; min-inline-size: 44px }
+}
 #account-options, #top-bar li ul, #mw-outline nav, #mw-create .w-newpage-module {
   box-sizing: border-box; position: absolute; top: 100%; padding: 6px;
   border: 1px solid var(--mw-border); border-radius: var(--mw-radius);
@@ -164,7 +173,7 @@
 #side-bar .wiki-content-table :is(td,th) { border: 0; border-bottom: 1px solid var(--mw-border); padding: .4rem .25rem; color: inherit; background: transparent }
 #side-bar .wiki-content-table tr:last-child td { border-bottom: 0 }
 #side-bar .wiki-content-table tr:hover { background: var(--mw-soft) }
-#side-bar > ul > li > a:only-child[aria-current] { box-shadow: inset 3px 0 var(--mw-accent); font-weight: 650 }
+#side-bar > ul > li > a:only-child[aria-current] { font-weight: 650 }
 #top-bar li > a[aria-current] { font-weight: 650 }
 #main-content { padding: clamp(20px,2.65vw,38px); min-height: 22rem; box-shadow: 0 2px 5px #08193804 }
 #main-content:focus { outline: none }
@@ -196,11 +205,6 @@
 #page-options-container .page-options-bottom a { margin: 0; padding: 5px 11px; text-decoration: none; font-size: .855rem; color: var(--mw-text); background: var(--mw-bg); border-radius: calc(var(--mw-radius)*.65) }
 #page-options-container .page-options-bottom a:hover { background: var(--mw-soft); color: var(--mw-accent) }
 #page-options-container #page-options-bottom #edit-button { background: var(--mw-accent); color: var(--mw-accent-text) }
-#footer, #license-area { margin: 0; padding: .2rem 0; font-size: .78rem; line-height: 1.55; text-align: start; color: var(--mw-muted) }
-#license-area { margin-top: 1.25rem; padding-top: .6rem; border-top: 1px solid var(--mw-border) }
-#license-area :where(p) { margin: 0 }
-#footer { padding-bottom: 1.25rem }
-#mw-top { float: right; margin-left: .6rem; text-decoration: none }
 
 /* The system fallback is short; a site's own 404 keeps the standard reader. */
 #main-content:has(> #page-content > .mw-missing) { min-block-size: 0 }
@@ -276,7 +280,7 @@
   #login-status:not(:has(.printuser)) > a { min-block-size: 40px }
   #login-status .btn { padding-inline: .42rem }
   #login-status .printuser { gap: .25rem }
-  #account-topbutton { margin-left: auto }
+  #login-status .mw-account-actions { margin-inline-start: auto }
   #header h1 { font-size: 1.08rem }
   #header h1 a { gap: 7px }
   #header h2 { margin: 1px 0 0 39px; font-size: .73rem }
@@ -287,6 +291,24 @@
   #mw-reader-tools { font-size: .8rem; gap: 4px; padding-block: .25rem }
   #mw-reader-tools :is(button,summary) { padding-inline: .35rem }
   #main-content { padding: 1rem }
+}
+.mw-reader[data-mw-subsite]:not(.mw-reading) #container > #header {
+  grid-template-columns: minmax(0,1fr) minmax(0,1.35fr);
+  grid-template-areas: "brand account" "tagline account" "search search" "menu menu";
+  padding-block: clamp(1.4rem,3vw,2.6rem) 0;
+}
+.mw-reader[data-mw-subsite]:not(.mw-reading) #search-top-box {
+  justify-self: center; width: min(100%,26rem); margin: .75rem 0 0;
+}
+.mw-reader[data-mw-subsite]:not(.mw-reading) #top-bar { margin: .25rem 0 .35rem }
+@media (max-width: 570px) {
+  .mw-reader[data-mw-subsite]:not(.mw-reading) #container > #header {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-areas: "brand" "tagline" "account" "search" "menu";
+    padding-block-start: 1.1rem;
+  }
+  .mw-reader[data-mw-subsite]:not(.mw-reading) #login-status { justify-self: stretch; justify-content: flex-start }
+  .mw-reader[data-mw-subsite]:not(.mw-reading) #search-top-box { width: 100%; margin-block-start: .4rem }
 }
 @media (max-width: 340px) {
   /* The avatar already links to the same profile and carries the name as alt text */

@@ -2,6 +2,7 @@ import * as React from 'react'
 import { SiteIcons, saveSiteIcon } from '~api/console-site'
 import { t } from '~util/i18n'
 import * as Styled from './Console.styles'
+import * as Form from './ConsoleSiteControls.styles'
 
 export default function ConsoleSiteIcons({ initial }: { initial: SiteIcons }) {
   const [icons, setIcons] = React.useState(initial)
@@ -28,30 +29,37 @@ export default function ConsoleSiteIcons({ initial }: { initial: SiteIcons }) {
   }
 
   return (
-    <Styled.SettingsSection disabled={busy}>
+    <Form.Section id="site-icons" disabled={busy}>
       <legend>{t('console.icons.title')}</legend>
-      <Styled.Desc>{t('console.icons.formats')}</Styled.Desc>
-      {(['icon', 'auth_icon'] as const).map((key, i) => (
-        <Styled.Field key={key}>
-          <Styled.Label htmlFor={'upload-' + key}>{t('console.icons.' + key)}</Styled.Label>
-          {icons[key] && <img src={icons[key]} alt="" width={40} height={40} style={{ objectFit: 'contain' }} />}
-          <Styled.Input
-            type="file"
-            id={'upload-' + key}
-            ref={refs[i]}
-            accept=".png,.jpg,.jpeg,.gif,.webp,.ico"
-            onChange={e => setFiles(prev => ({ ...prev, [key]: e.target.files?.[0] }))}
-          />
-          <Styled.Button type="button" disabled={!files[key]} onClick={() => void save(key, files[key]!, refs[i].current)}>
-            {t('console.icons.upload')}
-          </Styled.Button>{' '}
-          {icons[key] && (
-            <Styled.Button type="button" onClick={() => void save(key, null, refs[i].current)}>
-              {t('console.icons.clear')}
-            </Styled.Button>
-          )}
-        </Styled.Field>
-      ))}
+      <Styled.Desc id="site-icon-formats">{t('console.icons.formats')}</Styled.Desc>
+      <Form.Pair>
+        {(['icon', 'auth_icon'] as const).map((key, i) => (
+          <Styled.Field key={key}>
+            <Form.IconLabel htmlFor={'upload-' + key}>
+              {icons[key] && <img src={icons[key]} alt="" width={28} height={28} />}
+              {t('console.icons.' + key)}
+            </Form.IconLabel>
+            <Form.Controls>
+              <Form.Picker
+                type="file"
+                id={'upload-' + key}
+                ref={refs[i]}
+                aria-describedby="site-icon-formats"
+                accept=".png,.jpg,.jpeg,.gif,.webp,.ico,.svg,image/svg+xml"
+                onChange={e => setFiles(prev => ({ ...prev, [key]: e.target.files?.[0] }))}
+              />
+              <Styled.Button type="button" disabled={!files[key]} onClick={() => void save(key, files[key]!, refs[i].current)}>
+                {t('console.icons.upload')}
+              </Styled.Button>
+              {icons[key] && (
+                <Styled.Button type="button" onClick={() => void save(key, null, refs[i].current)}>
+                  {t('console.icons.clear')}
+                </Styled.Button>
+              )}
+            </Form.Controls>
+          </Styled.Field>
+        ))}
+      </Form.Pair>
       {error && (
         <Styled.Notice role="alert" $kind="error">
           {error}
@@ -62,6 +70,6 @@ export default function ConsoleSiteIcons({ initial }: { initial: SiteIcons }) {
           {notice}
         </Styled.Notice>
       )}
-    </Styled.SettingsSection>
+    </Form.Section>
   )
 }

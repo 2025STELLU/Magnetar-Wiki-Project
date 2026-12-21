@@ -55,8 +55,8 @@
           <span class="hint">{{t "admin.h-system-theme"}}</span>
         </div>
       </div>
-      {{template "row_image" dict "n" "icon" "k" "admin.f-favicon" "v" .Site.Icon "h" "admin.h-favicon"}}
-      {{template "row_image" dict "n" "auth_icon" "k" "admin.f-auth-icon" "v" .Site.AuthIcon "h" "admin.h-auth-icon"}}
+      {{template "row_image" dict "n" "icon" "k" "admin.f-favicon" "v" .Site.Icon "h" "admin.h-favicon" "accept" ".png,.jpg,.jpeg,.gif,.webp,.ico,.svg,image/svg+xml"}}
+      {{template "row_image" dict "n" "auth_icon" "k" "admin.f-auth-icon" "v" .Site.AuthIcon "h" "admin.h-auth-icon" "accept" ".png,.jpg,.jpeg,.gif,.webp,.ico,.svg,image/svg+xml"}}
       {{template "row_area" dict "n" "footer_license" "k" "admin.f-footer-license" "v" .Site.FooterLicense "h" "admin.h-footer-license"}}
     </div>
   </div>

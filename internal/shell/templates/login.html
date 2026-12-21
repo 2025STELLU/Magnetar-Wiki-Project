@@ -1,7 +1,7 @@
 {{define "login.html"}}
 <div class="wikit-scope mw-account">
   <main class="auth-shell">
-    <form method="POST" class="auth-column">
+    <form id="login-form" method="post" action="/-/login{{if .ReturnTo}}?to={{esc (urlquery .ReturnTo)}}{{end}}" class="auth-column">
       <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
 
       {{template "account_brand" .}}
@@ -24,7 +24,9 @@
         </div>
         <div class="form-row">
           <label class="label" for="id_password">{{.T "login.password"}}</label>
-          <input type="password" name="password" id="id_password" autocomplete="current-password" required placeholder="••••••••">
+          <div class="mw-secret">
+            <input type="password" name="password" id="id_password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required placeholder="••••••••">
+          </div>
         </div>
       </div>
 

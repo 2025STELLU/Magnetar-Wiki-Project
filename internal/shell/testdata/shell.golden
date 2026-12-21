@@ -28,9 +28,10 @@
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    <link rel="stylesheet" href="/-/static/magnetar-footer.css?v=f24e2588">
     <link rel="stylesheet" href="/-/static/reader.css?v=fb67fe04">
     <link rel="stylesheet" href="/-/static/magnetar-start.css?v=8df0b1d9">
-    <link rel="stylesheet" href="/-/static/magnetar-page-dock.css?v=5fa6bb15">
+    <link rel="stylesheet" href="/-/static/magnetar-page-dock.css?v=a76b526b">
     <link rel="stylesheet" href="/-/static/magnetar-page-tools.css?v=1466b6d1">
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     
@@ -45,7 +46,7 @@
     <a id="mw-skip" href="#main-content">[reader.skip]</a>
     <div id="mw-progress" aria-hidden="true"></div>
     <div id="skrollr-body">
-        <a name="page-top"></a>
+        <a id="page-top" name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
@@ -110,10 +111,17 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="license-area" class="license-area">
-                        [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                    <div id="footer" class="mw-footer" role="contentinfo">
+                        <div class="mw-footer-actions">
+                            <a id="mw-top" href="#page-top"><i class="fas fa-arrow-up" aria-hidden="true"></i> [reader.top]</a>
+                        </div>
+                        <div class="mw-footer-notes">
+                            <div id="license-area" class="license-area">
+                                [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                            </div>
+                            <a class="mw-software-license" href="https://github.com/2025STELLU/Magnetar-Wiki-Project/blob/main/NOTICE" aria-label="[page.software-license] (AGPL-3.0-or-later)">[page.software-license]</a>
+                        </div>
                     </div>
-                    <div id="footer" role="contentinfo"><a id="mw-top" href="#page-top"><i class="fas fa-arrow-up" aria-hidden="true"></i> [reader.top]</a><span class="mw-engine-credit">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</span></div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
                     <div id="extrac-div-3"><span></span></div>
@@ -168,6 +176,7 @@
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    <link rel="stylesheet" href="/-/static/magnetar-footer.css?v=f24e2588">
     
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
@@ -181,7 +190,7 @@
 <body id="html-body">
     
     <div id="skrollr-body">
-        <a name="page-top"></a>
+        <a id="page-top" name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
@@ -230,10 +239,17 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="license-area" class="license-area">
-                        [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                    <div id="footer" class="mw-footer" role="contentinfo">
+                        <div class="mw-footer-actions">
+                            <a id="mw-top" href="#page-top"><i class="fas fa-arrow-up" aria-hidden="true"></i> [reader.top]</a>
+                        </div>
+                        <div class="mw-footer-notes">
+                            <div id="license-area" class="license-area">
+                                [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                            </div>
+                            <a class="mw-software-license" href="https://github.com/2025STELLU/Magnetar-Wiki-Project/blob/main/NOTICE" aria-label="[page.software-license] (AGPL-3.0-or-later)">[page.software-license]</a>
+                        </div>
                     </div>
-                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
                     <div id="extrac-div-3"><span></span></div>
@@ -289,6 +305,7 @@
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    <link rel="stylesheet" href="/-/static/magnetar-footer.css?v=f24e2588">
     
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
@@ -306,7 +323,7 @@
 <body id="html-body">
     
     <div id="skrollr-body">
-        <a name="page-top"></a>
+        <a id="page-top" name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
@@ -397,10 +414,17 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="license-area" class="license-area">
-                        [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                    <div id="footer" class="mw-footer" role="contentinfo">
+                        <div class="mw-footer-actions">
+                            <a id="mw-top" href="#page-top"><i class="fas fa-arrow-up" aria-hidden="true"></i> [reader.top]</a>
+                        </div>
+                        <div class="mw-footer-notes">
+                            <div id="license-area" class="license-area">
+                                [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                            </div>
+                            <a class="mw-software-license" href="https://github.com/2025STELLU/Magnetar-Wiki-Project/blob/main/NOTICE" aria-label="[page.software-license] (AGPL-3.0-or-later)">[page.software-license]</a>
+                        </div>
                     </div>
-                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
                     <div id="extrac-div-3"><span></span></div>
@@ -455,6 +479,7 @@
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    <link rel="stylesheet" href="/-/static/magnetar-footer.css?v=f24e2588">
     
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/theme/dark.css?v=1&amp;x=2">
@@ -468,7 +493,7 @@
 <body id="html-body">
     
     <div id="skrollr-body">
-        <a name="page-top"></a>
+        <a id="page-top" name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
@@ -539,10 +564,17 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="license-area" class="license-area">
-                        [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                    <div id="footer" class="mw-footer" role="contentinfo">
+                        <div class="mw-footer-actions">
+                            <a id="mw-top" href="#page-top"><i class="fas fa-arrow-up" aria-hidden="true"></i> [reader.top]</a>
+                        </div>
+                        <div class="mw-footer-notes">
+                            <div id="license-area" class="license-area">
+                                [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                            </div>
+                            <a class="mw-software-license" href="https://github.com/2025STELLU/Magnetar-Wiki-Project/blob/main/NOTICE" aria-label="[page.software-license] (AGPL-3.0-or-later)">[page.software-license]</a>
+                        </div>
                     </div>
-                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
                     <div id="extrac-div-3"><span></span></div>
@@ -599,6 +631,7 @@
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    <link rel="stylesheet" href="/-/static/magnetar-footer.css?v=f24e2588">
     
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
@@ -612,7 +645,7 @@
 <body id="html-body">
     
     <div id="skrollr-body">
-        <a name="page-top"></a>
+        <a id="page-top" name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
@@ -661,10 +694,17 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="license-area" class="license-area">
-                        [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                    <div id="footer" class="mw-footer" role="contentinfo">
+                        <div class="mw-footer-actions">
+                            <a id="mw-top" href="#page-top"><i class="fas fa-arrow-up" aria-hidden="true"></i> [reader.top]</a>
+                        </div>
+                        <div class="mw-footer-notes">
+                            <div id="license-area" class="license-area">
+                                [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                            </div>
+                            <a class="mw-software-license" href="https://github.com/2025STELLU/Magnetar-Wiki-Project/blob/main/NOTICE" aria-label="[page.software-license] (AGPL-3.0-or-later)">[page.software-license]</a>
+                        </div>
                     </div>
-                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
                     <div id="extrac-div-3"><span></span></div>
@@ -719,6 +759,7 @@
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    <link rel="stylesheet" href="/-/static/magnetar-footer.css?v=f24e2588">
     
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
@@ -742,7 +783,7 @@
 <body id="html-body">
     
     <div id="skrollr-body">
-        <a name="page-top"></a>
+        <a id="page-top" name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
@@ -791,10 +832,17 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="license-area" class="license-area">
-                        [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                    <div id="footer" class="mw-footer" role="contentinfo">
+                        <div class="mw-footer-actions">
+                            <a id="mw-top" href="#page-top"><i class="fas fa-arrow-up" aria-hidden="true"></i> [reader.top]</a>
+                        </div>
+                        <div class="mw-footer-notes">
+                            <div id="license-area" class="license-area">
+                                [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                            </div>
+                            <a class="mw-software-license" href="https://github.com/2025STELLU/Magnetar-Wiki-Project/blob/main/NOTICE" aria-label="[page.software-license] (AGPL-3.0-or-later)">[page.software-license]</a>
+                        </div>
                     </div>
-                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
                     <div id="extrac-div-3"><span></span></div>
@@ -849,6 +897,7 @@
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    <link rel="stylesheet" href="/-/static/magnetar-footer.css?v=f24e2588">
     
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
@@ -862,7 +911,7 @@
 <body id="html-body">
     
     <div id="skrollr-body">
-        <a name="page-top"></a>
+        <a id="page-top" name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
@@ -911,10 +960,17 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="license-area" class="license-area">
-                        [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                    <div id="footer" class="mw-footer" role="contentinfo">
+                        <div class="mw-footer-actions">
+                            <a id="mw-top" href="#page-top"><i class="fas fa-arrow-up" aria-hidden="true"></i> [reader.top]</a>
+                        </div>
+                        <div class="mw-footer-notes">
+                            <div id="license-area" class="license-area">
+                                [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                            </div>
+                            <a class="mw-software-license" href="https://github.com/2025STELLU/Magnetar-Wiki-Project/blob/main/NOTICE" aria-label="[page.software-license] (AGPL-3.0-or-later)">[page.software-license]</a>
+                        </div>
                     </div>
-                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
                     <div id="extrac-div-3"><span></span></div>
@@ -969,6 +1025,7 @@
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    <link rel="stylesheet" href="/-/static/magnetar-footer.css?v=f24e2588">
     
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
@@ -982,7 +1039,7 @@
 <body id="html-body">
     
     <div id="skrollr-body">
-        <a name="page-top"></a>
+        <a id="page-top" name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
@@ -1044,10 +1101,17 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="license-area" class="license-area">
-                        [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                    <div id="footer" class="mw-footer" role="contentinfo">
+                        <div class="mw-footer-actions">
+                            <a id="mw-top" href="#page-top"><i class="fas fa-arrow-up" aria-hidden="true"></i> [reader.top]</a>
+                        </div>
+                        <div class="mw-footer-notes">
+                            <div id="license-area" class="license-area">
+                                [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                            </div>
+                            <a class="mw-software-license" href="https://github.com/2025STELLU/Magnetar-Wiki-Project/blob/main/NOTICE" aria-label="[page.software-license] (AGPL-3.0-or-later)">[page.software-license]</a>
+                        </div>
                     </div>
-                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
                     <div id="extrac-div-3"><span></span></div>
@@ -1102,6 +1166,7 @@
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    <link rel="stylesheet" href="/-/static/magnetar-footer.css?v=f24e2588">
     
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
@@ -1115,7 +1180,7 @@
 <body id="html-body">
     
     <div id="skrollr-body">
-        <a name="page-top"></a>
+        <a id="page-top" name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
@@ -1171,10 +1236,17 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="license-area" class="license-area">
-                        [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                    <div id="footer" class="mw-footer" role="contentinfo">
+                        <div class="mw-footer-actions">
+                            <a id="mw-top" href="#page-top"><i class="fas fa-arrow-up" aria-hidden="true"></i> [reader.top]</a>
+                        </div>
+                        <div class="mw-footer-notes">
+                            <div id="license-area" class="license-area">
+                                [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                            </div>
+                            <a class="mw-software-license" href="https://github.com/2025STELLU/Magnetar-Wiki-Project/blob/main/NOTICE" aria-label="[page.software-license] (AGPL-3.0-or-later)">[page.software-license]</a>
+                        </div>
                     </div>
-                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
                     <div id="extrac-div-3"><span></span></div>
@@ -1229,6 +1301,7 @@
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    <link rel="stylesheet" href="/-/static/magnetar-footer.css?v=f24e2588">
     
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
@@ -1242,7 +1315,7 @@
 <body id="html-body">
     
     <div id="skrollr-body">
-        <a name="page-top"></a>
+        <a id="page-top" name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
@@ -1291,10 +1364,17 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="license-area" class="license-area">
-                        [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                    <div id="footer" class="mw-footer" role="contentinfo">
+                        <div class="mw-footer-actions">
+                            <a id="mw-top" href="#page-top"><i class="fas fa-arrow-up" aria-hidden="true"></i> [reader.top]</a>
+                        </div>
+                        <div class="mw-footer-notes">
+                            <div id="license-area" class="license-area">
+                                [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                            </div>
+                            <a class="mw-software-license" href="https://github.com/2025STELLU/Magnetar-Wiki-Project/blob/main/NOTICE" aria-label="[page.software-license] (AGPL-3.0-or-later)">[page.software-license]</a>
+                        </div>
                     </div>
-                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
                     <div id="extrac-div-3"><span></span></div>
@@ -1349,6 +1429,7 @@
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    <link rel="stylesheet" href="/-/static/magnetar-footer.css?v=f24e2588">
     
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
@@ -1362,7 +1443,7 @@
 <body id="html-body">
     
     <div id="skrollr-body">
-        <a name="page-top"></a>
+        <a id="page-top" name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
@@ -1411,10 +1492,17 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="license-area" class="license-area">
-                        [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                    <div id="footer" class="mw-footer" role="contentinfo">
+                        <div class="mw-footer-actions">
+                            <a id="mw-top" href="#page-top"><i class="fas fa-arrow-up" aria-hidden="true"></i> [reader.top]</a>
+                        </div>
+                        <div class="mw-footer-notes">
+                            <div id="license-area" class="license-area">
+                                [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                            </div>
+                            <a class="mw-software-license" href="https://github.com/2025STELLU/Magnetar-Wiki-Project/blob/main/NOTICE" aria-label="[page.software-license] (AGPL-3.0-or-later)">[page.software-license]</a>
+                        </div>
                     </div>
-                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
                     <div id="extrac-div-3"><span></span></div>
@@ -1469,6 +1557,7 @@
 
     <link rel="stylesheet" type="text/css" href="/-/static/wikidot-base.css?v=42062692">
     <link rel="stylesheet" type="text/css" href="/-/static/app.css?v=d3e803eb">
+    <link rel="stylesheet" href="/-/static/magnetar-footer.css?v=f24e2588">
     
     <link rel="stylesheet" href="/-/static/magnetar-forum.css?v=f3489bae">
     <link rel="stylesheet" type="text/css" href="/-/static/theme.css">
@@ -1482,7 +1571,7 @@
 <body id="html-body">
     
     <div id="skrollr-body">
-        <a name="page-top"></a>
+        <a id="page-top" name="page-top"></a>
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
@@ -1540,10 +1629,17 @@
                             <div id="action-area"></div>
                         </div>
                     </div>
-                    <div id="license-area" class="license-area">
-                        [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                    <div id="footer" class="mw-footer" role="contentinfo">
+                        <div class="mw-footer-actions">
+                            <a id="mw-top" href="#page-top"><i class="fas fa-arrow-up" aria-hidden="true"></i> [reader.top]</a>
+                        </div>
+                        <div class="mw-footer-notes">
+                            <div id="license-area" class="license-area">
+                                [page.default-content-license link=<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>]
+                            </div>
+                            <a class="mw-software-license" href="https://github.com/2025STELLU/Magnetar-Wiki-Project/blob/main/NOTICE" aria-label="[page.software-license] (AGPL-3.0-or-later)">[page.software-license]</a>
+                        </div>
                     </div>
-                    <div id="footer" role="contentinfo">[page.engine-credit project=<a href="https://github.com/2025STELLU/Magnetar-Wiki-Project">MagnetarWiki</a> upstream=<a href="https://github.com/WikitTeam/ProjectWikit">ProjectWikit</a>]<br>[page.engine-license license=<a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-or-later</a>]</div>
                     <div id="extrac-div-1"><span></span></div>
                     <div id="extrac-div-2"><span></span></div>
                     <div id="extrac-div-3"><span></span></div>

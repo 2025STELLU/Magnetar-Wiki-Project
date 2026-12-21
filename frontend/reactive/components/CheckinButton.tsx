@@ -52,12 +52,12 @@ const CheckinButton: React.FC = () => {
   if (hidden || loading) return null
 
   return (
-    <span className="checkin-widget" style={{ marginLeft: 8 }}>
+    <span className="checkin-widget">
       <button type="button" className="btn btn-sm" onClick={onCheckin} disabled={checkedIn || saving}>
         {saving ? t('checkin.signing') : checkedIn ? t('checkin.done') : t('checkin.button')}
       </button>
-      {streak > 0 && <span style={{ marginLeft: 6, fontSize: 12 }}>{t('checkin.streak', { days: streak })}</span>}
-      {hint && <span style={{ marginLeft: 6, fontSize: 12 }}>{hint}</span>}
+      {streak > 0 && <span className="mw-checkin-streak">{t('checkin.streak', { days: streak })}</span>}
+      {hint && <span role="status" className="mw-checkin-hint">{hint}</span>}
     </span>
   )
 }

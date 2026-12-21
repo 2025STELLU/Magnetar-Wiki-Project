@@ -50,3 +50,31 @@ func TestContextCarriesTheCSRFToken(t *testing.T) {
 		t.Errorf("context(...).CSRF = %q, want %q", got, "a-token")
 	}
 }
+
+func TestWorksReaderLink(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		slug    string
+		article *db.Article
+		regular bool
+		footer  []string
+		want    bool
+	}{
+		{"site hub article", "main", &db.Article{Category: "_default", Name: "essay"}, true, nil, true},
+		{"subsite article", "atlas", &db.Article{Category: "story", Name: "essay"}, true, nil, true},
+		{"missing or forbidden", "atlas", nil, true, nil, false},
+		{"structurally special", "atlas", &db.Article{Category: "nav", Name: "side"}, false, nil, false},
+		{"sandbox", "sandbox", &db.Article{Category: "story", Name: "essay"}, true, nil, false},
+		{"included footer", "atlas", &db.Article{Category: "story", Name: "essay"}, true, []string{"story:essay"}, false},
+		{"footer includes same site by slug", "atlas", &db.Article{Category: "_default", Name: "essay"}, true, []string{":atlas:essay"}, false},
+		{"footer includes same name on another site", "atlas", &db.Article{Category: "_default", Name: "essay"}, true, []string{":sibling:essay"}, true},
+		{"other footer", "atlas", &db.Article{Category: "story", Name: "essay"}, true, []string{"story:details"}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := &request{site: &db.Site{Slug: tc.slug}, article: tc.article, regularArticle: tc.regular}
+			if got := worksReaderLink(req, tc.footer); got != tc.want {
+				t.Errorf("worksReaderLink = %t, want %t", got, tc.want)
+			}
+		})
+	}
+}

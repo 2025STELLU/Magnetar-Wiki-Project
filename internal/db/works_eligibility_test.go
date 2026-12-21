@@ -83,3 +83,58 @@ func TestWorkHomeRefTracksPageRedirect(t *testing.T) {
 		}
 	}
 }
+
+func TestReaderArticleClassification(t *testing.T) {
+	d := writeTestDB(t)
+	ctx := t.Context()
+	hub, universe := scratchSite(t, d), scratchSite(t, d)
+	exec := func(statement string, args ...any) {
+		t.Helper()
+		if _, err := d.pool.Exec(ctx, statement, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("UPDATE web_site SET media_domain = 'media-' || domain WHERE id=$1", universe)
+
+	page := func(site int64, category, name string) int64 {
+		t.Helper()
+		id := worksArticle(t, d, site, category)
+		exec("UPDATE web_article SET name=$1, title='系统首页作品' WHERE id=$2", name, id)
+		return id
+	}
+	look := func(site int64, ref string, id int64, regular, work bool) {
+		t.Helper()
+		got, isRegular, err := d.ReaderArticleByName(ctx, site, ref)
+		if err != nil || got == nil || got.ID != id || isRegular != regular {
+			t.Fatalf("reader %q: got %v, regular=%t, err=%v; want ID=%d, regular=%t", ref, got, isRegular, err, id, regular)
+		}
+		if eligible, err := d.WorkEligible(ctx, id); err != nil || eligible != work {
+			t.Fatalf("canonical eligibility for %q = %t, %v; want %t", ref, eligible, err, work)
+		}
+	}
+	hubPage := page(hub, "_default", "essay")
+	universePage := page(universe, "_default", "essay")
+	look(hub, "essay", hubPage, true, false)
+	look(universe, "essay", universePage, true, true)
+
+	exec("UPDATE web_site SET home_page=' _DEFAULT:Essay ' WHERE id=$1", hub)
+	look(hub, "essay", hubPage, false, false)
+	look(universe, "essay", universePage, true, true)
+
+	systemPage := page(universe, "system", "rules")
+	look(universe, "system:rules", systemPage, false, false)
+
+	exec(`INSERT INTO web_category (site_id,name,is_indexed,nav_top,nav_side)
+	     VALUES($1,'reader-test',true,'_DEFAULT:ESSAY','book:menu')`, universe)
+	t.Cleanup(func() {
+		if _, err := d.pool.Exec(context.Background(), "DELETE FROM web_category WHERE site_id=$1 AND name='reader-test'", universe); err != nil {
+			t.Error(err)
+		}
+	})
+	side := page(universe, "book", "menu")
+	look(universe, "essay", universePage, false, false)
+	look(universe, "book:menu", side, false, false)
+	exec("UPDATE web_category SET nav_top='', nav_side='' WHERE site_id=$1 AND name='reader-test'", universe)
+	look(universe, "essay", universePage, true, true)
+	look(universe, "book:menu", side, true, true)
+}

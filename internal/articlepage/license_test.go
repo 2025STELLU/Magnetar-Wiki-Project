@@ -18,7 +18,7 @@ func TestBuiltInFooterSelection(t *testing.T) {
 	req := &request{site: &db.Site{}, loc: bundle.Localizer(i18n.DefaultLanguage)}
 	for _, value := range []string{"", " \t\n", " " + contentlicense.DefaultURL + " "} {
 		req.site.FooterLicense = value
-		html, err := h.license(req)
+		html, _, err := h.license(req)
 		if err != nil {
 			t.Fatal(err)
 		}

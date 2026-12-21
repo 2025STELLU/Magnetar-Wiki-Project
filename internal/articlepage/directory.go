@@ -43,7 +43,7 @@ func (h *Handler) Directory(w io.Writer, r *http.Request, user *db.User, title, 
 	if err != nil {
 		return err
 	}
-	license, err := h.license(req)
+	license, _, err := h.license(req)
 	if err != nil {
 		return err
 	}
@@ -67,7 +67,7 @@ func (h *Handler) Directory(w io.Writer, r *http.Request, user *db.User, title, 
 		return err
 	}
 	return h.shell(req.loc).Page(w, shell.Data{
-		Directory: true, SiteName: s.Title, SiteTitle: document, SiteIcon: s.Icon, SiteHeadline: s.Headline,
+		Directory: true, Subsite: site.HasSubsiteLayout(s), SiteName: s.Title, SiteTitle: document, SiteIcon: s.Icon, SiteHeadline: s.Headline,
 		Title: title, OGTitle: title, OGURL: site.CanonicalOrigin(ctx, s.Domain) + path,
 		ThemeURL: theme, ComputedStyles: slices.Concat(ts, ss), NavTop: top, NavSide: side,
 		LoginStatusConfig: login, License: license, Content: content, NoIndex: !indexed,
